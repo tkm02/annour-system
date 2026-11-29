@@ -17,7 +17,7 @@
 | F-09 | 🟡 | 171 avertissements ESLint (49 `any`, 35 inutilisés, 24 `<img>`, 4 dépendances de hooks) | — | résorption progressive | ouvert |
 | F-10 | 🟡 | 6 dépendances en `latest` | `package.json` | figer | **résolu** (vague 3, 2026-11-28) : les 6 dépendances `latest` figées aux versions déjà verrouillées et installées (`@radix-ui/react-label` 2.1.7, `@radix-ui/react-select` 2.2.6, `@vercel/analytics` 1.6.1, `geist` 1.4.2, `next-themes` 0.4.6, `react-hot-toast` 2.6.0), `package.json` et racine du lockfile ; aucune montée de version |
 | F-11 | 🟡 | Deux bibliothèques de toast (`react-hot-toast`, `sonner`) | `app/layout.tsx` | en garder une (ADR) | ouvert |
-| F-12 | 🟡 | `styles/globals.css` non importé (doublon) | `styles/` | supprimer | ouvert |
+| F-12 | 🟡 | `styles/globals.css` non importé (doublon) | `styles/` | supprimer | **résolu** (vague 3, 2026-11-28) : `styles/globals.css` supprimé (importé nulle part, ni sur `mdev` ni sur `feature/refonte-ui-pedagogie` ; `components.json` pointe sur `app/globals.css`) ; mentions retirées de `CLAUDE.md` §4 et `docs/ARCHITECTURE.md` §3 |
 | F-13 | 🟡 | URL du site public écrite en dur 10 fois | `app/badges/page.tsx` | constante ou variable `NEXT_PUBLIC_*` | **résolu** (2026-11-24) : constante `SITE_PUBLIC` de `lib/edition.ts` (`annour.ci`) |
 | F-14 | 🟡 | Nom de paquet `my-v0-project`, version 0.1.0 | `package.json` | renommer | ouvert |
 | F-15 | 🟡 | Couleurs en dur et quasi-doublons dans les gabarits imprimables | badges, certificats, bulletins | `DESIGN_SYSTEM.md` §2 | ouvert |
