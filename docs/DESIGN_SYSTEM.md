@@ -4,19 +4,27 @@
 > dépôt Backend, `docs/DESIGN_SYSTEM.md` (tokens `--an-*`). **Aucun style n'a été modifié** : la mise en conformité
 > se fera par tâches dédiées, après validation de la palette (ADR).
 
-## 1. Tokens actuels (`app/globals.css`, thème shadcn + Tailwind 4)
-| Token | Valeur (oklch) | Équivalent commenté | Usage constaté (classes) |
+## 1. Tokens actuels (`app/globals.css`, ADR 0002, thème shadcn + Tailwind 4)
+Valeurs relevées dans `app/globals.css` le 2026-11-28 (vague 2, F-31) ; contrastes WCAG calculés à partir de ces
+valeurs (formule de la section « Ratio de contraste » des agents).
+| Token | Valeur | Usage | Contraste mesuré |
 |---|---|---|---|
-| `--primary` / `--accent` | `oklch(0.75 0.15 120)` | `#AACD06` vert An-Nour | `bg-primary` ×52, `bg-accent` ×42, `text-primary` ×22 |
-| `--primary-foreground` | blanc | `#ffffff` | texte sur `bg-primary` |
-| `--secondary` | `oklch(0.3 0.1 240)` | `#004576` bleu An-Nour | — |
-| `--accent-foreground` | `oklch(0.3 0.1 240)` | `#004576` | ×32 |
-| `--destructive` | `oklch(0.6 0.2 20)` | `#ff4d4d` | `text-destructive` ×48, `bg-destructive` ×21 |
-| `--foreground` / `--muted-foreground` | gris | `#333333` | `text-muted-foreground` ×258, `text-foreground` ×97 |
-| `--radius` | `0.5rem` | — | `rounded-md` ×64, `rounded-lg` ×47, `rounded` ×66 |
-Mode sombre défini (`.dark`). Police : **Geist Sans** (texte) et **Geist Mono**.
+| `--primary` / `--secondary` / `--ring` | `--an-blue-700` #004576 (survol `--primary-hover` #003a63) | boutons, liens, focus | blanc sur primaire 9,94:1 ; primaire sur #f9fafb 9,51:1 |
+| Anneau de focus | `ring-ring/70` (primitives `components/ui/`) | focus clavier | 4,42:1 sur blanc, 4,34:1 sur #f9fafb, 4,20:1 sur `--muted` |
+| Focus en erreur / bouton destructif | `ring-destructive/70` | focus clavier | 3,84:1 sur blanc, 3,74:1 sur #f9fafb |
+| `--accent` / `--accent-foreground` | #eef5fa / #004576 | survol, élément actif | — |
+| `--brand` / `--brand-foreground` | `--an-green-500` #aacd06 / #004576 | décor, indicateurs (jamais de texte blanc) | bleu sur vert 5,42:1 ; vert sur blanc 1,83:1 (décor seulement) |
+| `--brand-strong` / `--brand-soft` | #4d5e00 / #f4f9dc | texte vert, badge doux | 7,20:1 sur blanc ; 6,66:1 sur `--brand-soft` |
+| `--destructive` (+ `-soft`, `-strong`) | #b91c1c (#fee2e2, #991b1b) | erreurs, actions destructives | 6,47:1 sur blanc ; 5,30:1 sur `-soft` ; blanc sur rouge 6,47:1 |
+| `--success`, `--warning`, `--info` (+ `-soft`, `-strong`) | #15803d, #b45309, #0369a1 | états | blanc sur `--success` 5,02:1 |
+| `--foreground` / `--muted-foreground` / `--subtle-foreground` | #1f2937 / #4b5563 / #6b7280 | texte, texte secondaire, méta | `--muted-foreground` sur `--muted` 6,87:1 |
+| `--background` / `--card` / `--muted` / `--border` / `--input` | #f9fafb / #ffffff / #f3f4f6 / #e5e7eb / #8a919c | fonds, bordures | bordure de champ `--input` 3,18:1 sur blanc |
+| `--chart-1` à `--chart-6` | #004576, #6b8e00, #b45309, #0f766e, #7c3aed, #64748b | graphiques (ordre fixe) | tous ≥ 3:1 sur blanc |
+| `--radius` | `0.5rem` | rayons | — |
+Mode sombre (`.dark`) conservé mais jamais activé (hors périmètre, ADR 0002). Polices : **Plus Jakarta Sans**
+(texte, `--font-jakarta`) et **Geist Mono**.
 
-→ L'interface elle-même utilise **majoritairement les tokens** : c'est une bonne base.
+→ L'interface utilise **majoritairement les tokens** ; les couleurs en dur restantes sont listées ci-dessous.
 
 ## 2. Couleurs écrites en dur (hors tokens)
 | Couleur | Occurrences | Où | Token cible proposé |
@@ -37,9 +45,9 @@ Classes Tailwind de palette brute (hors tokens) : `gray-*` (≈ 60), `red-*` (�
 `components/auth/login-form.tsx`, `components/finance/payments-manager.tsx`.
 
 ## 3. Problème d'accessibilité identifié
-`--primary` (vert clair, luminance élevée) avec `--primary-foreground` **blanc** donne un contraste d'environ 2:1,
-sous le minimum WCAG AA (4,5:1 texte, 3:1 composants). À corriger lors de la mise en conformité : texte
-`--an-blue-900` sur fond vert (≈ 6:1), ou vert réservé aux fonds décoratifs.
+**Résolu** par la refonte (ADR 0002) : le primaire est désormais le bleu #004576 (texte blanc à 9,94:1) et le vert de
+marque ne porte plus de texte (F-02). Restent des fonds verts ou gris clairs en dur avec texte blanc dans les écrans
+de la refonte (étapes 8-13 : statuts de paiement, accès, badges, certificats ; F-26).
 
 ## 4. Typographie et formes (constaté)
 Tailles les plus utilisées : `text-sm` ×239, `text-xs` ×95, `text-lg` ×37, `text-2xl` ×37 ; graisses `font-bold`

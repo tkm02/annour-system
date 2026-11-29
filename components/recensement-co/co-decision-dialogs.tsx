@@ -4,7 +4,7 @@ import type React from "react"
 import { useState } from "react"
 import { Loader2 } from "lucide-react"
 
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,

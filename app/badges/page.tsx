@@ -30,6 +30,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection";
 import { countLabel, matchesSearch } from "@/lib/table";
 import { coApi, MembreCO, scientificApi, Seminariste } from "@/lib/api";
+import { SITE_PUBLIC } from "@/lib/edition";
 import logoAnnour from "@/public/ANNOUR.png";
 import AEEMCI from "@/public/Logo_AEEMCI.jpeg";
 import jsPDF, { GState } from "jspdf";
@@ -54,8 +55,6 @@ interface StaffMember {
   contact: string;
   commission: string; // "Formateur", "Sécurité", "Cuisine", "Santé", "Logistique", "Accueil", etc.
   statut: string; // Optionnel: "Membre", "Responsable", "Responsable Adjoint"
-  allergies: string;
-  antecedent_medical: string;
   selected: boolean;
 }
 
@@ -91,8 +90,6 @@ export default function BadgeGenerationPage() {
     contact: "",
     commission: "Sécurité",
     statut: "",
-    allergies: "",
-    antecedent_medical: "",
   });
 
   // ✅ STATE MEMBRES CO
@@ -456,7 +453,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW CO BADGE VERSO
@@ -507,34 +504,8 @@ export default function BadgeGenerationPage() {
 
     currentY += 25;
 
-    // Section Informations Médicales
-    pdf.setDrawColor(166, 195, 60);
-    pdf.roundedRect(x + 5, currentY, w - 10, 35, 3, 3);
-
-    pdf.setFontSize(10);
-    pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(0, 0, 0);
-    pdf.text("INFORMATIONS MÉDICALES", x + w / 2, currentY + 5, { align: "center" });
-
-    currentY += 10;
-
-    pdf.setFontSize(9);
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Allergies :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const allergieLines = pdf.splitTextToSize(membre.allergies || "RAS", w - 20);
-    pdf.text(allergieLines, x + 8, currentY);
-    currentY += allergieLines.length * 4 + 2;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Antécédents :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const antecedentLines = pdf.splitTextToSize(membre.antecedent_medical || "Néant", w - 20);
-    pdf.text(antecedentLines, x + 8, currentY);
+    // TAF lot 4 (décision D2) : aucune donnée de santé sur un badge porté visiblement ;
+    // la commission Santé consulte ces informations dans le module Santé.
 
     // QR CODE
     try {
@@ -550,7 +521,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
   const generatePDF = async () => {
     if (selectedSeminaristes.length === 0) {
@@ -627,12 +598,10 @@ export default function BadgeGenerationPage() {
       contact: newStaff.contact,
       commission: newStaff.commission,
       statut: newStaff.statut === "aucun" ? "" : newStaff.statut,
-      allergies: newStaff.allergies,
-      antecedent_medical: newStaff.antecedent_medical,
       selected: true,
     };
     setStaffList([...staffList, staff]);
-    setNewStaff({ nom: "", prenoms: "", contact: "", commission: "Sécurité", statut: "", allergies: "", antecedent_medical: "" });
+    setNewStaff({ nom: "", prenoms: "", contact: "", commission: "Sécurité", statut: "" });
     toast.success("Membre ajouté");
   };
 
@@ -797,7 +766,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW STAFF VERSO (Identique au style CO)
@@ -848,34 +817,8 @@ export default function BadgeGenerationPage() {
 
     currentY += 25;
 
-    // Section Informations Médicales
-    pdf.setDrawColor(166, 195, 60);
-    pdf.roundedRect(x + 5, currentY, w - 10, 35, 3, 3);
-
-    pdf.setFontSize(10);
-    pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(0, 0, 0);
-    pdf.text("INFORMATIONS MÉDICALES", x + w / 2, currentY + 5, { align: "center" });
-
-    currentY += 10;
-
-    pdf.setFontSize(9);
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Allergies :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const allergieLines = pdf.splitTextToSize(staff.allergies || "RAS", w - 20);
-    pdf.text(allergieLines, x + 8, currentY);
-    currentY += allergieLines.length * 4 + 2;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Antécédents :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const antecedentLines = pdf.splitTextToSize(staff.antecedent_medical || "Néant", w - 20);
-    pdf.text(antecedentLines, x + 8, currentY);
+    // TAF lot 4 (décision D2) : aucune donnée de santé sur un badge porté visiblement ;
+    // la commission Santé consulte ces informations dans le module Santé.
 
     // QR CODE
     try {
@@ -891,7 +834,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ GESTION BADGES PERSONNALISÉS
@@ -1095,7 +1038,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW CUSTOM BADGE VERSO
@@ -1175,7 +1118,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ Fonction pour ajouter un logo en arrière-plan avec opacité
@@ -1378,7 +1321,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, {
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, {
       align: "center",
     });
   };
@@ -1451,39 +1394,8 @@ export default function BadgeGenerationPage() {
 
     currentY += 20;
 
-    // SECTION INFORMATIONS MÉDICALES
-    pdf.setDrawColor(166, 195, 60);
-    pdf.roundedRect(x + 5, currentY, w - 10, 35, 3, 3);
-
-    pdf.setFontSize(10);
-    pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(0, 0, 0);
-    pdf.text("INFORMATIONS MÉDICALES", x + w / 2, currentY + 5, {
-      align: "center",
-    });
-
-    currentY += 10;
-
-    pdf.setFontSize(10);
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Allergies :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const allergieLines = pdf.splitTextToSize(sem.allergie || "RAS", w - 20);
-    pdf.text(allergieLines, x + 8, currentY);
-    currentY += allergieLines.length * 4 + 2;
-
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Antécédents :", x + 8, currentY);
-    currentY += 4;
-
-    pdf.setFont("helvetica", "normal");
-    const antecedentLines = pdf.splitTextToSize(
-      sem.antecedent_medical || "Néant",
-      w - 20
-    );
-    pdf.text(antecedentLines, x + 8, currentY);
+    // TAF lot 4 (décision D2) : aucune donnée de santé sur un badge porté visiblement ;
+    // la commission Santé consulte ces informations dans le module Santé.
 
     // QR CODE
     try {
@@ -1511,7 +1423,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text("https://an-nour25.vercel.app", x + w / 2, y + h - 3, {
+    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, {
       align: "center",
     });
   };
@@ -1629,7 +1541,7 @@ const BadgeRecto = ({ seminariste }: { seminariste: Seminariste }) => (
       {/* Footer */}
       <div className="absolute  bottom-3 left-0 right-0 text-center">
         <span className="text-xs font-bold text-[#A6C33C]">
-          https://an-nour25.vercel.app
+          {SITE_PUBLIC}
         </span>
       </div>
     </div>
@@ -1686,27 +1598,6 @@ const BadgeVerso = ({ seminariste }: { seminariste: Seminariste }) => (
         </div>
       </div>
 
-      {/* Section Informations Médicales */}
-      <div className="border-2 border-[#A6C33C] rounded-xl p-4 mt-4 space-y-2.5">
-        <div className="text-center font-bold text-sm text-black">
-          INFORMATIONS MÉDICALES
-        </div>
-        <div className="space-y-2">
-          <div>
-            <div className="font-bold text-xs text-black">Allergies :</div>
-            <div className="text-xs text-black mt-0.5">
-              {seminariste.allergie || "RAS"}
-            </div>
-          </div>
-          <div>
-            <div className="font-bold text-xs text-black">Antécédents :</div>
-            <div className="text-xs text-black mt-0.5">
-              {seminariste.antecedent_medical || "Néant"}
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* QR Code */}
       <div className="flex-1 flex items-center justify-center mt-4 mb-8">
         {qrCodes[seminariste.matricule] ? (
@@ -1725,7 +1616,7 @@ const BadgeVerso = ({ seminariste }: { seminariste: Seminariste }) => (
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
         <span className="text-xs font-bold text-[#A6C33C]">
-          https://an-nour25.vercel.app
+          {SITE_PUBLIC}
         </span>
       </div>
     </div>
@@ -1794,7 +1685,7 @@ const BadgeCORecto = ({ membre }: { membre: MembreCO }) => (
 
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
-        <span className="text-xs font-bold text-[#A6C33C]">https://an-nour25.vercel.app</span>
+        <span className="text-xs font-bold text-[#A6C33C]">{SITE_PUBLIC}</span>
       </div>
     </div>
   </div>
@@ -1827,21 +1718,6 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
         <div className="text-center text-lg text-black">{membre.contact || "Non renseigné"}</div>
       </div>
 
-      {/* Section Informations Médicales */}
-      <div className="border-2 border-[#A6C33C] rounded-xl p-4 mt-4 space-y-2.5">
-        <div className="text-center font-bold text-sm text-black">INFORMATIONS MÉDICALES</div>
-        <div className="space-y-2">
-          <div>
-            <div className="font-bold text-xs text-black">Allergies :</div>
-            <div className="text-xs text-black mt-0.5">{membre.allergies || "RAS"}</div>
-          </div>
-          <div>
-            <div className="font-bold text-xs text-black">Antécédents :</div>
-            <div className="text-xs text-black mt-0.5">{membre.antecedent_medical || "Néant"}</div>
-          </div>
-        </div>
-      </div>
-
       {/* QR Code */}
       <div className="flex-1 flex items-center justify-center mt-4 mb-8">
         {qrCode ? (
@@ -1855,7 +1731,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
 
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
-        <span className="text-xs font-bold text-[#A6C33C]">https://an-nour25.vercel.app</span>
+        <span className="text-xs font-bold text-[#A6C33C]">{SITE_PUBLIC}</span>
       </div>
     </div>
   </div>
@@ -2079,14 +1955,6 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
                         </Select>
                       )}
                     </Field>
-                    <Field id="staff-allergies" label="Allergies (facultatif)">
-                      {(f) => <Input {...f} value={newStaff.allergies} onChange={(e) => setNewStaff({ ...newStaff, allergies: e.target.value })} />}
-                    </Field>
-                    <div className="sm:col-span-2">
-                      <Field id="staff-antecedents" label="Antécédents médicaux (facultatif)">
-                        {(f) => <Input {...f} value={newStaff.antecedent_medical} onChange={(e) => setNewStaff({ ...newStaff, antecedent_medical: e.target.value })} />}
-                      </Field>
-                    </div>
                   </div>
                   <Button type="submit" variant="outline">
                     <UserPlus aria-hidden="true" /> Ajouter à la liste

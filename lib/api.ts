@@ -48,10 +48,15 @@ export interface Seminariste {
   commune_habitation?: string;
   contact_parent?: string;
   contact_seminariste?: string;
-  allergie?: string;
-  antecedent_medical?: string;
+  /** TAF lot 4 : null pour le rôle scientifique (données de santé réservées à admin / sante) */
+  allergie?: string | null;
+  antecedent_medical?: string | null;
   dortoir_code?: string;
   note_entree?: number | null;        // ✅ NOTE DU TEST D'ENTRÉE
+  /** TAF lot 2 : matricule de l'inscription de l'édition précédente (absent tant que l'API ne le renvoie pas) */
+  matricule_precedent?: string | null;
+  /** TAF lot 2 : « inscrit(e) l'an dernier » déclaré sans correspondance complète, rattachement manuel attendu */
+  reinscription_a_verifier?: boolean;
 }
 
 // ✅ CREATE SEMINARISTE
@@ -165,15 +170,110 @@ export interface User {
   last_login?: string;
   created_at?: string;
   updated_at?: string;
+  /** TAF lot 3 : compte créé sans mot de passe, lien d'activation pas encore utilisé */
+  en_attente_activation?: boolean;
+  personne_id?: string | null;
+  activated_at?: string | null;
 }
 
 export interface CreateUserPayload {
   email: string;
   username: string;
-  password: string;
+  /** Facultatif (TAF lot 3) : sans mot de passe, le compte reste inactif et un lien d'activation est envoyé */
+  password?: string;
   nom: string;
   prenom: string;
   role: string;
+}
+
+export interface CreatedUser extends User {
+  /** Résultat de l'envoi du lien d'activation (null si un mot de passe a été fixé) */
+  email_envoye?: boolean | null;
+}
+
+// ✅ COMPTES (TAF lot 3) : liens d'activation / réinitialisation, génération en lot, journal des connexions
+export type UsageLien = "activation" | "reset";
+/** Code renvoyé par l'API (400) quand un lien n'est pas utilisable */
+export type EtatLien = "invalide" | "expire" | "utilise";
+
+export interface VerificationLien {
+  usage: UsageLien;
+  username: string;
+  prenom: string;
+  expires_at: string;
+}
+
+export interface CompteCOApercu {
+  participation_id: string;
+  personne_id: string;
+  nom: string;
+  prenoms: string;
+  commission: string;
+  role: string | null;
+  email: string | null;
+  username: string | null;
+  statut: "a_creer" | "ignore";
+  motif: string | null;
+}
+
+export interface ApercuComptesCO {
+  edition: string;
+  a_creer: number;
+  ignores: number;
+  lignes: CompteCOApercu[];
+}
+
+export interface ResultatCompteCO {
+  participation_id: string;
+  nom: string;
+  prenoms: string;
+  username: string | null;
+  user_id: string | null;
+  statut: "cree" | "ignore" | "erreur";
+  motif: string | null;
+  email_envoye: boolean | null;
+}
+
+export interface RapportGenerationComptesCO {
+  edition: string;
+  crees: number;
+  ignores: number;
+  erreurs: number;
+  emails_non_envoyes: number;
+  resultats: ResultatCompteCO[];
+}
+
+export interface EnvoiLien {
+  message: string;
+  usage: UsageLien;
+  email_envoye: boolean;
+  expires_at: string;
+}
+
+export interface EvenementConnexion {
+  id: string;
+  type: string;
+  user_id: string | null;
+  username: string | null;
+  acteur_id: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+/** Accès aux données de santé (TAF lot 4) : noms de champs seulement, jamais de valeur médicale. */
+export interface AccesSante {
+  id: string;
+  action: string;
+  /** Matricule, CO:<personne>, MEMBRECO:<id> ou * (liste) */
+  cible: string;
+  consultation_id: string | null;
+  champs: string[];
+  user_id: string;
+  username: string;
+  role: string;
+  ip_address: string | null;
+  created_at: string;
 }
 
 // ✅ MEMBRE CO (Comité d'Organisation)
@@ -278,18 +378,35 @@ export function buildApiError(status: number, bodyText: string, retryAfterHeader
     return new ApiError(status, lines.join("\n") || DEFAULT_ERROR_MESSAGES[422], { detail, fieldErrors });
   }
 
+  // Détail structuré {code, message} (ex. lien d'activation expiré, TAF lot 3)
+  const structured = champTexte(detail, "message").trim();
   const message = typeof detail === "string" && detail.trim()
     ? detail
-    : DEFAULT_ERROR_MESSAGES[status] ?? `Erreur ${status}.`;
+    : structured || (DEFAULT_ERROR_MESSAGES[status] ?? `Erreur ${status}.`);
   return new ApiError(status, message, { detail });
+}
+
+/** Valeur texte d'un champ d'un détail d'erreur objet ({code, message}) ; "" sinon. */
+function champTexte(detail: unknown, champ: string): string {
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) return "";
+  const valeur = (detail as Record<string, unknown>)[champ];
+  return typeof valeur === "string" ? valeur : "";
+}
+
+/** État d'un lien refusé par l'API (400 {code}) ; null pour toute autre erreur. */
+export function etatLien(error: unknown): EtatLien | null {
+  if (!(error instanceof ApiError) || error.status !== 400) return null;
+  const code = champTexte(error.detail, "code");
+  return code === "invalide" || code === "expire" || code === "utilise" ? code : null;
 }
 
 // ✅ API REQUEST GÉNÉRIQUE
 export async function apiRequest<T>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  { session = true }: { session?: boolean } = {}
 ): Promise<T> {
-  const response = await rawRequest(endpoint, options);
+  const response = await rawRequest(endpoint, options, session);
   return response.json();
 }
 
@@ -363,7 +480,8 @@ function endSession() {
   }
 }
 
-async function rawRequest(endpoint: string, options: RequestInit = {}): Promise<Response> {
+/** `session` à false : appel public sans le jeton de session locale (et sans fermeture de session sur 401). */
+async function rawRequest(endpoint: string, options: RequestInit = {}, session = true): Promise<Response> {
   if (!API_BASE_URL) throw new ApiError(0, MISSING_API_URL_MESSAGE);
 
   const headers = new Headers(options.headers);
@@ -371,7 +489,7 @@ async function rawRequest(endpoint: string, options: RequestInit = {}): Promise<
     headers.set("Content-Type", "application/json");
   }
 
-  const token = authApi.getToken();
+  const token = session ? authApi.getToken() : null;
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -686,6 +804,8 @@ export const authApi = {
   },
 
   logout: () => {
+    // F-43 : le cache des séminaristes (santé comprise) n'est pas lié à l'utilisateur
+    cachedSeminaristes = null;
     if (typeof window !== 'undefined') {
       localStorage.removeItem("authToken");
       localStorage.removeItem("tokenType");
@@ -729,7 +849,7 @@ export const usersApi = {
   },
   
   createUser: async (userData: CreateUserPayload) => {
-    return apiRequest<User>("/admin/auth/register", {
+    return apiRequest<CreatedUser>("/admin/auth/register", {
       method: "POST",
       body: JSON.stringify(userData),
     });
@@ -748,6 +868,42 @@ export const usersApi = {
       body: JSON.stringify({ is_active: isActive }),
     });
   },
+};
+
+// ✅ COMPTES API (TAF lot 3)
+const postJson = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+const PUBLIC = { session: false };
+
+export const comptesApi = {
+  // Parcours publics : le jeton vient du lien reçu par email (jamais stocké ni journalisé côté interface)
+  // (revue de sécurité : le jeton de session d'un éventuel autre compte connecté n'est jamais joint)
+  verifierLien: (jeton: string, usage: UsageLien) =>
+    apiRequest<VerificationLien>("/admin/auth/jeton/verifier", postJson({ jeton, usage }), PUBLIC),
+  activer: (jeton: string, password: string) =>
+    apiRequest<{ message: string; username: string }>("/admin/auth/activation", postJson({ jeton, password }), PUBLIC),
+  motDePasseOublie: (identifier: string) =>
+    apiRequest<{ message: string }>("/admin/auth/mot-de-passe-oublie", postJson({ identifier }), PUBLIC),
+  reinitialiser: (jeton: string, password: string) =>
+    apiRequest<{ message: string; username: string }>("/admin/auth/reinitialisation", postJson({ jeton, password }),
+      PUBLIC),
+
+  // Gestion des accès (super_admin)
+  apercuComptesCO: () => apiRequest<ApercuComptesCO>("/admin/comptes-co/apercu"),
+  genererComptesCO: (participationIds?: string[]) =>
+    apiRequest<RapportGenerationComptesCO>(
+      "/admin/comptes-co/generer", postJson(participationIds ? { participation_ids: participationIds } : {})
+    ),
+  envoyerLien: (userId: string) =>
+    apiRequest<EnvoiLien>(`/admin/comptes/${encodeURIComponent(userId)}/envoyer-lien`, { method: "POST" }),
+  journal: (page = 1, limit = 50, filters: { type?: string; user_id?: string } = {}) =>
+    apiRequestWithTotal<EvenementConnexion>(
+      `/admin/comptes/journal${toQuery({ skip: (page - 1) * limit, limit, type: filters.type, user_id: filters.user_id })}`
+    ),
+  /** Journal des accès aux données de santé (super_admin seul, TAF lot 4) */
+  journalSante: (page = 1, limit = 50, filters: { action?: string; role?: string; cible?: string } = {}) =>
+    apiRequestWithTotal<AccesSante>(
+      `/admin/comptes/journal-sante${toQuery({ skip: (page - 1) * limit, limit, ...filters })}`
+    ),
 };
 
 // ✅ FEEDBACK API
@@ -828,7 +984,8 @@ export const coApi = {
 };
 
 // ✅ RECENSEMENT CO (édition en cours, rôle admin) — contrat : Backend docs/features/recensement-co.md
-export type QualiteCO = "membre" | "responsable" | "responsable_adjoint";
+// Qualités selon la commission : `qualites_par_commission` de /co/configuration (Backend QUALITES_PAR_COMMISSION)
+export type QualiteCO = "membre" | "responsable" | "responsable_adjoint" | "manager_general" | "manager_general_adjoint";
 export type StatutFicheCO = "soumise" | "a_verifier" | "validee" | "rejetee";
 export type TypeMembreCO = "ancien" | "nouveau";
 export type SexeCO = "M" | "F";
@@ -845,7 +1002,7 @@ export interface ParticipationCOListe {
   email: string | null;
   photo_url: string | null;
   commission: string;
-  qualite: string;
+  qualite: string | null; // null : commission sans qualité (Secrétaire Régional, Président de Sous-Comité, Superviseur)
   type: string;
   statut_fiche: string;
   soumise_at: string | null;
@@ -855,7 +1012,7 @@ export interface ParticipationCOListe {
 export interface HistoriqueParticipationCO {
   edition: string | null;
   commission: string;
-  qualite: string;
+  qualite: string | null;
 }
 
 /** Détail (avec santé ; chaque lecture est journalisée côté serveur). */
@@ -935,6 +1092,8 @@ export interface ConfigurationCO {
   commissions: string[];
   commissions_precedentes: string[];
   qualites: Array<{ code: string; libelle: string }>;
+  /** Libellé de commission → codes de qualité proposés ([] : commission sans qualité) ; absent : API antérieure */
+  qualites_par_commission?: Record<string, string[]>;
 }
 
 type QueryParams = Record<string, string | number | boolean | null | undefined>;
@@ -974,6 +1133,12 @@ export const recensementCoApi = {
 export const adminApi = {
   /** F-A2 : export Excel (données médicales exclues côté serveur) */
   exportSeminaristesXlsx: () => apiBlob("/admin/export/seminaristes.xlsx"),
+  /** TAF lot 2 (admin) : lier une inscription à celle de l'édition précédente, ou délier avec null (404 / 409) ; corps de réponse non spécifié par le contrat : l'écran recharge la liste */
+  setReinscription: (matricule: string, matriculePrecedent: string | null) =>
+    apiRequest<unknown>(`/admin/seminaristes/${encodeURIComponent(matricule)}/reinscription`, {
+      method: "PATCH",
+      body: JSON.stringify({ matricule_precedent: matriculePrecedent }),
+    }),
 };
 
 // ✅ VISITEURS (admin)
@@ -1370,6 +1535,7 @@ export default {
   dashboardApi,
   authApi,
   usersApi,
+  comptesApi,
   feedbackApi,
   coApi,
   recensementCoApi,

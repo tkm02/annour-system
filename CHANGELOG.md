@@ -14,6 +14,46 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
   Boutons sans effet retirés (« Exporter » des notes, « Imprimer » des badges).
 - Gabarits imprimables (dessins PDF et aperçus) inchangés. Aucun appel d'API ajouté, retiré ou modifié.
 
+### Ajouté — politique de données (TAF lot 4, 2026-11-28)
+- `/acces` : onglet « Accès aux données de santé » (super_admin) — journal des lectures et modifications des
+  allergies, antécédents et consultations, filtres par action, rôle et matricule ; aucune valeur médicale affichée.
+- Badges : plus aucune donnée de santé imprimée (séminaristes, CO, staff) ; champs santé retirés de l'ajout de staff.
+- Types : allergies / antécédents éventuellement `null` (l'API ne les renvoie plus au rôle scientifique).
+- Nécessite le backend `feature/lot4-donnees` (route `GET /admin/comptes/journal-sante`) ; déployer **après** l'API.
+- Revue de sécurité des lots 3-4 (2026-11-28) : libellés des nouvelles traces de l'administration (santé saisie ou
+  modifiée pour un séminariste ou un membre CO 2025) ; constats mineurs reportés (F-42, F-43). Les reçus PDF gardent
+  les allergies et antécédents (décision du 2026-11-28).
+
+### Ajouté — comptes du back-office (TAF lot 3, 2026-11-27)
+- Rôle `super_admin` : seul à voir « Gérer les accès » ; l'administration (`admin`) consulte les finances sans
+  pouvoir les modifier (boutons d'écriture et décision de paiement masqués) et garde la santé.
+- Pages publiques `/activer`, `/mot-de-passe-oublie`, `/reinitialiser` : choix du mot de passe par lien reçu par
+  email (règles cochées en direct, 10 caractères minimum), écrans lien expiré / déjà utilisé, jeton retiré de
+  l'adresse et des mesures d'audience.
+- Connexion par nom d'utilisateur ou email, lien « Mot de passe oublié ? ».
+- `/acces` : statut « En attente d'activation », (r)envoi des liens, génération en lot des comptes des membres du
+  CO (aperçu, sélection, rapport), journal des connexions ; création d'un accès avec lien d'activation par défaut.
+- Nécessite le backend `feature/lot3-comptes-co` (contrat : `docs/features/comptes-co.md` du dépôt Backend) ;
+  déployer **après** l'API.
+
+### Sécurité — revue du lot 3 (2026-11-28)
+- Export CSV de `/acces` protégé contre l'injection de formules ; appels publics des liens sans le jeton de session
+  locale ; rôle `super_admin` absent des listes de rôles (attribué uniquement par script, décision du 2026-11-28) ;
+  séminariste créé par l'administration signalé « paiement à valider par la commission Finance » ;
+  `console.error` retiré de la modification d'un accès ; F-40, F-41 au TECH_DEBT.
+
+### Modifié — domaine de production (2026-11-24)
+- Badges : l'adresse du site public imprimée devient `annour.ci` (constante `SITE_PUBLIC` de `lib/edition.ts` au lieu
+  de 12 copies de `https://an-nour25.vercel.app`, F-13). Back-office servi sur `https://backoffice.annour.ci`
+  (`docs/ENVIRONMENTS.md`).
+
+### Modifié — recensement CO, qualités selon la commission (2026-11-24)
+- Qualités Manager Général / Manager Général Adjoint (Comité Managérial) ajoutées aux libellés et au filtre ;
+  qualité vide (« — ») pour les commissions sans qualité. Formulaire de correction : qualités proposées selon la
+  commission (`qualites_par_commission` de `/co/configuration`), champ remplacé par une mention pour une commission
+  sans qualité, qualité envoyée avec un changement de commission. Nécessite le backend
+  `feature/co-qualites-par-commission`.
+
 ### Modifié — refonte UI, socle (TAF lot 5, ADR 0002)
 - Design system : bleu `#004576` en couleur principale (boutons lisibles : 9,94:1 au lieu de 2,16:1, F-02), vert
   An-Nour réservé à la marque, couleurs sémantiques succès / alerte / erreur / info, anneau de focus visible
@@ -53,6 +93,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
   le libellé `partielle` ne cite plus la date de naissance (retirée du recensement le 2026-11-22).
 
 ### Ajouté
+- Séminaristes (TAF lot 2) : repère « Ancien (confirmé) » / « Ancien déclaré — à vérifier », filtre
+  « Réinscriptions à vérifier » et, pour l'administration, actions « Lier à l'inscription de l'an dernier » / « Délier »
+  (`PATCH /admin/seminaristes/{matricule}/reinscription`).
 - Recensement CO (`/recensement-co`, rôle admin) : synthèse de l'édition en cours, fiches paginées avec recherche,
   filtres et export CSV/Excel, détail (santé signalée confidentielle, historique des éditions), correction,
   validation, rejet motivé et traitement des cas à vérifier (fusion ou personne différente) — routes `/admin/co/*`.
