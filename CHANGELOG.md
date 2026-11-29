@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Corrigé — édition consultée (2026-11-29)
+- Le tableau de bord et les modules n'affichent plus les données de l'édition passée : l'API filtre désormais sur
+  l'édition courante (contrat : `docs/features/edition-consultee.md` du Backend).
+- Super administrateur : sélecteur d'édition dans l'en-tête (« Archive 2025 », en couleur d'avertissement) ; le
+  choix est mémorisé pour l'onglet (`sessionStorage`), oublié à la déconnexion, et ajoute `?edition=` aux seules
+  lectures concernées (`lib/api.ts`, `withEdition`, testé). L'API refuse l'archive aux autres rôles (403).
+
 ### Modifié — refonte UI, écrans de documents (TAF lot 5, étape 9)
 - Notes, Bulletins, Attestations et Badges sur le design system : en-tête de page, onglets, barre de filtres
   (recherche insensible aux accents, puces), tableaux triables et paginés avec sélection, état d'erreur avec
