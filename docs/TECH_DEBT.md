@@ -11,7 +11,7 @@
 | F-03 | 🟠 | Pages monolithiques non testées : `app/badges/page.tsx` 2 817 l., `certificats` 1 388 l., `bulletins` 1 088 l. ; `lib/api.ts` 1 214 l. | `app/`, `lib/` | extraction progressive, tâches séparées | ouvert |
 | F-04 | 🟠 | Aucun test e2e ni de composant ; couverture non mesurée | `tests/` | `TESTING.md` §3 | ouvert |
 | F-05 | 🟠 | JWT en `localStorage`, pas de CSP | `lib/api.ts` | ADR | ouvert |
-| F-06 | 🟠 | Docs historiques Django trompeuses (`docs/LOCAL_SETUP.md`, `docs/django_*.py`) | `docs/` | bandeau ajouté ; supprimer ou archiver | ouvert |
+| F-06 | 🟠 | Docs historiques Django trompeuses (`docs/LOCAL_SETUP.md`, `docs/django_*.py`) | `docs/` | bandeau ajouté ; supprimer ou archiver | **résolu** (vague 3, 2026-11-28) : `LOCAL_SETUP.md`, `API_DOCUMENTATION.md` et `django_*.py` archivés dans `docs/archive/django/` (ADR 0001, point 9) ; seuls liens : `CLAUDE.md` (mis à jour) et le `CHANGELOG` (historique, inchangé). Reste hors constat : ligne « Backend : Django » du `README.md` (F-16) |
 | F-07 | 🟠 | CI uniquement sur `main` | `.github/workflows/ci.yml` | Phase 6 | **résolu** (ADR 0002 du Backend) |
 | F-08 | 🟡 | Fichiers générés mais versionnés : `next-env.d.ts` (alterne `.next/dev/types` / `.next/types`) et `tsconfig.tsbuildinfo` (réécrit par `npm run typecheck`) | racine | les ignorer dans Git (ADR court) | ouvert |
 | F-09 | 🟡 | 171 avertissements ESLint (49 `any`, 35 inutilisés, 24 `<img>`, 4 dépendances de hooks) | — | résorption progressive | ouvert |

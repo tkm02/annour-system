@@ -12,7 +12,7 @@ transverses (sécurité globale, palette commune) : dépôt Backend, `docs/SYSTE
 Stack **réelle** : Next.js 16.4 (App Router) · React 19.3 · TypeScript 5 · Tailwind CSS 4 · shadcn/ui (Radix) ·
 lucide-react · recharts · jspdf · qrcode · Node 22 · tests `node --test` · ESLint 9.
 18 pages sur 24 sont des composants client (`"use client"`) ; aucun backend ni route API Next dans ce dépôt
-(les docs Django sont historiques). Déploiement : Vercel (`@vercel/analytics`).
+(docs Django historiques archivées : `docs/archive/django/`). Déploiement : Vercel (`@vercel/analytics`).
 
 ## 2. Principes
 1. **Think before code** — analyser et planifier avant d'implémenter.
@@ -114,4 +114,4 @@ principale. Chaque ✋ est un arrêt jusqu'à validation explicite.
 ## 11. Documentation
 `docs/ARCHITECTURE.md` · `CONVENTIONS.md` · `FEATURES.md` · `SECURITY.md` · `TESTING.md` · `ENVIRONMENTS.md` ·
 `DEPLOYMENT.md` · `OPERATIONS.md` · `DESIGN_SYSTEM.md` · `UX_GUIDELINES.md` · `TECH_DEBT.md` · `audit/` · `adr/` ·
-`features/` · `reviews/`. Historiques (obsolètes) : `API_DOCUMENTATION.md`, `LOCAL_SETUP.md`, `django_*.py`.
+`features/` · `reviews/`. Archivés (obsolètes, Django jamais retenu) : `archive/django/`.
