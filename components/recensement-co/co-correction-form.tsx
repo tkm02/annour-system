@@ -5,7 +5,7 @@ import { useMemo, useState } from "react"
 import { Loader2, ShieldAlert } from "lucide-react"
 import { toast } from "sonner"
 
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"

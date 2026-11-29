@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Link2, Loader2, Unlink } from "lucide-react"
 import { toast } from "sonner"
 
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
