@@ -1,5 +1,5 @@
 // Contrat des clients API des lots 2 à 5 : routes, méthodes, pagination X-Total-Count, téléchargement authentifié
-import { test, beforeEach } from "node:test";
+import { test, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 const store = new Map();
@@ -91,6 +91,21 @@ test("déconnexion de tous les appareils : session locale effacée même si l'ap
   await assert.rejects(api.authApi.logoutAll(), { name: "ApiError", status: 500 });
   assert.equal(path(0), "/admin/auth/logout-all");
   assert.equal(store.has("authToken"), false);
+});
+
+test("déconnexion : le cache des séminaristes (santé comprise) est vidé (F-43)", async (t) => {
+  // Minuteur d'expiration du cache (5 min) simulé : le test ne dépend pas de l'heure et ne bloque pas le processus
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => { api.scientificApi.invalidateCache(); mock.timers.reset(); });
+  responder = () => json({ data: [{ matricule: "ANNOUR26-T-001", allergie: "Fictive" }], total: 10000 });
+  await api.scientificApi.getSeminaristes(1, 10000);
+  const parChargement = calls.length;
+  assert.equal(parChargement, 100);
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, parChargement, "second appel servi par le cache");
+  api.authApi.logout();
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, 2 * parChargement, "après déconnexion, rechargement depuis l'API");
 });
 
 test("notes : toutes les pages au-delà de 1 000 éléments", async () => {
