@@ -804,6 +804,8 @@ export const authApi = {
   },
 
   logout: () => {
+    // F-43 : le cache des séminaristes (santé comprise) n'est pas lié à l'utilisateur
+    cachedSeminaristes = null;
     if (typeof window !== 'undefined') {
       localStorage.removeItem("authToken");
       localStorage.removeItem("tokenType");

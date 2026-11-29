@@ -7,7 +7,7 @@ import { toast } from "sonner"
 
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import AddConsultationModal from "@/components/health/add-consultation-modal"
 import ConsultationModal from "@/components/health/consultation-modal"
 import { Button } from "@/components/ui/button"

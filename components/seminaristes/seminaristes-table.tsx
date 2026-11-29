@@ -57,6 +57,7 @@ import { adminApi } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
 import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
+import { corpsModification, santeAffichee, santeFormulaire } from "@/lib/seminariste-sante";
 import ReinscriptionBadge from "./reinscription-badge";
 import ReinscriptionDialog, { type ReinscriptionAction } from "./reinscription-dialog";
 
@@ -121,6 +122,8 @@ export default function SeminaristesTable({
     allergie: "RAS",
     antecedent_medical: "Néant",
   });
+  // Valeurs à l'ouverture de l'édition : base du corps du PUT (F-42)
+  const [initialFormData, setInitialFormData] = useState<CreateSeminariste | null>(null);
   const [loading, setLoading] = useState(false);
 
   // ✅ MODAL SUPPRESSION
@@ -168,8 +171,9 @@ export default function SeminaristesTable({
       dortoir_code: dortoirCode,
       contact_parent: seminarist.contact_parent || "",
       contact_seminariste: seminarist.contact_seminariste || "",
-      allergie: seminarist.allergie || "RAS",
-      antecedent_medical: seminarist.antecedent_medical || "Néant",
+      // F-42 : null = masqué par l'API pour ce rôle, distinct de « RAS » / « Néant »
+      allergie: santeFormulaire(seminarist.allergie, "allergie"),
+      antecedent_medical: santeFormulaire(seminarist.antecedent_medical, "antecedent_medical"),
     };
   };
 
@@ -201,7 +205,9 @@ export default function SeminaristesTable({
     }
     setIsEditMode(true);
     setEditingMatricule(seminarist.matricule);
-    setFormData(mapSeminaristeToFormData(seminarist));
+    const initial = mapSeminaristeToFormData(seminarist);
+    setInitialFormData(initial);
+    setFormData(initial);
     setShowFormModal(true);
   };
 
@@ -253,8 +259,8 @@ export default function SeminaristesTable({
           matricule: seminarist.matricule,
         },
         healthInfo: {
-          allergie: seminarist.allergie || "RAS",
-          antecedentMedical: seminarist.antecedent_medical || "Néant",
+          allergie: santeAffichee(seminarist.allergie, "allergie"),
+          antecedentMedical: santeAffichee(seminarist.antecedent_medical, "antecedent_medical"),
         },
       };
 
@@ -321,7 +327,9 @@ export default function SeminaristesTable({
       setLoading(true);
 
       if (isEditMode && editingMatricule) {
-        await scientificApi.updateSeminariste(editingMatricule, formData);
+        // F-42 : champs santé envoyés seulement s'ils ont été modifiés (l'API ignore les champs absents)
+        const corps = initialFormData ? corpsModification(initialFormData, formData) : formData;
+        await scientificApi.updateSeminariste(editingMatricule, corps);
         toast.success("Séminariste modifié");
       } else {
         const cree = await scientificApi.createSeminariste(formData);

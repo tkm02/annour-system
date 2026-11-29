@@ -7,7 +7,7 @@ import { toast } from "sonner"
 
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
