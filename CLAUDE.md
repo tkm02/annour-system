@@ -33,13 +33,13 @@ lucide-react · recharts · jspdf · qrcode · Node 22 · tests `node --test` ·
 npm ci                    # installation stricte (lockfile)
 cp .env.example .env.local   # puis NEXT_PUBLIC_API_URL (jamais de secret dans NEXT_PUBLIC_*)
 npm run dev               # http://localhost:3000 (origine autorisée par l'API hors production)
-npm run typecheck         # tsc --noEmit
+npm run typecheck         # next typegen && tsc --noEmit
 npm run lint              # ESLint (0 erreur exigée ; avertissements = dette suivie)
 npm test                  # node --test tests/**/*.test.mjs
 npm run build             # build de production
 ```
-Note : `next build` / `next dev` réécrivent `next-env.d.ts` (fichier versionné) — ne pas committer ce changement
-s'il n'est pas voulu. Baseline : `docs/TESTING.md`.
+Note : `next-env.d.ts` et `tsconfig.tsbuildinfo` sont générés (`next typegen`, `next build`/`dev`, `tsc`) et ignorés
+par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Baseline : `docs/TESTING.md`.
 
 ## 4. Carte du code — « pour X, regarde dans Y »
 | Pour… | Regarde dans… |
