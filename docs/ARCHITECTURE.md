@@ -50,5 +50,4 @@ Utilisateur ─► page (client component) ─► lib/api.ts ──fetch + Autho
 ## 3. Points d'attention
 - Pages très volumineuses : `app/badges/page.tsx` (2 817 l.), `certificats` (1 388 l.), `bulletins` (1 088 l.).
 - Deux systèmes de notifications (`react-hot-toast` et `sonner`).
-- `styles/globals.css` est un doublon non importé de `app/globals.css`.
 - Décisions existantes : `adr/0001-etat-initial-et-choix-existants.md`.

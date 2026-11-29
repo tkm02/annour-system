@@ -38,22 +38,28 @@ import {
   Download,
   FileSpreadsheet,
   Edit3,
+  Link2,
   Loader2,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  Unlink,
 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/auth-context";
-import { normalizeRole } from "@/lib/roles";
+import { isAdministration } from "@/lib/roles";
 import PDFGenerator, { SeminaristData } from "../../lib/pdf-generator";
 import PaymentStatusBadge from "@/components/finance/payment-status-badge";
 import { adminApi } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
 import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status";
+import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
+import { corpsModification, santeAffichee, santeFormulaire } from "@/lib/seminariste-sante";
+import ReinscriptionBadge from "./reinscription-badge";
+import ReinscriptionDialog, { type ReinscriptionAction } from "./reinscription-dialog";
 
 interface SeminaristesTableProps {
   seminaristes: Seminariste[];
@@ -72,10 +78,13 @@ export default function SeminaristesTable({
   const [selectedDortoir, setSelectedDortoir] = useState("tous");
   const [selectedNiveau, setSelectedNiveau] = useState("tous");
   const [selectedPaiement, setSelectedPaiement] = useState("tous");
+  // TAF lot 2 : filtre et rattachement manuel des réinscriptions
+  const [selectedReinscription, setSelectedReinscription] = useState("tous");
+  const [reinscription, setReinscription] = useState<{ seminariste: Seminariste; action: ReinscriptionAction } | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const {user} = useAuth();
-  const isAdmin = normalizeRole(user?.role) === "admin";
+  const isAdmin = isAdministration(user?.role);
 
   // ✅ FILTRES DYNAMIQUES
   const dynamicFilters = useMemo(() => {
@@ -113,6 +122,8 @@ export default function SeminaristesTable({
     allergie: "RAS",
     antecedent_medical: "Néant",
   });
+  // Valeurs à l'ouverture de l'édition : base du corps du PUT (F-42)
+  const [initialFormData, setInitialFormData] = useState<CreateSeminariste | null>(null);
   const [loading, setLoading] = useState(false);
 
   // ✅ MODAL SUPPRESSION
@@ -160,8 +171,9 @@ export default function SeminaristesTable({
       dortoir_code: dortoirCode,
       contact_parent: seminarist.contact_parent || "",
       contact_seminariste: seminarist.contact_seminariste || "",
-      allergie: seminarist.allergie || "RAS",
-      antecedent_medical: seminarist.antecedent_medical || "Néant",
+      // F-42 : null = masqué par l'API pour ce rôle, distinct de « RAS » / « Néant »
+      allergie: santeFormulaire(seminarist.allergie, "allergie"),
+      antecedent_medical: santeFormulaire(seminarist.antecedent_medical, "antecedent_medical"),
     };
   };
 
@@ -193,7 +205,9 @@ export default function SeminaristesTable({
     }
     setIsEditMode(true);
     setEditingMatricule(seminarist.matricule);
-    setFormData(mapSeminaristeToFormData(seminarist));
+    const initial = mapSeminaristeToFormData(seminarist);
+    setInitialFormData(initial);
+    setFormData(initial);
     setShowFormModal(true);
   };
 
@@ -245,8 +259,8 @@ export default function SeminaristesTable({
           matricule: seminarist.matricule,
         },
         healthInfo: {
-          allergie: seminarist.allergie || "RAS",
-          antecedentMedical: seminarist.antecedent_medical || "Néant",
+          allergie: santeAffichee(seminarist.allergie, "allergie"),
+          antecedentMedical: santeAffichee(seminarist.antecedent_medical, "antecedent_medical"),
         },
       };
 
@@ -278,7 +292,9 @@ export default function SeminaristesTable({
     const matchesPaiement =
       selectedPaiement === "tous" || seminarist.payment_status === selectedPaiement;
 
-    return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement;
+    const matchesReinscription = matchesReinscriptionFilter(seminarist, selectedReinscription);
+
+    return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscription;
   });
 
   // F-A2 : export Excel par fetch authentifié (un lien simple n'enverrait pas le token)
@@ -311,11 +327,16 @@ export default function SeminaristesTable({
       setLoading(true);
 
       if (isEditMode && editingMatricule) {
-        await scientificApi.updateSeminariste(editingMatricule, formData);
+        // F-42 : champs santé envoyés seulement s'ils ont été modifiés (l'API ignore les champs absents)
+        const corps = initialFormData ? corpsModification(initialFormData, formData) : formData;
+        await scientificApi.updateSeminariste(editingMatricule, corps);
         toast.success("Séminariste modifié");
       } else {
-        await scientificApi.createSeminariste(formData);
-        toast.success("Séminariste ajouté");
+        const cree = await scientificApi.createSeminariste(formData);
+        // Décision du 2026-11-28 : créé par l'administration, le paiement reste à valider par la commission Finance
+        toast.success(cree?.payment_status === "en_attente"
+          ? "Séminariste ajouté — paiement à valider par la commission Finance"
+          : "Séminariste ajouté");
       }
 
       scientificApi.invalidateCache();
@@ -381,6 +402,20 @@ export default function SeminaristesTable({
                   {PAYMENT_STATUS_FILTERS.map((statut) => (
                     <SelectItem key={statut} value={statut}>
                       {paymentStatusInfo(statut).label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedReinscription} onValueChange={setSelectedReinscription}>
+                <SelectTrigger className="w-56" aria-label="Filtrer par réinscription">
+                  <SelectValue placeholder="Réinscription" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">RÉINSCRIPTION : TOUS</SelectItem>
+                  {REINSCRIPTION_FILTRES.map(([code, libelle]) => (
+                    <SelectItem key={code} value={code}>
+                      {libelle}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -470,6 +505,7 @@ export default function SeminaristesTable({
                       <div className="text-sm text-muted-foreground">
                         {seminarist.prenom}
                       </div>
+                      <ReinscriptionBadge seminariste={seminarist} />
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -521,6 +557,29 @@ export default function SeminaristesTable({
                             >
                               <Download className="h-4 w-4" />
                             </Button>
+                            {seminarist.matricule_precedent ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={() => setReinscription({ seminariste: seminarist, action: "delier" })}
+                                title="Délier de l'inscription de l'an dernier"
+                                aria-label={`Délier ${seminarist.matricule} de l'inscription de l'an dernier`}
+                              >
+                                <Unlink className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                onClick={() => setReinscription({ seminariste: seminarist, action: "lier" })}
+                                title="Lier à l'inscription de l'an dernier"
+                                aria-label={`Lier ${seminarist.matricule} à l'inscription de l'an dernier`}
+                              >
+                                <Link2 className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            )}
                           </>
                         )}
                       </div>
@@ -542,6 +601,20 @@ export default function SeminaristesTable({
           </div>
         </CardContent>
       </Card>
+
+      {isAdmin && reinscription && (
+        <ReinscriptionDialog
+          key={`${reinscription.seminariste.matricule}-${reinscription.action}`}
+          seminariste={reinscription.seminariste}
+          action={reinscription.action}
+          onClose={() => setReinscription(null)}
+          onDone={() => {
+            setReinscription(null);
+            scientificApi.invalidateCache();
+            onRefresh();
+          }}
+        />
+      )}
 
       {/* ✅ MODAL FORMULAIRE (même code que votre version) */}
       <Dialog open={showFormModal} onOpenChange={setShowFormModal}>

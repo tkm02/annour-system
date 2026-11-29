@@ -12,7 +12,7 @@ transverses (sécurité globale, palette commune) : dépôt Backend, `docs/SYSTE
 Stack **réelle** : Next.js 16.4 (App Router) · React 19.3 · TypeScript 5 · Tailwind CSS 4 · shadcn/ui (Radix) ·
 lucide-react · recharts · jspdf · qrcode · Node 22 · tests `node --test` · ESLint 9.
 18 pages sur 24 sont des composants client (`"use client"`) ; aucun backend ni route API Next dans ce dépôt
-(les docs Django sont historiques). Déploiement : Vercel (`@vercel/analytics`).
+(docs Django historiques archivées : `docs/archive/django/`). Déploiement : Vercel (`@vercel/analytics`).
 
 ## 2. Principes
 1. **Think before code** — analyser et planifier avant d'implémenter.
@@ -33,13 +33,13 @@ lucide-react · recharts · jspdf · qrcode · Node 22 · tests `node --test` ·
 npm ci                    # installation stricte (lockfile)
 cp .env.example .env.local   # puis NEXT_PUBLIC_API_URL (jamais de secret dans NEXT_PUBLIC_*)
 npm run dev               # http://localhost:3000 (origine autorisée par l'API hors production)
-npm run typecheck         # tsc --noEmit
+npm run typecheck         # next typegen && tsc --noEmit
 npm run lint              # ESLint (0 erreur exigée ; avertissements = dette suivie)
 npm test                  # node --test tests/**/*.test.mjs
 npm run build             # build de production
 ```
-Note : `next build` / `next dev` réécrivent `next-env.d.ts` (fichier versionné) — ne pas committer ce changement
-s'il n'est pas voulu. Baseline : `docs/TESTING.md`.
+Note : `next-env.d.ts` et `tsconfig.tsbuildinfo` sont générés (`next typegen`, `next build`/`dev`, `tsc`) et ignorés
+par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Baseline : `docs/TESTING.md`.
 
 ## 4. Carte du code — « pour X, regarde dans Y »
 | Pour… | Regarde dans… |
@@ -52,7 +52,7 @@ s'il n'est pas voulu. Baseline : `docs/TESTING.md`.
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
 | Données de l'édition | `lib/edition.ts` (variables `NEXT_PUBLIC_EDITION_*`) |
-| Thème, couleurs | `app/globals.css` (tokens) — `styles/globals.css` n'est pas importé |
+| Thème, couleurs | `app/globals.css` (tokens) |
 | Tests | `tests/*.test.mjs` |
 | CI | `.github/workflows/ci.yml` |
 
@@ -114,4 +114,4 @@ principale. Chaque ✋ est un arrêt jusqu'à validation explicite.
 ## 11. Documentation
 `docs/ARCHITECTURE.md` · `CONVENTIONS.md` · `FEATURES.md` · `SECURITY.md` · `TESTING.md` · `ENVIRONMENTS.md` ·
 `DEPLOYMENT.md` · `OPERATIONS.md` · `DESIGN_SYSTEM.md` · `UX_GUIDELINES.md` · `TECH_DEBT.md` · `audit/` · `adr/` ·
-`features/` · `reviews/`. Historiques (obsolètes) : `API_DOCUMENTATION.md`, `LOCAL_SETUP.md`, `django_*.py`.
+`features/` · `reviews/`. Archivés (obsolètes, Django jamais retenu) : `archive/django/`.

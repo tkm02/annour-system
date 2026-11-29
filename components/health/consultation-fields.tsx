@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Field from "@/components/finance/field"
+import Field from "@/components/common/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"

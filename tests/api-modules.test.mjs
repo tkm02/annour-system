@@ -1,5 +1,5 @@
 // Contrat des clients API des lots 2 à 5 : routes, méthodes, pagination X-Total-Count, téléchargement authentifié
-import { test, beforeEach } from "node:test";
+import { test, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 
 const store = new Map();
@@ -91,6 +91,21 @@ test("déconnexion de tous les appareils : session locale effacée même si l'ap
   await assert.rejects(api.authApi.logoutAll(), { name: "ApiError", status: 500 });
   assert.equal(path(0), "/admin/auth/logout-all");
   assert.equal(store.has("authToken"), false);
+});
+
+test("déconnexion : le cache des séminaristes (santé comprise) est vidé (F-43)", async (t) => {
+  // Minuteur d'expiration du cache (5 min) simulé : le test ne dépend pas de l'heure et ne bloque pas le processus
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => { api.scientificApi.invalidateCache(); mock.timers.reset(); });
+  responder = () => json({ data: [{ matricule: "ANNOUR26-T-001", allergie: "Fictive" }], total: 10000 });
+  await api.scientificApi.getSeminaristes(1, 10000);
+  const parChargement = calls.length;
+  assert.equal(parChargement, 100);
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, parChargement, "second appel servi par le cache");
+  api.authApi.logout();
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, 2 * parChargement, "après déconnexion, rechargement depuis l'API");
 });
 
 test("notes : toutes les pages au-delà de 1 000 éléments", async () => {
@@ -207,6 +222,23 @@ test("recensement CO : 409 « cas à vérifier » remonté avec le message du se
   await assert.rejects(api.recensementCoApi.validate("p1"), (err) => {
     assert.equal(err.status, 409);
     assert.equal(err.message, "Résolvez d'abord le cas à vérifier associé à cette fiche");
+    return true;
+  });
+});
+
+test("réinscription (admin) : PATCH lier / délier, matricule encodé, token, erreur 409 remontée", async () => {
+  await api.adminApi.setReinscription("FICT26-D01-004", "FICT25-D01-001");
+  await api.adminApi.setReinscription("FICT26/D01", null);
+  assert.equal(path(0), "/admin/seminaristes/FICT26-D01-004/reinscription");
+  assert.equal(calls[0].method, "PATCH");
+  assert.deepEqual(JSON.parse(calls[0].body), { matricule_precedent: "FICT25-D01-001" });
+  assert.equal(calls[0].headers.authorization, "Bearer tok-fictif");
+  assert.equal(path(1), "/admin/seminaristes/FICT26%2FD01/reinscription");
+  assert.deepEqual(JSON.parse(calls[1].body), { matricule_precedent: null });
+  responder = () => new Response(JSON.stringify({ detail: "Inscription déjà liée" }), { status: 409 });
+  await assert.rejects(api.adminApi.setReinscription("FICT26-D01-004", "FICT25-D01-001"), (err) => {
+    assert.equal(err.status, 409);
+    assert.equal(err.detail, "Inscription déjà liée");
     return true;
   });
 });

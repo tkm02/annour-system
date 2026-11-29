@@ -58,3 +58,7 @@ Thumbs.db
 
 # Claude Code : réglages personnels (non partagés)
 .claude/settings.local.json
+
+# Fichiers générés par Next.js / TypeScript (F-08) : `next typegen`, `next build`/`dev`, `tsc`
+next-env.d.ts
+*.tsbuildinfo
