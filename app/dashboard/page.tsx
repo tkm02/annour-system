@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { RefreshCw } from "lucide-react"
 
 import DashboardLayout from "@/components/layout/dashboard-layout"
+import { useEditionArchive } from "@/components/layout/edition-selector"
 import DashboardStats from "@/components/dashboard/dashboard-stats"
 import DemographicsTable from "@/components/dashboard/demographics-table"
 import RecentRegistrations, { type RecentRegistration } from "@/components/dashboard/recent-registrations"
@@ -11,7 +12,7 @@ import { PageHeader } from "@/components/common/page-header"
 import { StatGridSkeleton } from "@/components/common/stat-card"
 import { ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import { Button } from "@/components/ui/button"
-import { dashboardApi } from "@/lib/api"
+import { anneeEdition, dashboardApi } from "@/lib/api"
 import { computeDashboardStats, recentRegistrations, type SeminaristeResume } from "@/lib/dashboard-stats"
 import { EDITION } from "@/lib/edition"
 import { useRemoteData } from "@/hooks/use-remote-data"
@@ -29,12 +30,15 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => computeDashboardStats(rows, total), [rows, total])
   const recent = useMemo(() => recentRegistrations(rows, 8), [rows])
+  const archive = useEditionArchive()   // archive consultée par le super_admin, sinon null
 
   return (
     <DashboardLayout>
       <PageHeader
         title="Tableau de bord"
-        description={`Vue d'ensemble de la ${EDITION.libelle} du séminaire An-Nour`}
+        description={archive
+          ? `Archive ${anneeEdition(archive)} : vue d'ensemble de l'édition passée du séminaire An-Nour`
+          : `Vue d'ensemble de la ${EDITION.libelle} du séminaire An-Nour`}
         actions={
           <Button variant="outline" onClick={reload} disabled={loading}>
             <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />

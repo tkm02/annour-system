@@ -459,6 +459,65 @@ export function filenameFromContentDisposition(header: string | null): string | 
   return plain ? plain[1].trim() : null;
 }
 
+// ✅ ÉDITION CONSULTÉE (correctif du 2026-11-29)
+// L'API limite listes, statistiques et finances à l'édition courante ; le super_admin peut consulter une édition
+// passée (archive) avec ?edition=ANNOUR25. L'API refuse (403) cette demande à tout autre rôle : ce choix n'est
+// qu'un confort d'affichage, jamais une protection.
+const EDITION_PREFIX = "ANNOUR";
+// Même valeur que EDITION.annee (lib/edition.ts), lue ici littéralement : lib/api.ts n'importe aucun module
+const EDITION_ANNEE = Number.parseInt(process.env.NEXT_PUBLIC_EDITION_ANNEE?.trim() || "2026", 10);
+const codeEdition = (annee: number) => `${EDITION_PREFIX}${String(annee % 100).padStart(2, "0")}`;
+
+/** Code de l'édition courante (préfixe des matricules), ex. ANNOUR26. */
+export const EDITION_COURANTE = codeEdition(EDITION_ANNEE);
+/** Éditions passées proposées au super_admin, de la plus récente à la plus ancienne. */
+export const EDITIONS_ARCHIVES: readonly string[] = [codeEdition(EDITION_ANNEE - 1)];
+/** Année affichée d'un code d'édition (ANNOUR25 → 2025). */
+export const anneeEdition = (code: string) => `20${code.slice(-2)}`;
+
+const EDITION_STORAGE_KEY = "editionConsultee";
+
+/** Lectures (GET) acceptant ?edition= côté API (docs/features/edition-consultee.md du Backend). */
+export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
+  "/registrations", "/registrations/stats/global", "/admin/export/seminaristes.xlsx",
+  "/scientific/seminaristes", "/scientific/notes", "/scientific/bulletins", "/scientific/stats/scientifiques",
+  "/sante/consultations", "/sante/statistiques",
+  "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
+  "/finances/paiements", "/finances/sync/status",
+]);
+
+const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
+
+export const editionConsultee = {
+  /** Édition passée choisie par le super_admin dans cet onglet ; null = édition courante. */
+  get(): string | null {
+    const code = sessionStore()?.getItem(EDITION_STORAGE_KEY) ?? null;
+    const role = (authApi.getCurrentUser()?.role ?? "").trim().toLowerCase();
+    return code && EDITIONS_ARCHIVES.includes(code) && role === "super_admin" ? code : null;
+  },
+  /** Choisir une archive (code) ou revenir à l'édition courante (null). */
+  set(code: string | null) {
+    const store = sessionStore();
+    if (!store) return;
+    if (code && EDITIONS_ARCHIVES.includes(code)) store.setItem(EDITION_STORAGE_KEY, code);
+    else store.removeItem(EDITION_STORAGE_KEY);
+    cachedSeminaristes = null;   // la liste en cache appartient à l'édition précédente
+  },
+};
+
+/** Ajoute ?edition= aux lectures concernées quand une archive est consultée ; sinon renvoie l'adresse inchangée. */
+export function withEdition(endpoint: string, method: string = "GET"): string {
+  const code = editionConsultee.get();
+  if (!code || method.toUpperCase() !== "GET") return endpoint;
+  const separator = endpoint.indexOf("?");
+  const path = separator === -1 ? endpoint : endpoint.slice(0, separator);
+  if (!ROUTES_PAR_EDITION.has(path)) return endpoint;
+  const params = new URLSearchParams(separator === -1 ? "" : endpoint.slice(separator + 1));
+  if (params.has("edition")) return endpoint;
+  params.set("edition", code);
+  return `${path}?${params.toString()}`;
+}
+
 /** Paramètres de requête sans les valeurs vides. */
 export function toQuery(params: Record<string, string | number | boolean | null | undefined>): string {
   const query = new URLSearchParams();
@@ -498,7 +557,7 @@ async function rawRequest(endpoint: string, options: RequestInit = {}, session =
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+    response = await fetch(`${API_BASE_URL}${withEdition(endpoint, options.method)}`, config);
   } catch {
     throw new ApiError(0, "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.");
   }
@@ -806,6 +865,7 @@ export const authApi = {
   logout: () => {
     // F-43 : le cache des séminaristes (santé comprise) n'est pas lié à l'utilisateur
     cachedSeminaristes = null;
+    sessionStore()?.removeItem(EDITION_STORAGE_KEY);
     if (typeof window !== 'undefined') {
       localStorage.removeItem("authToken");
       localStorage.removeItem("tokenType");
