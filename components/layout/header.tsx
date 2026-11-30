@@ -24,11 +24,11 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/contexts/auth-context"
 import { authApi } from "@/lib/api"
-import { EDITION } from "@/lib/edition"
 import { breadcrumbFor, initials, SUB_PAGE_LABELS } from "@/lib/nav-ui"
 import { navigationFor } from "@/lib/navigation"
 import { roleLabel } from "@/lib/roles"
 import CommandMenu from "./command-menu"
+import EditionSelector from "./edition-selector"
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -87,12 +87,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
       <CommandMenu />
 
-      <span
-        className="hidden items-center rounded-full border border-border bg-brand-soft px-2.5 py-1 text-xs font-medium text-brand-strong xl:inline-flex"
-        title="Édition en cours"
-      >
-        {EDITION.libelle} · {EDITION.annee}
-      </span>
+      <EditionSelector role={user?.role} />
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
