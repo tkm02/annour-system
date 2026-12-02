@@ -1,28 +1,33 @@
 "use client"
 
-import { useCallback, useState } from "react"
-import { AlertTriangle, CheckCircle2, Pencil, ShieldAlert, XCircle } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { AlertTriangle, Camera, CheckCircle2, MailX, Pencil, ShieldAlert, Trash2, XCircle } from "lucide-react"
 import { toast } from "sonner"
 
 import { ErrorState, LoadingState } from "@/components/common/states"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Avatar, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/auth-context"
 import { useRemoteData } from "@/hooks/use-remote-data"
 import { ApiError, recensementCoApi, type ParticipationCODetail } from "@/lib/api"
 import { formatDate } from "@/lib/format"
-import { formatDateNaissance, qualiteLabel, sexeLabel, typeLabel, type QualitesParCommission } from "@/lib/recensement-co"
+import {
+  PHOTO_ACCEPT, formatDateNaissance, photoErreur, qualiteLabel, sexeLabel, typeLabel, type QualitesParCommission,
+} from "@/lib/recensement-co"
+import { normalizeRole } from "@/lib/roles"
 import CoCorrectionForm from "./co-correction-form"
-import { ActionConfirm, RejectDialog } from "./co-decision-dialogs"
+import { ActionConfirm, DoubleConfirm, RejectDialog } from "./co-decision-dialogs"
 import { CoPhoto, InfoRow, StatutBadge, apiErrorMessage } from "./co-shared"
 
-type Pending = "valider" | "rejeter" | "abandon" | null
+type Pending = "valider" | "rejeter" | "abandon" | "supprimer-email" | "retirer-photo" | "remplacer-photo" | null
 
 const decisionLabel = (statut: string) =>
   statut === "validee" ? "Validée le" : statut === "rejetee" ? "Rejetée le" : "Dernière décision le"
 
-function DetailView({ detail }: { detail: ParticipationCODetail }) {
+/** `onSupprimerEmail` : super_admin seulement (l'API refuse les autres rôles et les commissions avec accès). */
+function DetailView({ detail, onSupprimerEmail }: { detail: ParticipationCODetail; onSupprimerEmail?: () => void }) {
   return (
     <div className="space-y-5">
       <section aria-labelledby="co-d-identite">
@@ -33,7 +38,17 @@ function DetailView({ detail }: { detail: ParticipationCODetail }) {
           <InfoRow label="Sexe">{sexeLabel(detail.sexe)}</InfoRow>
           <InfoRow label="Date de naissance">{formatDateNaissance(detail.date_naissance)}</InfoRow>
           <InfoRow label="Téléphone">{detail.telephone ?? "—"}</InfoRow>
-          <InfoRow label="Email">{detail.email ?? "—"}</InfoRow>
+          <InfoRow label="Email">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span className="min-w-0 break-all">{detail.email ?? "—"}</span>
+              {detail.email && onSupprimerEmail && (
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-destructive hover:text-destructive"
+                  onClick={onSupprimerEmail}>
+                  <MailX className="h-4 w-4" aria-hidden="true" /> Supprimer l&apos;email
+                </Button>
+              )}
+            </span>
+          </InfoRow>
         </dl>
       </section>
       <section aria-labelledby="co-d-participation">
@@ -108,6 +123,16 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
   const [rejectError, setRejectError] = useState<string | null>(null)
   const [closeAfterAbandon, setCloseAfterAbandon] = useState(false)
   const { user } = useAuth()
+  const superAdmin = normalizeRole(user?.role) === "super_admin"
+  const photoInput = useRef<HTMLInputElement>(null)
+  // Photo choisie et son aperçu local (aucun envoi avant la double confirmation)
+  const [photoChoisie, setPhotoChoisie] = useState<{ file: File; apercu: string } | null>(null)
+
+  // Aperçu libéré dès qu'il est remplacé ou abandonné, et à la fermeture du détail
+  useEffect(() => {
+    if (!photoChoisie) return
+    return () => URL.revokeObjectURL(photoChoisie.apercu)
+  }, [photoChoisie])
 
   /** Fermeture (Échap, clic extérieur, croix) : confirmation si une correction est en cours. */
   const requestClose = () => {
@@ -168,6 +193,38 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
     }
   }
 
+  /** Actions super_admin : la fiche renvoyée par l'API remplace l'affichage (pas de nouvelle lecture). */
+  const actionSuperAdmin = async (action: () => Promise<ParticipationCODetail>, succes: string, echec: string) => {
+    setBusy(true)
+    try {
+      setLocal(await action())
+      toast.success(succes)
+      onChanged()
+    } catch (err) {
+      toast.error(apiErrorMessage(err, echec))
+    } finally {
+      setBusy(false)
+      setPending(null)
+      setPhotoChoisie(null)
+    }
+  }
+  const choisirPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ""   // re-choisir le même fichier relance le contrôle
+    if (!file) return
+    const erreur = photoErreur(file)
+    if (erreur) {
+      toast.error(erreur)
+      return
+    }
+    setPhotoChoisie({ file, apercu: URL.createObjectURL(file) })
+    setPending("remplacer-photo")
+  }
+  const annulerAction = () => {
+    setPending(null)
+    setPhotoChoisie(null)
+  }
+
   const name = detail ? `${detail.nom} ${detail.prenoms}` : ""
   const aVerifier = detail?.statut_fiche === "a_verifier"
 
@@ -186,7 +243,26 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
         ) : (
           <div className="space-y-5">
             <div className="flex items-start gap-4">
-              <CoPhoto url={detail.photo_url} sexe={detail.sexe} name={name} className="h-[120px] w-24" />
+              <div className="flex shrink-0 flex-col items-center gap-1">
+                <CoPhoto url={detail.photo_url} sexe={detail.sexe} name={name} className="h-[120px] w-24" />
+                {superAdmin && !editing && (
+                  <>
+                    <input ref={photoInput} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1}
+                      aria-hidden="true" onChange={choisirPhoto} />
+                    <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2" disabled={busy}
+                      onClick={() => photoInput.current?.click()}>
+                      <Camera className="h-4 w-4" aria-hidden="true" /> {detail.photo_url ? "Changer" : "Ajouter"}
+                      <span className="sr-only"> la photo</span>
+                    </Button>
+                    {detail.photo_url && (
+                      <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-destructive hover:text-destructive"
+                        disabled={busy} onClick={() => setPending("retirer-photo")}>
+                        <Trash2 className="h-4 w-4" aria-hidden="true" /> Retirer<span className="sr-only"> la photo</span>
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
               <div className="min-w-0 space-y-2">
                 <p className="text-lg font-medium break-words">{name}</p>
                 <StatutBadge statut={detail.statut_fiche} />
@@ -214,7 +290,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
                 onSaved={(saved) => { setLocal(saved); setDirty(false); setEditing(false); onChanged() }} />
             ) : (
               <>
-                <DetailView detail={detail} />
+                <DetailView detail={detail} onSupprimerEmail={superAdmin ? () => setPending("supprimer-email") : undefined} />
                 <div className="sticky bottom-0 -mx-6 -mb-6 space-y-2 border-t bg-background px-6 py-4 sm:static sm:m-0 sm:p-0 sm:pt-4">
                   {aVerifier && (
                     <p id="co-valider-aide" className="text-sm text-muted-foreground sm:text-right">Traitez d&apos;abord le cas à vérifier.</p>
@@ -249,6 +325,35 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
         <ActionConfirm open={pending === "abandon"} onCancel={() => setPending(null)} onConfirm={abandon}
           title="Abandonner les modifications ?" confirmLabel="Abandonner les modifications" cancelLabel="Continuer la correction"
           description="Les modifications non enregistrées de cette fiche seront perdues." />
+        {pending === "supprimer-email" && detail && (
+          <DoubleConfirm title={`Supprimer l'email de ${name} ?`} busy={busy} onCancel={annulerAction}
+            confirmLabel="Oui, supprimer l'email"
+            onConfirm={() => actionSuperAdmin(() => recensementCoApi.deleteEmail(detail.id), "Email supprimé", "Suppression de l'email impossible")}
+            description={<>
+              <p>L&apos;adresse <span className="break-all font-medium text-foreground">{detail.email}</span> sera retirée de la fiche.</p>
+              <p>Réservé aux commissions sans accès au back-office : aucun compte n&apos;est créé avec cette adresse. Le membre pourra en saisir une nouvelle depuis le formulaire public.</p>
+            </>}
+            finalDescription={<p>L&apos;email de {name} sera supprimé. Cette action ne peut pas être annulée.</p>} />
+        )}
+        {pending === "retirer-photo" && detail && (
+          <DoubleConfirm title={`Retirer la photo de ${name} ?`} busy={busy} onCancel={annulerAction}
+            confirmLabel="Oui, retirer la photo"
+            onConfirm={() => actionSuperAdmin(() => recensementCoApi.deletePhoto(detail.id), "Photo retirée", "Retrait de la photo impossible")}
+            description={<p>La photo sera retirée de la fiche et supprimée du stockage. La silhouette par défaut s&apos;affichera à la place.</p>}
+            finalDescription={<p>La photo de {name} sera supprimée définitivement.</p>} />
+        )}
+        {pending === "remplacer-photo" && detail && photoChoisie && (
+          <DoubleConfirm title={detail.photo_url ? `Remplacer la photo de ${name} ?` : `Ajouter une photo à la fiche de ${name} ?`}
+            busy={busy} onCancel={annulerAction} confirmLabel={detail.photo_url ? "Oui, remplacer la photo" : "Oui, ajouter la photo"}
+            onConfirm={() => actionSuperAdmin(() => recensementCoApi.replacePhoto(detail.id, photoChoisie.file), "Photo enregistrée", "Envoi de la photo impossible")}
+            description={<>
+              <Avatar className="h-[120px] w-24 rounded-md border">
+                <AvatarImage src={photoChoisie.apercu} alt="Aperçu de la nouvelle photo" className="object-cover" />
+              </Avatar>
+              <p>La photo sera recadrée et recompressée par le serveur.{detail.photo_url ? " L'ancienne photo sera supprimée définitivement." : ""}</p>
+            </>}
+            finalDescription={<p>{detail.photo_url ? `L'ancienne photo de ${name} sera remplacée et supprimée définitivement.` : `La photo sera ajoutée à la fiche de ${name}.`}</p>} />
+        )}
         {pending === "rejeter" && detail && (
           <RejectDialog open name={name} wasValidated={detail.statut_fiche === "validee"} busy={busy} apiError={rejectError}
             onConfirm={rejeter} onCancel={() => setPending(null)} />

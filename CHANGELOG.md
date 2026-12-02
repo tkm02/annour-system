@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — recensement CO : email et photo par le super administrateur (2026-12-02)
+- Détail d'une fiche, `super_admin` seulement : « Supprimer l'email » (email erroné, commissions sans accès au
+  back-office ; l'API refuse les autres), « Changer / Ajouter » et « Retirer » la photo (JPEG/PNG/WEBP, 5 Mo, aperçu).
+  Chaque action passe par une **double confirmation** (Continuer, puis bouton rouge) ; la fiche renvoyée par l'API
+  remplace l'affichage. Appels `recensementCoApi.deleteEmail`, `replacePhoto`, `deletePhoto` (`lib/api.ts`).
+  **Nécessite le Backend** de la branche `feature/co-email-photo-super-admin`.
+
 ### Modifié — recensement CO : tri et filtres dans les en-têtes (2026-12-02)
 - Onglet « Fiches » : chaque intitulé (Nom et prénoms, Commission, Qualité, Ancien / nouveau, Statut) trie la liste
   au clic (croissant → décroissant → ordre par défaut, flèche et `aria-sort`) ; une icône d'entonnoir à côté ouvre le
