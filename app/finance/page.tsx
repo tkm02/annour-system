@@ -1,31 +1,48 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDownRight, ArrowUpRight, Info, Scale } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, Gift, Info, Inbox, Receipt, Scale, ShoppingCart, Wallet } from "lucide-react"
 
 import SimpleBarChart, { recordToBars } from "@/components/common/bar-chart"
-import { ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { DataTable, type Column } from "@/components/common/data-table"
+import { PageHeader } from "@/components/common/page-header"
+import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-card"
+import { StatusBadge } from "@/components/common/status-badge"
+import { EmptyState, ErrorState, ListSkeleton, LoadingState, errorText } from "@/components/common/states"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { financeApi, type DashboardFinance, type SyncStatus } from "@/lib/api"
 import { formatDate, formatMontant } from "@/lib/format"
 
-function StatTile({ title, montant, count, hint }: { title: string; montant: number; count?: number; hint?: string }) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardDescription>{title}</CardDescription>
-        <CardTitle className="text-2xl tabular-nums">{formatMontant(montant)}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-xs text-muted-foreground">
-        {count !== undefined ? `${count} opération${count > 1 ? "s" : ""}` : hint}
-      </CardContent>
-    </Card>
-  )
+type Recente = DashboardFinance["transactions_recentes"][number]
+
+const operations = (count: number) => `${count} opération${count > 1 ? "s" : ""}`
+
+/** Type d'opération : icône + libellé (le sens ne repose pas sur la couleur). */
+function TypeBadge({ type }: { type: Recente["type"] }) {
+  return type === "ENTREE"
+    ? <StatusBadge tone="success" icon={ArrowUpRight}>Entrée</StatusBadge>
+    : <StatusBadge tone="neutral" icon={ArrowDownRight}>Sortie</StatusBadge>
 }
+
+const libelleComplet = (t: Recente) => `${t.libelle}${t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}`
+const montantSigne = (t: Recente) => `${t.type === "SORTIE" ? "− " : ""}${formatMontant(t.montant)}`
+
+const RECENT_COLUMNS: Column<Recente>[] = [
+  { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
+  {
+    id: "type", header: "Type",
+    cell: (t) => (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <TypeBadge type={t.type} />
+        <span className="text-xs text-muted-foreground">{t.categorie}</span>
+      </span>
+    ),
+  },
+  { id: "libelle", header: "Libellé", cell: libelleComplet },
+  { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{montantSigne(t)}</span> },
+]
 
 /** F-F7 : état de synchronisation en lecture seule (pas de synchronisation complète proposée). */
 function SyncCard() {
@@ -44,17 +61,17 @@ function SyncCard() {
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? (
-          <p className="text-sm text-destructive">{error}</p>
+          <p className="text-sm text-destructive-strong" role="alert">{error}</p>
         ) : !status ? (
-          <p className="text-sm text-muted-foreground">Chargement…</p>
+          <LoadingState />
         ) : (
           <>
             <Progress value={status.sync_percentage} aria-label={`${status.sync_percentage} % synchronisé`} />
-            <p className="text-sm">
+            <p className="text-sm tabular-nums">
               {status.synced_count} / {status.total_registrations} ({status.sync_percentage} %) — {formatMontant(status.total_amount)}
             </p>
             {status.not_synced_count > 0 && (
-              <p className="text-xs text-muted-foreground flex gap-2">
+              <p className="flex gap-2 text-xs text-muted-foreground">
                 <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {status.not_synced_count} inscription(s) vérifiée(s) sans entrée financière. La synchronisation complète
                 est suspendue en attendant la décision sur les inscriptions historiques sans ID de transaction.
@@ -87,106 +104,83 @@ export default function FinanceDashboardPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Finances</h1>
-          <p className="text-muted-foreground">Vue d&apos;ensemble des entrées, sorties et du solde.</p>
+      <PageHeader title="Finances" description="Vue d'ensemble des entrées, sorties et du solde." />
+
+      {error ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : !data ? (
+        <div className="space-y-6">
+          <StatGridSkeleton count={3} />
+          <StatGridSkeleton count={4} />
+          <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
         </div>
+      ) : (
+        <div className="space-y-6">
+          <StatGrid label="Synthèse" className="lg:grid-cols-3 xl:grid-cols-3">
+            <StatCard label="Total des entrées" value={formatMontant(data.total_entrees)} icon={ArrowUpRight} tone="success" />
+            {/* Le total des sorties est le montant des sorties (même calcul côté API) : le nombre d'opérations en complément */}
+            <StatCard label="Total des sorties" value={formatMontant(data.total_sorties)} icon={ArrowDownRight}
+              hint={operations(data.sorties.count)} />
+            <StatCard
+              label="Solde"
+              value={<span className={data.solde < 0 ? "text-destructive-strong" : undefined}>{formatMontant(data.solde)}</span>}
+              icon={Scale}
+              tone={data.solde < 0 ? "danger" : "brand"}
+              hint={data.solde < 0 ? "Solde négatif" : undefined}
+            />
+          </StatGrid>
 
-        {error ? (
-          <ErrorState message={error} onRetry={load} />
-        ) : !data ? (
-          <LoadingState />
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center gap-1"><ArrowUpRight className="h-4 w-4" aria-hidden="true" /> Total des entrées</CardDescription>
-                  <CardTitle className="text-2xl tabular-nums">{formatMontant(data.total_entrees)}</CardTitle>
-                </CardHeader>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center gap-1"><ArrowDownRight className="h-4 w-4" aria-hidden="true" /> Total des sorties</CardDescription>
-                  <CardTitle className="text-2xl tabular-nums">{formatMontant(data.total_sorties)}</CardTitle>
-                </CardHeader>
-              </Card>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardDescription className="flex items-center gap-1"><Scale className="h-4 w-4" aria-hidden="true" /> Solde</CardDescription>
-                  <CardTitle className={`text-2xl tabular-nums ${data.solde < 0 ? "text-destructive" : ""}`}>
-                    {formatMontant(data.solde)}
-                  </CardTitle>
-                </CardHeader>
-              </Card>
-            </div>
+          <StatGrid label="Entrées par source">
+            <StatCard label="Inscriptions" value={formatMontant(data.inscriptions.montant)} icon={Receipt} hint={operations(data.inscriptions.count)} />
+            <StatCard label="Dons" value={formatMontant(data.dons.montant)} icon={Gift} hint={operations(data.dons.count)} />
+            <StatCard label="Ventes" value={formatMontant(data.ventes.montant)} icon={ShoppingCart} hint={operations(data.ventes.count)} />
+            <StatCard label="Autres entrées" value={formatMontant(data.autres_entrees.montant)} icon={Wallet} hint={operations(data.autres_entrees.count)} />
+          </StatGrid>
 
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              <StatTile title="Inscriptions" montant={data.inscriptions.montant} count={data.inscriptions.count} />
-              <StatTile title="Dons" montant={data.dons.montant} count={data.dons.count} />
-              <StatTile title="Ventes" montant={data.ventes.montant} count={data.ventes.count} />
-              <StatTile title="Autres entrées" montant={data.autres_entrees.montant} count={data.autres_entrees.count} />
-              <StatTile title="Sorties" montant={data.sorties.montant} count={data.sorties.count} />
-            </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Entrées par catégorie</CardTitle></CardHeader>
+              <CardContent>
+                <SimpleBarChart data={recordToBars(data.repartition_entrees)} seriesName="Montant des entrées" formatValue={formatMontant} />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Sorties par catégorie</CardTitle></CardHeader>
+              <CardContent>
+                <SimpleBarChart data={recordToBars(data.repartition_sorties)} seriesName="Montant des sorties" formatValue={formatMontant} />
+              </CardContent>
+            </Card>
+          </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader><CardTitle className="text-base">Entrées par catégorie</CardTitle></CardHeader>
-                <CardContent>
-                  <SimpleBarChart data={recordToBars(data.repartition_entrees)} seriesName="Montant des entrées" formatValue={formatMontant} />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader><CardTitle className="text-base">Sorties par catégorie</CardTitle></CardHeader>
-                <CardContent>
-                  <SimpleBarChart data={recordToBars(data.repartition_sorties)} seriesName="Montant des sorties" formatValue={formatMontant} />
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <Card className="lg:col-span-2">
-                <CardHeader><CardTitle className="text-base">10 dernières opérations</CardTitle></CardHeader>
-                <CardContent className="overflow-x-auto">
-                  {data.transactions_recentes.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Aucune opération.</p>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Type</TableHead>
-                          <TableHead>Libellé</TableHead>
-                          <TableHead className="text-right">Montant</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {data.transactions_recentes.map((t) => (
-                          <TableRow key={t.reference}>
-                            <TableCell className="whitespace-nowrap">{formatDate(t.date_transaction)}</TableCell>
-                            <TableCell>
-                              <Badge variant={t.type === "ENTREE" ? "default" : "secondary"}>
-                                {t.type === "ENTREE" ? "Entrée" : "Sortie"}
-                              </Badge>
-                              <span className="ml-2 text-xs text-muted-foreground">{t.categorie}</span>
-                            </TableCell>
-                            <TableCell>{t.libelle}{t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}</TableCell>
-                            <TableCell className="text-right tabular-nums whitespace-nowrap">
-                              {t.type === "SORTIE" ? "− " : ""}{formatMontant(t.montant)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <Card className="min-w-0 lg:col-span-2">
+              <CardHeader><CardTitle className="text-base">10 dernières opérations</CardTitle></CardHeader>
+              <CardContent>
+                <DataTable
+                  caption="10 dernières opérations"
+                  columns={RECENT_COLUMNS}
+                  rows={data.transactions_recentes}
+                  getRowKey={(t) => t.reference}
+                  empty={<EmptyState icon={Inbox} message="Aucune opération." />}
+                  renderCard={(t) => (
+                    <div className="rounded-lg border border-border bg-card p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{libelleComplet(t)}</p>
+                          <p className="text-xs text-muted-foreground">{formatDate(t.date_transaction)} · {t.categorie}</p>
+                        </div>
+                        <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{montantSigne(t)}</p>
+                      </div>
+                      <div className="mt-2"><TypeBadge type={t.type} /></div>
+                    </div>
                   )}
-                </CardContent>
-              </Card>
-              <SyncCard />
-            </div>
-          </>
-        )}
-      </div>
+                />
+              </CardContent>
+            </Card>
+            <SyncCard />
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   )
 }

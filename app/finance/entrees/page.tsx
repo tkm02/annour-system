@@ -2,25 +2,27 @@
 
 import type React from "react"
 import { useCallback, useEffect, useState } from "react"
-import { Gift, Loader2, ShoppingCart } from "lucide-react"
+import { Gift, Inbox, Loader2, ShoppingCart } from "lucide-react"
 import { toast } from "sonner"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
+import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import Field from "@/components/common/field"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
 import { canWriteFinance } from "@/lib/roles"
 import { ApiError, financeApi, type TransactionResponse } from "@/lib/api"
 import { MODES_PAIEMENT, buildDon, buildVente, validateEntree, type EntreeForm, type Errors } from "@/lib/finance-forms"
 import { formatDate, formatMontant } from "@/lib/format"
+import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 const CATEGORIES = ["Inscription", "Don", "Vente"]
@@ -102,10 +104,10 @@ function EntreeDialog({ kind, onClose, onCreated }: { kind: "don" | "vente" | nu
           <Field id="entree-description" label="Description">
             {(p) => <Textarea {...p} rows={2} maxLength={1000} value={form.description} onChange={(e) => set("description", e.target.value)} />}
           </Field>
-          {errors._form && <p className="text-sm text-destructive" role="alert">{errors._form}</p>}
+          {errors._form && <p className="text-sm text-destructive-strong" role="alert">{errors._form}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Enregistrer</Button>
+            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Enregistrer</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -136,7 +138,7 @@ function EntreeDetail({ reference, onClose }: { reference: string | null; onClos
           <DialogDescription>Détail de l&apos;opération.</DialogDescription>
         </DialogHeader>
         {error ? <ErrorState message={error} /> : !detail ? <LoadingState /> : (
-          <dl className="grid grid-cols-2 gap-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm">
             <dt className="text-muted-foreground">Catégorie</dt><dd>{detail.categorie}</dd>
             <dt className="text-muted-foreground">Montant</dt><dd className="tabular-nums">{formatMontant(detail.montant)}</dd>
             <dt className="text-muted-foreground">Libellé</dt><dd>{detail.libelle}</dd>
@@ -185,75 +187,102 @@ export default function EntreesPage() {
     load()
   }, [load])
 
+  const changeCategorie = (value: string) => {
+    setCategorie(value)
+    setPage(1)
+  }
+
+  const libelle = (t: TransactionResponse) => `${t.libelle}${t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}`
+
+  const columns: Column<TransactionResponse>[] = [
+    { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
+    {
+      id: "reference", header: "Référence",
+      cell: (t) => (
+        <button type="button" className="rounded-sm font-mono text-xs text-primary underline-offset-2 hover:underline"
+          aria-label={`Voir le détail de l'entrée ${t.reference}`} onClick={() => setSelected(t.reference)}>
+          {t.reference}
+        </button>
+      ),
+    },
+    { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
+    { id: "libelle", header: "Libellé", cell: libelle },
+    { id: "mode", header: "Mode", cell: (t) => t.mode_paiement, hideBelow: "md" },
+    { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
+  ]
+
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Entrées</h1>
-            <p className="text-muted-foreground">Inscriptions, dons et ventes (plus récentes d&apos;abord).</p>
-          </div>
-          {/* TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403) */}
-          {canWrite && (
-            <div className="flex gap-2">
-              <Button variant="outline" className="gap-2" onClick={() => setCreating("vente")}><ShoppingCart className="h-4 w-4" />Vente</Button>
-              <Button className="gap-2" onClick={() => setCreating("don")}><Gift className="h-4 w-4" />Don</Button>
-            </div>
-          )}
-        </div>
+      <PageHeader
+        title="Entrées"
+        description="Inscriptions, dons et ventes (plus récentes d'abord)."
+        actions={
+          // TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403)
+          canWrite && (
+            <>
+              <Button variant="outline" onClick={() => setCreating("vente")}><ShoppingCart className="h-4 w-4" aria-hidden="true" />Vente</Button>
+              <Button onClick={() => setCreating("don")}><Gift className="h-4 w-4" aria-hidden="true" />Don</Button>
+            </>
+          )
+        }
+      />
 
-        <Card>
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <CardTitle className="text-base">
-              Total {categorie === "toutes" ? "" : `(${categorie}) `}: <span className="tabular-nums">{formatMontant(totalMontant)}</span>
-            </CardTitle>
-            <Select value={categorie} onValueChange={(v) => { setCategorie(v); setPage(1) }}>
-              <SelectTrigger className="sm:w-48" aria-label="Filtrer par catégorie"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="toutes">Toutes catégories</SelectItem>
-                {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </CardHeader>
-          <CardContent>
-            {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-              <EmptyState message="Aucune entrée." />
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Référence</TableHead>
-                      <TableHead>Catégorie</TableHead>
-                      <TableHead>Libellé</TableHead>
-                      <TableHead className="hidden md:table-cell">Mode</TableHead>
-                      <TableHead className="text-right">Montant</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((t) => (
-                      <TableRow key={t.reference} className="cursor-pointer" onClick={() => setSelected(t.reference)}>
-                        <TableCell className="whitespace-nowrap">{formatDate(t.date_transaction)}</TableCell>
-                        <TableCell>
-                          <button type="button" className="font-mono text-xs underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); setSelected(t.reference) }}>
-                            {t.reference}
-                          </button>
-                        </TableCell>
-                        <TableCell>{t.categorie}</TableCell>
-                        <TableCell>{t.libelle}{t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}</TableCell>
-                        <TableCell className="hidden md:table-cell">{t.mode_paiement}</TableCell>
-                        <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMontant(t.montant)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-            <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-          </CardContent>
-        </Card>
-      </div>
+      <FilterBar
+        filters={
+          <Select value={categorie} onValueChange={changeCategorie}>
+            <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par catégorie"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="toutes">Toutes catégories</SelectItem>
+              {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        }
+        activeFilters={categorie === "toutes" ? [] : [{ label: `Catégorie : ${categorie}`, onRemove: () => changeCategorie("toutes") }]}
+        onReset={() => changeCategorie("toutes")}
+        count={!loading && !error ? countLabel(total, total, "entrée", "entrées") : undefined}
+        actions={
+          !error && (
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              Total {categorie === "toutes" ? "" : `(${categorie}) `}:{" "}
+              <span className="font-semibold tabular-nums text-foreground">{formatMontant(totalMontant)}</span>
+            </p>
+          )
+        }
+      />
+
+      <DataTable
+        caption="Entrées financières"
+        columns={columns}
+        rows={items}
+        getRowKey={(t) => t.reference}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={
+          <EmptyState
+            icon={Inbox}
+            title={categorie === "toutes" ? "Aucune entrée" : "Aucun résultat"}
+            message={categorie === "toutes" ? "Aucune entrée." : `Aucune entrée dans la catégorie ${categorie}.`}
+            action={categorie === "toutes" ? undefined : <Button variant="outline" onClick={() => changeCategorie("toutes")}>Réinitialiser les filtres</Button>}
+          />
+        }
+        renderCard={(t) => (
+          <button type="button" onClick={() => setSelected(t.reference)}
+            aria-label={`Voir le détail de l'entrée ${t.reference}`}
+            className="flex w-full items-start justify-between gap-3 rounded-lg border border-border bg-card p-3 text-left hover:bg-muted/50">
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{libelle(t)}</span>
+              <span className="block text-xs text-muted-foreground">
+                {formatDate(t.date_transaction)} · {t.categorie} · {t.mode_paiement}
+              </span>
+              <span className="block font-mono text-xs text-muted-foreground">{t.reference}</span>
+            </span>
+            <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(t.montant)}</span>
+          </button>
+        )}
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
+
       <EntreeDialog kind={creating} onClose={() => setCreating(null)} onCreated={load} />
       <EntreeDetail reference={selected} onClose={() => setSelected(null)} />
     </DashboardLayout>

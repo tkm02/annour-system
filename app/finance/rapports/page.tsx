@@ -2,10 +2,13 @@
 
 import type React from "react"
 import { useCallback, useEffect, useState } from "react"
-import { FileDown, FilePlus2, Loader2 } from "lucide-react"
+import { FileDown, FilePlus2, FileText, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import SimpleBarChart, { recordToBars } from "@/components/common/bar-chart"
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
+import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import Field from "@/components/common/field"
@@ -13,15 +16,14 @@ import { useAuth } from "@/contexts/auth-context"
 import { canWriteFinance } from "@/lib/roles"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { financeApi, type RapportDetail, type RapportResponse } from "@/lib/api"
 import { TYPES_RAPPORT, buildRapport, validateRapport, type Errors, type RapportForm } from "@/lib/finance-forms"
 import { formatDate, formatMontant } from "@/lib/format"
+import { countLabel } from "@/lib/table"
 import { exportRapportPdf } from "@/lib/rapport-pdf"
 
 const LIMIT = 20
@@ -90,10 +92,10 @@ function GenerateDialog({ open, onClose, onGenerated }: { open: boolean; onClose
           <Field id="rapport-commentaires" label="Commentaires">
             {(p) => <Textarea {...p} rows={3} maxLength={2000} value={form.commentaires} onChange={(e) => set("commentaires", e.target.value)} />}
           </Field>
-          {errors._form && <p className="text-sm text-destructive whitespace-pre-line" role="alert">{errors._form}</p>}
+          {errors._form && <p className="text-sm text-destructive-strong whitespace-pre-line" role="alert">{errors._form}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Générer</Button>
+            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Générer</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -129,10 +131,10 @@ function RapportDialog({ numero, onClose }: { numero: string | null; onClose: ()
         </DialogHeader>
         {error ? <ErrorState message={error} /> : !detail ? <LoadingState /> : (
           <div className="space-y-6">
-            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-              <div><dt className="text-muted-foreground">Entrées</dt><dd className="text-lg tabular-nums">{formatMontant(detail.rapport.total_entrees)}</dd></div>
-              <div><dt className="text-muted-foreground">Sorties</dt><dd className="text-lg tabular-nums">{formatMontant(detail.rapport.total_sorties)}</dd></div>
-              <div><dt className="text-muted-foreground">Solde</dt><dd className="text-lg tabular-nums">{formatMontant(detail.rapport.solde)}</dd></div>
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-md border border-border p-3"><dt className="text-muted-foreground">Entrées</dt><dd className="text-lg font-semibold tabular-nums">{formatMontant(detail.rapport.total_entrees)}</dd></div>
+              <div className="rounded-md border border-border p-3"><dt className="text-muted-foreground">Sorties</dt><dd className="text-lg font-semibold tabular-nums">{formatMontant(detail.rapport.total_sorties)}</dd></div>
+              <div className="rounded-md border border-border p-3"><dt className="text-muted-foreground">Solde</dt><dd className="text-lg font-semibold tabular-nums">{formatMontant(detail.rapport.solde)}</dd></div>
             </dl>
             {detail.rapport.commentaires && <p className="text-sm">{detail.rapport.commentaires}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -149,7 +151,7 @@ function RapportDialog({ numero, onClose }: { numero: string | null; onClose: ()
               {detail.transactions_entrees.length} entrée(s) et {detail.transactions_sorties.length} sortie(s) sur la période.
             </p>
             <div className="flex justify-end">
-              <Button className="gap-2" onClick={() => exportRapportPdf(detail)}><FileDown className="h-4 w-4" />Exporter en PDF</Button>
+              <Button className="gap-2" onClick={() => exportRapportPdf(detail)}><FileDown className="h-4 w-4" aria-hidden="true" />Exporter en PDF</Button>
             </div>
           </div>
         )}
@@ -194,65 +196,75 @@ export default function RapportsPage() {
     load()
   }, [load])
 
+  const filtered = type !== "tous" || annee !== ""
+  const periode = (r: RapportResponse) => `${formatDate(r.periode_debut)} → ${formatDate(r.periode_fin)}`
+  const openButton = (r: RapportResponse) => (
+    <Button size="sm" variant="outline" onClick={() => setSelected(r.numero)} aria-label={`Ouvrir le rapport ${r.numero}`}>
+      Ouvrir
+    </Button>
+  )
+
+  const columns: Column<RapportResponse>[] = [
+    { id: "numero", header: "Numéro", cell: (r) => <span className="font-mono text-xs">{r.numero}</span> },
+    { id: "titre", header: "Titre", cell: (r) => <span className="font-medium">{r.titre}</span> },
+    { id: "type", header: "Type", cell: (r) => typeLabel(r.type_rapport) },
+    { id: "periode", header: "Période", cell: (r) => <span className="whitespace-nowrap">{periode(r)}</span> },
+    { id: "solde", header: "Solde", align: "right", cell: (r) => <span className="whitespace-nowrap">{formatMontant(r.solde)}</span> },
+    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: openButton },
+  ]
+
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Rapports financiers</h1>
-            <p className="text-muted-foreground">Rapports figés par période, exportables en PDF.</p>
-          </div>
-          {canWrite && (
-            <Button className="gap-2" onClick={() => setGenerating(true)}><FilePlus2 className="h-4 w-4" />Générer un rapport</Button>
-          )}
-        </div>
-        <Card>
-          <CardHeader className="flex flex-col sm:flex-row gap-3">
+      <PageHeader
+        title="Rapports financiers"
+        description="Rapports figés par période, exportables en PDF."
+        actions={canWrite && (
+          <Button onClick={() => setGenerating(true)}><FilePlus2 className="h-4 w-4" aria-hidden="true" />Générer un rapport</Button>
+        )}
+      />
+
+      <FilterBar
+        filters={
+          <>
             <Select value={type} onValueChange={(v) => { setType(v); setPage(1) }}>
-              <SelectTrigger className="sm:w-48" aria-label="Filtrer par type"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par type"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="tous">Tous les types</SelectItem>
                 {TYPES_RAPPORT.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Input className="sm:w-32" inputMode="numeric" maxLength={4} placeholder="Année" aria-label="Filtrer par année"
+            <Input className="w-full bg-card sm:w-32" inputMode="numeric" maxLength={4} placeholder="Année" aria-label="Filtrer par année"
               value={annee} onChange={(e) => { setAnnee(e.target.value.replace(/\D/g, "")); setPage(1) }} />
-          </CardHeader>
-          <CardContent>
-            {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-              <EmptyState message="Aucun rapport." />
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Numéro</TableHead>
-                      <TableHead>Titre</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Période</TableHead>
-                      <TableHead className="text-right">Solde</TableHead>
-                      <TableHead><span className="sr-only">Actions</span></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((r) => (
-                      <TableRow key={r.numero}>
-                        <TableCell className="font-mono text-xs">{r.numero}</TableCell>
-                        <TableCell>{r.titre}</TableCell>
-                        <TableCell>{typeLabel(r.type_rapport)}</TableCell>
-                        <TableCell className="whitespace-nowrap">{formatDate(r.periode_debut)} → {formatDate(r.periode_fin)}</TableCell>
-                        <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMontant(r.solde)}</TableCell>
-                        <TableCell><Button size="sm" variant="outline" onClick={() => setSelected(r.numero)}>Ouvrir</Button></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+          </>
+        }
+        count={!loading && !error ? countLabel(total, total, "rapport", "rapports") : undefined}
+      />
+
+      <DataTable
+        caption="Rapports financiers"
+        columns={columns}
+        rows={items}
+        getRowKey={(r) => r.numero}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={<EmptyState icon={FileText} title={filtered ? "Aucun résultat" : "Aucun rapport"} message="Aucun rapport." />}
+        renderCard={(r) => (
+          <div className="rounded-lg border border-border bg-card p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{r.titre}</p>
+                <p className="text-xs text-muted-foreground"><span className="font-mono">{r.numero}</span> · {typeLabel(r.type_rapport)}</p>
+                <p className="text-xs text-muted-foreground">{periode(r)}</p>
               </div>
-            )}
-            <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-          </CardContent>
-        </Card>
-      </div>
+              <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(r.solde)}</p>
+            </div>
+            <div className="mt-2 flex justify-end">{openButton(r)}</div>
+          </div>
+        )}
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
+
       <GenerateDialog open={generating} onClose={() => setGenerating(false)} onGenerated={(numero) => { load(); setSelected(numero) }} />
       <RapportDialog numero={selected} onClose={() => setSelected(null)} />
     </DashboardLayout>
