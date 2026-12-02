@@ -2,9 +2,12 @@
 
 import type React from "react"
 import { useCallback, useEffect, useState } from "react"
-import { History, Loader2, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react"
+import { History, Inbox, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
+import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import Field from "@/components/common/field"
@@ -14,12 +17,10 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
@@ -30,6 +31,7 @@ import {
   type Errors, type SortieForm,
 } from "@/lib/finance-forms"
 import { dayEndIso, dayStartIso, formatDate, formatMontant, isoToLocalInput } from "@/lib/format"
+import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 
@@ -137,10 +139,10 @@ function SortieDialog({ open, editing, onClose, onSaved }: {
           <Field id="sortie-date" label="Date" error={errors.date_transaction} hint={editing ? undefined : "Laisser vide pour maintenant"}>
             {(p) => <Input {...p} type="datetime-local" value={form.date_transaction} onChange={(e) => set("date_transaction", e.target.value)} />}
           </Field>
-          {errors._form && <p className="text-sm text-destructive whitespace-pre-line" role="alert">{errors._form}</p>}
+          {errors._form && <p className="text-sm text-destructive-strong whitespace-pre-line" role="alert">{errors._form}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Enregistrer</Button>
+            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Enregistrer</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -190,13 +192,13 @@ function DeleteDialog({ target, onClose, onDeleted }: { target: TransactionRespo
           <Label htmlFor="delete-reason">Motif de suppression * ({DELETE_REASON_MIN} caractères minimum)</Label>
           <Textarea id="delete-reason" rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)}
             aria-invalid={error ? true : undefined} aria-describedby={error ? "delete-reason-error" : undefined} />
-          {error && <p id="delete-reason-error" className="text-sm text-destructive" role="alert">{error}</p>}
+          {error && <p id="delete-reason-error" className="text-sm text-destructive-strong" role="alert">{error}</p>}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={saving}>Annuler</AlertDialogCancel>
           <AlertDialogAction onClick={(e) => { e.preventDefault(); confirm() }} disabled={saving}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-            {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Supprimer
+            {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Supprimer
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -233,7 +235,7 @@ function AuditDialog({ reference, onClose }: { reference: string | null; onClose
         ) : (
           <ul className="space-y-2">
             {logs.map((log) => (
-              <li key={log.id} className="rounded-md border p-3 text-sm">
+              <li key={log.id} className="rounded-md border border-border p-3 text-sm">
                 <p className="font-medium">
                   {ACTION_LABELS[log.action] ?? log.action} — {formatDate(log.modified_at, true)} — {log.modified_by}
                 </p>
@@ -248,6 +250,20 @@ function AuditDialog({ reference, onClose }: { reference: string | null; onClose
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Totaux renvoyés par l'API pour la liste affichée (montants alignés en chiffres tabulaires). */
+function Totaux({ items }: { items: { label: string; montant: number }[] }) {
+  return (
+    <dl className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-live="polite">
+      {items.map((item) => (
+        <div key={item.label} className="flex gap-1">
+          <dt className="text-muted-foreground">{item.label} :</dt>
+          <dd className="font-semibold tabular-nums text-foreground">{formatMontant(item.montant)}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -290,84 +306,106 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
     load()
   }, [load, refreshKey])
 
+  const filtered = Object.values(applied).some(Boolean)
+
+  const actions = (t: TransactionResponse) => (
+    <div className="flex justify-end gap-1">
+      {canWrite && (
+        <Button size="icon" variant="ghost" aria-label={`Modifier ${t.reference}`} onClick={() => onEdit(t)}>
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
+      <Button size="icon" variant="ghost" aria-label={`Historique de ${t.reference}`} onClick={() => onAudit(t.reference)}>
+        <History className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      {canWrite && (
+        <Button size="icon" variant="ghost" className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+          aria-label={`Supprimer ${t.reference}`} onClick={() => onDelete(t)}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  )
+
+  const columns: Column<TransactionResponse>[] = [
+    { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
+    { id: "reference", header: "Référence", cell: (t) => <span className="font-mono text-xs">{t.reference}</span> },
+    { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
+    { id: "libelle", header: "Libellé", cell: (t) => t.libelle },
+    { id: "beneficiaire", header: "Bénéficiaire", cell: (t) => t.beneficiaire ?? "—", hideBelow: "md" },
+    { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
+    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
+  ]
+
   return (
-    <Card>
-      <CardHeader className="space-y-4">
-        <form className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end" role="search"
-          onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(filters) }}>
-          <div className="space-y-1 md:col-span-2">
-            <Label htmlFor="sorties-search">Recherche</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <Input id="sorties-search" className="pl-9" value={filters.search} placeholder="Libellé, bénéficiaire…"
-                onChange={(e) => setFilters({ ...filters, search: e.target.value })} />
+    <div className="pt-2">
+      <form role="search" aria-label="Filtrer les sorties"
+        onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(filters) }}>
+        <FilterBar
+          search={filters.search}
+          onSearchChange={(value) => setFilters({ ...filters, search: value })}
+          searchLabel="Recherche (libellé, bénéficiaire)"
+          searchPlaceholder="Libellé, bénéficiaire…"
+          filters={
+            <>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="sorties-categorie" className="text-muted-foreground">Catégorie</Label>
+                <Input id="sorties-categorie" className="w-40 bg-card" list="categories-sortie-filtre" value={filters.categorie}
+                  onChange={(e) => setFilters({ ...filters, categorie: e.target.value })} />
+                <datalist id="categories-sortie-filtre">{CATEGORIES_SORTIE.map((c) => <option key={c} value={c} />)}</datalist>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="sorties-debut" className="text-muted-foreground">Du</Label>
+                <Input id="sorties-debut" type="date" className="w-40 bg-card" value={filters.date_debut}
+                  onChange={(e) => setFilters({ ...filters, date_debut: e.target.value })} />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="sorties-fin" className="text-muted-foreground">Au</Label>
+                <Input id="sorties-fin" type="date" className="w-40 bg-card" value={filters.date_fin}
+                  onChange={(e) => setFilters({ ...filters, date_fin: e.target.value })} />
+              </div>
+            </>
+          }
+          actions={<Button type="submit" variant="outline">Filtrer</Button>}
+          count={!loading && !error ? countLabel(totals.total, totals.total, "sortie", "sorties") : undefined}
+        />
+      </form>
+
+      {!error && (
+        <Totaux items={[
+          { label: "Total des sorties", montant: totals.total_sorties },
+          { label: "Solde de la période", montant: totals.solde_periode },
+        ]} />
+      )}
+
+      <DataTable
+        caption="Sorties financières"
+        columns={columns}
+        rows={items}
+        getRowKey={(t) => t.reference}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={
+          <EmptyState icon={Inbox} title={filtered ? "Aucun résultat" : "Aucune sortie"} message="Aucune sortie pour ces filtres." />
+        }
+        renderCard={(t) => (
+          <div className="rounded-lg border border-border bg-card p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t.libelle}</p>
+                <p className="text-xs text-muted-foreground">{formatDate(t.date_transaction)} · {t.categorie}</p>
+                <p className="text-xs text-muted-foreground">Bénéficiaire : {t.beneficiaire ?? "—"}</p>
+                <p className="font-mono text-xs text-muted-foreground">{t.reference}</p>
+              </div>
+              <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(t.montant)}</p>
             </div>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="sorties-categorie">Catégorie</Label>
-            <Input id="sorties-categorie" list="categories-sortie-filtre" value={filters.categorie}
-              onChange={(e) => setFilters({ ...filters, categorie: e.target.value })} />
-            <datalist id="categories-sortie-filtre">{CATEGORIES_SORTIE.map((c) => <option key={c} value={c} />)}</datalist>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="sorties-debut">Du</Label>
-            <Input id="sorties-debut" type="date" value={filters.date_debut} onChange={(e) => setFilters({ ...filters, date_debut: e.target.value })} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="sorties-fin">Au</Label>
-            <Input id="sorties-fin" type="date" value={filters.date_fin} onChange={(e) => setFilters({ ...filters, date_fin: e.target.value })} />
-          </div>
-          <div className="md:col-span-5 flex justify-end">
-            <Button type="submit" variant="outline">Filtrer</Button>
-          </div>
-        </form>
-        <CardTitle className="text-base flex flex-wrap gap-x-6 gap-y-1">
-          <span>Total des sorties : <span className="tabular-nums">{formatMontant(totals.total_sorties)}</span></span>
-          <span>Solde de la période : <span className="tabular-nums">{formatMontant(totals.solde_periode)}</span></span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-          <EmptyState message="Aucune sortie pour ces filtres." />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Référence</TableHead>
-                  <TableHead>Catégorie</TableHead>
-                  <TableHead>Libellé</TableHead>
-                  <TableHead className="hidden md:table-cell">Bénéficiaire</TableHead>
-                  <TableHead className="text-right">Montant</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((t) => (
-                  <TableRow key={t.reference}>
-                    <TableCell className="whitespace-nowrap">{formatDate(t.date_transaction)}</TableCell>
-                    <TableCell className="font-mono text-xs">{t.reference}</TableCell>
-                    <TableCell>{t.categorie}</TableCell>
-                    <TableCell>{t.libelle}</TableCell>
-                    <TableCell className="hidden md:table-cell">{t.beneficiaire ?? "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMontant(t.montant)}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-1 justify-end">
-                        {canWrite && <Button size="icon" variant="ghost" aria-label={`Modifier ${t.reference}`} onClick={() => onEdit(t)}><Pencil className="h-4 w-4" /></Button>}
-                        <Button size="icon" variant="ghost" aria-label={`Historique de ${t.reference}`} onClick={() => onAudit(t.reference)}><History className="h-4 w-4" /></Button>
-                        {canWrite && <Button size="icon" variant="ghost" className="text-destructive" aria-label={`Supprimer ${t.reference}`} onClick={() => onDelete(t)}><Trash2 className="h-4 w-4" /></Button>}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="mt-2">{actions(t)}</div>
           </div>
         )}
-        <Pager page={page} limit={LIMIT} total={totals.total} onPageChange={setPage} disabled={loading} />
-      </CardContent>
-    </Card>
+      />
+      {!error && totals.total > 0 && <Pager page={page} limit={LIMIT} total={totals.total} onPageChange={setPage} disabled={loading} />}
+    </div>
   )
 }
 
@@ -413,51 +451,58 @@ function Corbeille({ onAudit, onRestored, refreshKey, canWrite }: {
     }
   }
 
+  const actions = (t: TransactionResponse) => (
+    <div className="flex justify-end gap-1">
+      <Button size="icon" variant="ghost" aria-label={`Historique de ${t.reference}`} onClick={() => onAudit(t.reference)}>
+        <History className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      {canWrite && (
+        <Button size="sm" variant="outline" className="gap-1" disabled={restoring === t.reference} onClick={() => restore(t.reference)}>
+          {restoring === t.reference ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}Restaurer
+        </Button>
+      )}
+    </div>
+  )
+
+  const suppression = (t: TransactionResponse) => `${formatDate(t.deleted_at, true)} — ${t.deleted_by ?? "—"}`
+
+  const columns: Column<TransactionResponse>[] = [
+    { id: "reference", header: "Référence", cell: (t) => <span className="font-mono text-xs">{t.reference}</span> },
+    { id: "libelle", header: "Libellé", cell: (t) => t.libelle },
+    { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
+    { id: "suppression", header: "Supprimée le / par", cell: (t) => <span className="whitespace-nowrap">{suppression(t)}</span> },
+    { id: "motif", header: "Motif", cell: (t) => t.deleted_reason ?? "—", className: "max-w-xs" },
+    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
+  ]
+
   return (
-    <Card>
-      <CardContent className="pt-6">
-        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-          <EmptyState message="La corbeille est vide." />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Référence</TableHead>
-                  <TableHead>Libellé</TableHead>
-                  <TableHead className="text-right">Montant</TableHead>
-                  <TableHead>Supprimée le / par</TableHead>
-                  <TableHead>Motif</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((t) => (
-                  <TableRow key={t.reference}>
-                    <TableCell className="font-mono text-xs">{t.reference}</TableCell>
-                    <TableCell>{t.libelle}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{formatMontant(t.montant)}</TableCell>
-                    <TableCell className="whitespace-nowrap">{formatDate(t.deleted_at, true)} — {t.deleted_by ?? "—"}</TableCell>
-                    <TableCell className="max-w-xs">{t.deleted_reason ?? "—"}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-1 justify-end">
-                        <Button size="icon" variant="ghost" aria-label={`Historique de ${t.reference}`} onClick={() => onAudit(t.reference)}><History className="h-4 w-4" /></Button>
-                        {canWrite && (
-                          <Button size="sm" variant="outline" className="gap-1" disabled={restoring === t.reference} onClick={() => restore(t.reference)}>
-                            {restoring === t.reference ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}Restaurer
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <div className="pt-2">
+      <DataTable
+        caption="Corbeille des sorties"
+        columns={columns}
+        rows={items}
+        getRowKey={(t) => t.reference}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={<EmptyState icon={Trash2} title="Corbeille vide" message="La corbeille est vide." />}
+        renderCard={(t) => (
+          <div className="rounded-lg border border-border bg-card p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{t.libelle}</p>
+                <p className="font-mono text-xs text-muted-foreground">{t.reference}</p>
+                <p className="text-xs text-muted-foreground">Supprimée le / par : {suppression(t)}</p>
+                <p className="text-xs text-muted-foreground">Motif : {t.deleted_reason ?? "—"}</p>
+              </div>
+              <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(t.montant)}</p>
+            </div>
+            <div className="mt-2">{actions(t)}</div>
           </div>
         )}
-        <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-      </CardContent>
-    </Card>
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
+    </div>
   )
 }
 
@@ -473,29 +518,25 @@ export default function SortiesPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Sorties</h1>
-            <p className="text-muted-foreground">Dépenses du séminaire. Une suppression passe par la corbeille.</p>
-          </div>
-          {canWrite && (
-            <Button className="gap-2" onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" />Nouvelle sortie</Button>
-          )}
-        </div>
-        <Tabs defaultValue="sorties">
-          <TabsList>
-            <TabsTrigger value="sorties">Sorties</TabsTrigger>
-            <TabsTrigger value="corbeille">Corbeille</TabsTrigger>
-          </TabsList>
-          <TabsContent value="sorties">
-            <SortiesList canWrite={canWrite} refreshKey={refreshKey} onEdit={(t) => { setEditing(t); setFormOpen(true) }} onDelete={setDeleting} onAudit={setAudit} />
-          </TabsContent>
-          <TabsContent value="corbeille">
-            <Corbeille canWrite={canWrite} refreshKey={refreshKey} onAudit={setAudit} onRestored={refresh} />
-          </TabsContent>
-        </Tabs>
-      </div>
+      <PageHeader
+        title="Sorties"
+        description="Dépenses du séminaire. Une suppression passe par la corbeille."
+        actions={canWrite && (
+          <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden="true" />Nouvelle sortie</Button>
+        )}
+      />
+      <Tabs defaultValue="sorties">
+        <TabsList>
+          <TabsTrigger value="sorties">Sorties</TabsTrigger>
+          <TabsTrigger value="corbeille">Corbeille</TabsTrigger>
+        </TabsList>
+        <TabsContent value="sorties">
+          <SortiesList canWrite={canWrite} refreshKey={refreshKey} onEdit={(t) => { setEditing(t); setFormOpen(true) }} onDelete={setDeleting} onAudit={setAudit} />
+        </TabsContent>
+        <TabsContent value="corbeille">
+          <Corbeille canWrite={canWrite} refreshKey={refreshKey} onAudit={setAudit} onRestored={refresh} />
+        </TabsContent>
+      </Tabs>
       <SortieDialog open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={refresh} />
       <DeleteDialog target={deleting} onClose={() => setDeleting(null)} onDeleted={refresh} />
       <AuditDialog reference={audit} onClose={() => setAudit(null)} />

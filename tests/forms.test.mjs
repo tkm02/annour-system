@@ -102,6 +102,27 @@ test("statut de paiement : libellés du document et statuts vérifiés", () => {
   assert.ok(!isPaymentVerified("rejete") && !isPaymentVerified(null));
 });
 
+test("statut de paiement : libellés inchangés et ton sémantique du badge", () => {
+  const attendu = {
+    en_attente: ["En attente", "warning"],
+    verifie: ["Vérifié", "success"],
+    rejete: ["Rejeté", "danger"],
+    erreur: ["Erreur de vérification", "neutral"],
+    completed: ["Vérifié (historique)", "success"],
+    verifie_historique: ["Vérifié (historique)", "success"],
+  };
+  for (const [statut, [label, tone]] of Object.entries(attendu)) {
+    assert.deepEqual(paymentStatusInfo(statut), { label, tone }, statut);
+  }
+  assert.deepEqual(paymentStatusInfo(null), { label: "Inconnu", tone: "neutral" });
+  assert.deepEqual(paymentStatusInfo(""), { label: "Inconnu", tone: "neutral" });
+  assert.deepEqual(paymentStatusInfo("statut_inconnu"), { label: "statut_inconnu", tone: "neutral" });
+  // Un statut vérifié est toujours affiché en succès
+  for (const statut of ["verifie", "completed", "verifie_historique"]) {
+    assert.ok(isPaymentVerified(statut) && paymentStatusInfo(statut).tone === "success", statut);
+  }
+});
+
 test("montants FCFA lisibles", () => {
   assert.equal(formatMontant(6000), "6 000 F");
   assert.equal(formatMontant(null), "0 F");
