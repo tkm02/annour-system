@@ -6,8 +6,8 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { User, Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react"
+import { User, Lock, Eye, EyeOff, Loader2, AlertCircle, Info } from "lucide-react"
+import { AuthCard } from "@/components/auth/auth-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -42,15 +42,15 @@ export default function LoginForm() {
       const success = await login(email.trim(), password)
 
       if (success) {
-        toast.success("Connexion réussie!")
+        toast.success("Connexion réussie")
         // F-F8 : chaque rôle arrive sur son propre tableau de bord
         const role = normalizeRole(authApi.getCurrentUser()?.role)
         setTimeout(() => {
           router.push(homeFor(role))
         }, 500)
       } else {
+        // Message affiché une seule fois, dans l'encadré role="alert" (plus de toast en double)
         setError("Identifiant ou mot de passe incorrect")
-        toast.error("Identifiants incorrects")
       }
     } catch (error: any) {
       
@@ -68,124 +68,120 @@ export default function LoginForm() {
       }
       
       setError(errorMessage)
-      toast.error(errorMessage)
     } finally {
       setIsLoading(false)
     }
   }
 
+  const erreurId = error ? "connexion-erreur" : undefined
+
   return (
-    <Card className="w-full shadow-lg border-0 bg-card">
-      <CardHeader className="space-y-1 text-center">
-        <CardTitle className="text-2xl font-bold text-secondary">Connexion</CardTitle>
-        <CardDescription className="text-muted-foreground">
-          Connectez-vous à votre compte pour accéder au système
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Message d'erreur */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-start gap-2">
-              <AlertCircle className="h-5 w-5 mt-0.5 flex-shrink-0" />
-              <div className="text-sm">{error}</div>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="email" className="text-sm font-medium text-foreground">
-              NOM D&apos;UTILISATEUR OU EMAIL
-            </Label>
-            <div className="relative">
-              <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <Input
-                id="email"
-                type="text"
-                placeholder="ex. kawa ou awa.kone@exemple.com"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value)
-                  setError(null)
-                }}
-                className="pl-10 h-12 border-border focus:border-primary focus:ring-primary"
-                required
-                disabled={isLoading}
-                autoComplete="username"
-              />
-            </div>
+    <AuthCard title="Connexion" description="Connectez-vous à votre compte pour accéder au système">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Message d'erreur (annoncé par les lecteurs d'écran, relié aux deux champs) */}
+        {error && (
+          <div id="connexion-erreur" role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm">
+            <AlertCircle className="h-5 w-5 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+            <p className="text-destructive-strong">{error}</p>
           </div>
+        )}
 
-          {/* Mot de passe */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="password" className="text-sm font-medium text-foreground">
-                MOT DE PASSE
-              </Label>
-              <Link href="/mot-de-passe-oublie" className="text-sm text-primary underline-offset-4 hover:underline">
-                Mot de passe oublié ?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value)
-                  setError(null)
-                }}
-                className="pl-10 pr-10 h-12 border-border focus:border-primary focus:ring-primary"
-                required
-                disabled={isLoading}
-                autoComplete="current-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-3 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
-                disabled={isLoading}
-                aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Bouton de connexion */}
-          <Button
-            type="submit"
-            className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Connexion en cours...
-              </>
-            ) : (
-              "Se connecter"
-            )}
-          </Button>
-        </form>
-
-        {/* Section informations */}
-        <div className="mt-6 p-4 bg-muted rounded-lg">
-          <p className="text-sm font-medium text-muted-foreground mb-2">
-            💡 Information
-          </p>
-          <div className="text-xs space-y-1 text-muted-foreground">
-            <p>Connectez-vous avec votre <strong>nom d&apos;utilisateur</strong> ou votre <strong>email</strong>.</p>
-            <p>
-              Nouveau compte : ouvrez le lien d&apos;activation reçu par email pour choisir votre mot de passe. Lien
-              expiré ? Demandez-en un nouveau à l&apos;administration du séminaire.
-            </p>
+        <div className="space-y-2">
+          <Label htmlFor="email">Nom d&apos;utilisateur ou email</Label>
+          <div className="relative">
+            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true" />
+            <Input
+              id="email"
+              type="text"
+              placeholder="ex. utilisateur ou nom@exemple.com"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setError(null)
+              }}
+              className="pl-10 h-12"
+              required
+              disabled={isLoading}
+              autoComplete="username"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={erreurId}
+            />
           </div>
         </div>
-      </CardContent>
-    </Card>
+
+        {/* Mot de passe */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <Label htmlFor="password">Mot de passe</Label>
+            <Link href="/mot-de-passe-oublie"
+              className="inline-flex min-h-11 items-center rounded-sm text-sm text-primary underline-offset-4 hover:underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70 sm:min-h-6">
+              Mot de passe oublié ?
+            </Link>
+          </div>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true" />
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError(null)
+              }}
+              className="pl-10 pr-12 h-12"
+              required
+              disabled={isLoading}
+              autoComplete="current-password"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={erreurId}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/70 disabled:opacity-50"
+              disabled={isLoading}
+              aria-label="Afficher le mot de passe"
+              aria-pressed={showPassword}
+              aria-controls="password"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Bouton de connexion */}
+        <Button type="submit" className="w-full h-12" disabled={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Connexion en cours…
+            </>
+          ) : (
+            "Se connecter"
+          )}
+        </Button>
+      </form>
+
+      {/* Section informations */}
+      <div className="mt-6 rounded-lg bg-muted p-4">
+        <p className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
+          <Info className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          Information
+        </p>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>Connectez-vous avec votre <strong>nom d&apos;utilisateur</strong> ou votre <strong>email</strong>.</p>
+          <p>
+            Nouveau compte : ouvrez le lien d&apos;activation reçu par email pour choisir votre mot de passe. Lien
+            expiré ? Demandez-en un nouveau à l&apos;administration du séminaire.
+          </p>
+        </div>
+      </div>
+    </AuthCard>
   )
 }
