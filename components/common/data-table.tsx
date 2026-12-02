@@ -132,7 +132,7 @@ export function DataTable<T>({
       )}
 
       {/* Vue tableau */}
-      <div className={cn("overflow-x-auto rounded-lg border border-border bg-card", renderCard && "hidden md:block")}>
+      <div className={cn("relative overflow-x-auto rounded-lg border border-border bg-card", renderCard && "hidden md:block")}>
         <table className="w-full caption-bottom text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-[1] bg-muted/60">
