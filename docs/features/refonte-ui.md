@@ -1,6 +1,6 @@
 # Fonctionnalité — Refonte UI/UX du back-office
 
-- **Statut** : en cours
+- **Statut** : terminée côté code (2026-12-02) — en attente de fusion des PR des étapes 8, 10 à 14 et de la recette navigateur
 - **Partie / backlog** : TAF lot 5 — Refonte UI/UX (plan : `d:\GitHub\An Nour\docs\taf\02_REFONTE_BACKOFFICE_PLAN.md`)
 - **Dépôts touchés** : Frontend uniquement
 - **Décisions** : D1-D15 du plan validées le 2026-11-23 (variante B, bleu primaire, Plus Jakarta Sans, sonner seul,
@@ -42,8 +42,21 @@ aucun appel d'API ajouté, retiré ou modifié ; `lib/api.ts`, `contexts/`, `lib
 | Étapes | État | Livraison |
 |---|---|---|
 | 0 à 7 | Fusionnées dans `mdev` | PR #16 |
-| 9 — Notes, Bulletins, Attestations, Badges | Branche `feature/refonte-ui-pedagogie` | Panneaux communs `components/documents/` ; gabarits (dessins PDF et aperçus) non modifiés |
-| 8, 10 à 14 | À faire | 8 après le lot 2 ; 12 et 13 après le lot 3 |
+| 9 — Notes, Bulletins, Attestations, Badges | Fusionnée dans `mdev` | Panneaux communs `components/documents/` ; gabarits (dessins PDF et aperçus) non modifiés |
+| 8 — Séminaristes | Branche `feature/refonte-ui-seminaristes` | `PageHeader`, `FilterBar`, `DataTable` (25 lignes, tri, cartes mobiles), `ConfirmDialog` ; filtrage pur `lib/seminaristes.ts` (non-régression sur 6 048 combinaisons) |
+| 10 — Finance ✋ | Branche `feature/refonte-ui-finance` | `StatCard`, `FilterBar`, `DataTable` (pagination serveur conservée), `PaymentStatusBadge` sur `StatusBadge` |
+| 11 — Santé ✋ | Branche `feature/refonte-ui-sante` | `StatCard`, listes `FilterBar` + `DataTable`, largeurs des fenêtres corrigées |
+| 12 — Accès ✋ | Branche `feature/refonte-ui-acces` | F-19, F-26, F-27 ; correctif `DataTable` (conteneur défilant `relative`) |
+| 13 — Connexion ✋ | Branche `feature/refonte-ui-connexion` | `AuthCard` (h1 unique), erreurs reliées aux champs, cibles 44-48 px |
+| 14 — Revue et documentation | Branche `feature/refonte-ui-revue` | F-11 (sonner seul), `FilterBar` (bouton Réinitialiser `type="button"`), contrôle de responsivité, documentation |
+
+### Contrôle de responsivité (2026-12-02)
+Chrome sans interface (protocole DevTools), base locale **fictive**, compte `super_admin` : 28 pages × 375 / 768 /
+1024 / 1440 px, avant (`mdev`) et après intégration des étapes 8 à 14. Résultat après refonte : aucun défilement
+horizontal de page, un seul `h1` par page (les 4 écrans de compte n'en avaient aucun), aucune erreur d'affichage.
+Régression trouvée puis corrigée pendant le contrôle : `/acces` débordait de 257 px à 768 px (textes `sr-only` en
+position absolue hors du conteneur défilant de `DataTable`). Restent : F-44 (axes des graphiques), F-45 (filtres
+empilés sur mobile), cases à cocher de 16 px sur les écrans imprimables (D10 : ordinateur).
 
 ### Étape 9 — choix d'habillage
 - Sélection en tableau paginé (25 lignes) ; « Sélectionner les N résultats » garde la sélection de toute la liste

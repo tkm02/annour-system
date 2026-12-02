@@ -4,6 +4,20 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — refonte UI : Séminaristes, Finance, Santé, Accès, Connexion (étapes 8, 10 à 14, 2026-12-02)
+- Mêmes composants que les écrans déjà refondus (`PageHeader`, `FilterBar`, `DataTable`, `StatCard`, `StatusBadge`,
+  `ConfirmDialog`), jetons de couleur seulement, vue cartes sous 768 px ; **aucun appel d'API ajouté ni modifié**.
+- Séminaristes : pagination de 25 lignes et tri par colonne (la colonne « N° » disparaît) ; filtres conservés après
+  une actualisation ; état d'erreur avec « Réessayer ».
+- Finance : la ligne d'une entrée n'ouvre plus le détail au clic (bouton « Référence » et carte mobile conservés).
+- Accès : impossible de désactiver son propre compte (interrupteur grisé, F-19) ; confirmation avant toute
+  désactivation ; vraies fenêtres de dialogue (F-27).
+- Connexion : l'erreur n'est plus annoncée deux fois (toast retiré, encadré `role="alert"` conservé).
+- Notifications : `sonner` seul ; dépendances `react-hot-toast` et `@radix-ui/react-toast` retirées (F-11).
+- `FilterBar` : le bouton « Réinitialiser les filtres » ne soumet plus le formulaire qui l'entoure.
+- Graphiques : axes et libellés de catégorie de nouveau affichés (`react-is` 19 imposé à recharts, F-44).
+- Menu de l'administration : Entrées, Sorties, Rapports, Santé › Séminaristes et Consultations (F-46).
+
 ### Ajouté — recensement CO : email et photo par le super administrateur (2026-12-02)
 - Détail d'une fiche, `super_admin` seulement : « Supprimer l'email » (email erroné, commissions sans accès au
   back-office ; l'API refuse les autres), « Changer / Ajouter » et « Retirer » la photo (JPEG/PNG/WEBP, 5 Mo, aperçu).

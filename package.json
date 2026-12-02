@@ -35,7 +35,6 @@
     "@radix-ui/react-slot": "1.1.1",
     "@radix-ui/react-switch": "1.1.2",
     "@radix-ui/react-tabs": "1.1.2",
-    "@radix-ui/react-toast": "1.2.4",
     "@radix-ui/react-toggle": "1.1.1",
     "@radix-ui/react-toggle-group": "1.1.1",
     "@radix-ui/react-tooltip": "1.1.6",
@@ -56,7 +55,6 @@
     "react-day-picker": "9.8.0",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.60.0",
-    "react-hot-toast": "2.6.0",
     "react-resizable-panels": "^2.1.7",
     "recharts": "2.15.4",
     "sonner": "^1.7.4",
@@ -80,5 +78,8 @@
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs}": "eslint"
+  },
+  "overrides": {
+    "react-is": "^19.0.0"
   }
 }

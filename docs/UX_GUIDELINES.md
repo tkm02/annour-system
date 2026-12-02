@@ -16,7 +16,8 @@ Contexte d'usage : séminaire sur site, ordinateurs et téléphones, connexion p
    pas de codes techniques ni de messages anglais.
 3. **Contrôle et liberté** : annulation possible des dialogues ; suppression de sorties avec corbeille/restauration
    (déjà en place côté API).
-4. **Prévention des erreurs** : confirmation (`confirm-dialog.tsx`) avant toute action destructive ou irréversible ;
+4. **Prévention des erreurs** : confirmation (`confirm-dialog.tsx`) avant toute action destructive ou irréversible
+   (dont la désactivation d'un compte) ; une action interdite est grisée et expliquée, jamais masquée sans raison ;
    validation des formulaires avant envoi, messages au niveau du champ.
 5. **Cohérence** : mêmes composants pour les mêmes actions (un seul style de bouton primaire, destructif, secondaire).
 6. **Reconnaissance plutôt que rappel** : filtres et recherche persistants pendant la navigation d'une liste.
