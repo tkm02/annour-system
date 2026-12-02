@@ -1,14 +1,20 @@
 "use client"
 
 import { useState } from "react"
+import { CheckCircle2, Loader2 } from "lucide-react"
+import { toast } from "sonner"
+
+import Field from "@/components/common/field"
+import { errorText } from "@/components/common/states"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usersApi } from "@/lib/api"
 import { MOT_DE_PASSE_MIN } from "@/lib/mot-de-passe"
 import { ROLES_ATTRIBUABLES, ROLE_LABELS } from "@/lib/roles"
-import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { X, Loader2, CheckCircle } from "lucide-react"
 
 interface CreateAccessModalProps {
   onClose: () => void
@@ -63,189 +69,124 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
       setTimeout(() => {
         onSuccess()
       }, 1500)
-    } catch (err: any) {
-      setError(err.message || "Erreur lors de la création de l'utilisateur")
+    } catch (err) {
+      setError(errorText(err, "Erreur lors de la création de l'utilisateur"))
     } finally {
       setLoading(false)
     }
   }
 
+  const verrouille = loading || success
+
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-secondary">Créer un Accès</h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            disabled={loading}
-            className="h-8 w-8 p-0"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+    <Dialog open onOpenChange={(ouvert) => { if (!ouvert && !loading) onClose() }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Créer un accès</DialogTitle>
+          <DialogDescription>
+            Compte du back-office pour un membre d&apos;une commission. Les champs marqués * sont obligatoires.
+          </DialogDescription>
+        </DialogHeader>
 
-        {/* Success Message */}
         {success && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
-            <CheckCircle className="h-5 w-5" />
-            <span>Utilisateur créé avec succès!</span>
+          <div role="status" className="flex items-center gap-2 rounded-md border border-success/20 bg-success-soft px-4 py-3 text-sm text-success-strong">
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Utilisateur créé avec succès.</span>
           </div>
         )}
 
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            <strong className="font-bold">Erreur : </strong>
-            <span className="block sm:inline">{error}</span>
-          </div>
-        )}
-
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">
-              Email <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="email"
-              placeholder="exemple@seminaire.com"
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              disabled={loading || success}
-            />
-          </div>
+          <Field id="acces-email" label="Email *">
+            {(p) => (
+              <Input {...p} placeholder="exemple@seminaire.com" type="email" autoComplete="off" required
+                value={formData.email} disabled={verrouille}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+            )}
+          </Field>
 
-          <div className="space-y-2">
-            <Label htmlFor="username">
-              Nom d&apos;utilisateur <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="username"
-              placeholder="nom.utilisateur"
-              required
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              disabled={loading || success}
-            />
-          </div>
+          <Field id="acces-username" label="Nom d'utilisateur *">
+            {(p) => (
+              <Input {...p} placeholder="nom.utilisateur" autoComplete="off" required
+                value={formData.username} disabled={verrouille}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+            )}
+          </Field>
 
-          <div className="space-y-2 rounded-md border p-3">
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={definirMotDePasse}
-                onChange={(e) => setDefinirMotDePasse(e.target.checked)} disabled={loading || success} />
-              <span>
-                Définir le mot de passe moi-même
-                <span className="block text-xs text-muted-foreground">
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="flex items-start gap-2">
+              <Checkbox id="acces-definir-mdp" className="mt-0.5" checked={definirMotDePasse} disabled={verrouille}
+                aria-describedby="acces-definir-mdp-aide"
+                onCheckedChange={(v) => setDefinirMotDePasse(v === true)} />
+              <div className="space-y-1">
+                <Label htmlFor="acces-definir-mdp">Définir le mot de passe moi-même</Label>
+                <p id="acces-definir-mdp-aide" className="text-xs text-muted-foreground">
                   Par défaut, un lien d&apos;activation (72 h) est envoyé par email et la personne choisit son mot de passe.
-                </span>
-              </span>
-            </label>
-            {definirMotDePasse && (
-              <div className="space-y-2 pt-2">
-                <Label htmlFor="password">
-                  Mot de passe <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="password"
-                  placeholder={`Minimum ${MOT_DE_PASSE_MIN} caractères`}
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={MOT_DE_PASSE_MIN}
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  disabled={loading || success}
-                />
+                </p>
               </div>
+            </div>
+            {definirMotDePasse && (
+              <Field id="acces-password" label="Mot de passe *" hint={`Minimum ${MOT_DE_PASSE_MIN} caractères`}>
+                {(p) => (
+                  <Input {...p} type="password"
+                    autoComplete="new-password" required minLength={MOT_DE_PASSE_MIN}
+                    value={formData.password} disabled={verrouille}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+                )}
+              </Field>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="nom">
-                Nom <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="nom"
-                placeholder="Nom"
-                required
-                value={formData.nom}
-                onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-                disabled={loading || success}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="prenom">
-                Prénom <span className="text-red-500">*</span>
-              </Label>
-              <Input
-                id="prenom"
-                placeholder="Prénom"
-                required
-                value={formData.prenom}
-                onChange={(e) => setFormData({ ...formData, prenom: e.target.value })}
-                disabled={loading || success}
-              />
-            </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field id="acces-nom" label="Nom *">
+              {(p) => (
+                <Input {...p} placeholder="Nom" required value={formData.nom} disabled={verrouille}
+                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })} />
+              )}
+            </Field>
+            <Field id="acces-prenom" label="Prénom *">
+              {(p) => (
+                <Input {...p} placeholder="Prénom" required value={formData.prenom} disabled={verrouille}
+                  onChange={(e) => setFormData({ ...formData, prenom: e.target.value })} />
+              )}
+            </Field>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="role">
-              Commission <span className="text-red-500">*</span>
-            </Label>
-            <select
-              id="role"
-              className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-              value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-              disabled={loading || success}
-            >
-              {ROLES_ATTRIBUABLES.map((role) => (
-                <option key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</option>
-              ))}
-            </select>
-          </div>
+          <Field id="acces-role" label="Commission *">
+            {(p) => (
+              <Select value={formData.role} disabled={verrouille}
+                onValueChange={(role) => setFormData({ ...formData, role })}>
+                <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ROLES_ATTRIBUABLES.map((role) => (
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
 
-          {/* Actions */}
-          <div className="flex gap-3 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={loading || success}
-            >
+          {error && (
+            <p role="alert" className="rounded-md border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-strong">
+              <strong className="font-semibold">Erreur : </strong>{error}
+            </p>
+          )}
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={verrouille}>
               Annuler
             </Button>
-            <Button
-              type="submit"
-              disabled={loading || success}
-              className="bg-primary hover:bg-primary/90 text-white min-w-[120px]"
-            >
+            <Button type="submit" disabled={verrouille} className="min-w-[120px]">
               {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Création...
-                </>
+                <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Création…</>
               ) : success ? (
-                "Créé ✓"
+                <><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Créé</>
               ) : (
                 "Créer"
               )}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,13 +1,16 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { History } from "lucide-react"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, errorText } from "@/components/common/states"
 import { StatusBadge } from "@/components/common/status-badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { comptesApi, type EvenementConnexion } from "@/lib/api"
 import { LIBELLES_EVENEMENTS, libelleEvenement, navigateurCourt, tonEvenement } from "@/lib/comptes"
 import { formatDate } from "@/lib/format"
@@ -40,60 +43,61 @@ export default function ConnexionsJournal() {
 
   useEffect(() => { charger() }, [charger])
 
+  // Valeur inchangée : aucun rechargement, donc l'indicateur de chargement n'est pas remis
+  const filtrerType = (v: string) => { if (v === type) return; setItems(null); setType(v); setPage(1) }
+
+  const compte = (e: EvenementConnexion) =>
+    e.username ?? (e.user_id ? "compte supprimé" : <span className="font-sans text-muted-foreground">identifiant inconnu</span>)
+
+  const colonnes: Column<EvenementConnexion>[] = [
+    { id: "date", header: "Date", cell: (e) => formatDate(e.created_at, true), className: "whitespace-nowrap text-sm" },
+    { id: "evenement", header: "Événement", cell: (e) => <StatusBadge tone={tonEvenement(e.type)}>{libelleEvenement(e.type)}</StatusBadge> },
+    { id: "compte", header: "Compte", cell: compte, className: "font-mono text-sm" },
+    { id: "ip", header: "Adresse IP", cell: (e) => e.ip_address ?? "—", hideBelow: "md", className: "font-mono text-xs" },
+    {
+      id: "navigateur", header: "Navigateur", hideBelow: "lg", className: "text-sm",
+      cell: (e) => <span title={e.user_agent ?? undefined}>{navigateurCourt(e.user_agent)}</span>,
+    },
+  ]
+
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between space-y-0">
-        <div>
-          <CardTitle className="text-base">Journal des connexions</CardTitle>
-          <CardDescription>Connexions, échecs, activations, réinitialisations et envois de liens.</CardDescription>
-        </div>
-        <Select value={type} onValueChange={(v) => { setItems(null); setType(v); setPage(1) }}>
-          <SelectTrigger className="w-full sm:w-64" aria-label="Filtrer par type d'événement"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={TOUS}>Tous les événements</SelectItem>
-            {Object.entries(LIBELLES_EVENEMENTS).map(([valeur, libelle]) => (
-              <SelectItem key={valeur} value={valeur}>{libelle}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <CardHeader>
+        <CardTitle className="text-base">Journal des connexions</CardTitle>
+        <CardDescription>Connexions, échecs, activations, réinitialisations et envois de liens.</CardDescription>
       </CardHeader>
       <CardContent>
-        {erreur ? (
-          <ErrorState message={erreur} onRetry={() => { setErreur(null); setItems(null); charger() }} />
-        ) : !items ? (
-          <LoadingState />
-        ) : items.length === 0 ? (
-          <EmptyState message={type === TOUS ? "Aucun événement enregistré." : "Aucun événement de ce type."} />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Événement</TableHead>
-                  <TableHead>Compte</TableHead>
-                  <TableHead className="hidden md:table-cell">Adresse IP</TableHead>
-                  <TableHead className="hidden lg:table-cell">Navigateur</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell className="whitespace-nowrap text-sm">{formatDate(e.created_at, true)}</TableCell>
-                    <TableCell><StatusBadge tone={tonEvenement(e.type)}>{libelleEvenement(e.type)}</StatusBadge></TableCell>
-                    <TableCell className="font-mono text-sm">
-                      {e.username ?? (e.user_id ? "compte supprimé" : <span className="font-sans text-muted-foreground">identifiant inconnu</span>)}
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell font-mono text-xs">{e.ip_address ?? "—"}</TableCell>
-                    <TableCell className="hidden lg:table-cell text-sm" title={e.user_agent ?? undefined}>
-                      {navigateurCourt(e.user_agent)}
-                    </TableCell>
-                  </TableRow>
+        <FilterBar
+          filters={
+            <Select value={type} onValueChange={filtrerType}>
+              <SelectTrigger className="w-full bg-card sm:w-64" aria-label="Filtrer par type d'événement"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les événements</SelectItem>
+                {Object.entries(LIBELLES_EVENEMENTS).map(([valeur, libelle]) => (
+                  <SelectItem key={valeur} value={valeur}>{libelle}</SelectItem>
                 ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+              </SelectContent>
+            </Select>
+          }
+          activeFilters={type !== TOUS ? [{ label: `Type : ${libelleEvenement(type)}`, onRemove: () => filtrerType(TOUS) }] : []}
+          onReset={() => filtrerType(TOUS)}
+        />
+        <DataTable
+          caption="Journal des connexions, du plus récent au plus ancien"
+          columns={colonnes}
+          rows={items ?? []}
+          getRowKey={(e) => e.id}
+          loading={!items && !erreur}
+          error={erreur}
+          onRetry={() => { setErreur(null); setItems(null); charger() }}
+          empty={
+            <EmptyState
+              icon={History}
+              message={type === TOUS ? "Aucun événement enregistré." : "Aucun événement de ce type."}
+              action={type !== TOUS ? <Button variant="outline" onClick={() => filtrerType(TOUS)}>Réinitialiser les filtres</Button> : undefined}
+            />
+          }
+        />
         <Pager page={page} limit={LIMIT} total={total} onPageChange={(p) => { setItems(null); setPage(p) }} disabled={!items} />
       </CardContent>
     </Card>
