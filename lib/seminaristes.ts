@@ -1,0 +1,80 @@
+// Filtrage de la liste des séminaristes (écran /seminaristes), extrait du composant sans changer son comportement.
+// Testé par tests/seminaristes.test.mjs. Opère sur les lignes déjà chargées : rien n'est envoyé ni stocké.
+import type { Seminariste } from "./api"
+
+/** Valeur « aucun filtre » de chaque liste déroulante. */
+export const TOUS = "tous"
+
+export interface SeminaristeFilters {
+  /** Texte libre : nom + prénom ou matricule (sous-chaîne, insensible à la casse) */
+  search: string
+  genre: string
+  niveau: string
+  paiement: string
+  reinscription: string
+  /** Correspondance partielle insensible à la casse sur le libellé du dortoir */
+  dortoir: string
+}
+
+export const EMPTY_SEMINARISTE_FILTERS: SeminaristeFilters = {
+  search: "",
+  genre: TOUS,
+  niveau: TOUS,
+  paiement: TOUS,
+  reinscription: TOUS,
+  dortoir: TOUS,
+}
+
+export type SeminaristeFiltrable = Pick<
+  Seminariste,
+  "nom" | "prenom" | "matricule" | "sexe" | "niveau_academique" | "dortoir" | "payment_status"
+  | "matricule_precedent" | "reinscription_a_verifier"
+>
+
+/**
+ * Filtre de réinscription : `matchesReinscriptionFilter` de lib/reinscription.ts, passé en paramètre car les modules
+ * de lib/ n'importent que des types entre eux (exécution des tests par `node --experimental-strip-types`).
+ */
+export type ReinscriptionMatcher = (s: SeminaristeFiltrable, filtre: string) => boolean
+
+/** Vrai si le séminariste satisfait tous les filtres (même logique que l'écran avant l'extraction). */
+export function matchesSeminaristeFilters(
+  seminarist: SeminaristeFiltrable,
+  filters: SeminaristeFilters,
+  matchesReinscription: ReinscriptionMatcher,
+): boolean {
+  const searchTerm = filters.search.toLowerCase()
+  const fullName = `${seminarist.nom} ${seminarist.prenom}`.toLowerCase()
+  const matchesSearch = fullName.includes(searchTerm) || seminarist.matricule.toLowerCase().includes(searchTerm)
+
+  const matchesGenre = filters.genre === TOUS || seminarist.sexe === filters.genre
+  const matchesDortoir =
+    filters.dortoir === TOUS || (seminarist.dortoir ?? "").toLowerCase().includes(filters.dortoir.toLowerCase())
+  const matchesNiveau = filters.niveau === TOUS || seminarist.niveau_academique === filters.niveau
+  const matchesPaiement = filters.paiement === TOUS || seminarist.payment_status === filters.paiement
+  const matchesReinscriptionFiltre = matchesReinscription(seminarist, filters.reinscription)
+
+  return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscriptionFiltre
+}
+
+/** Lignes satisfaisant tous les filtres, dans l'ordre d'origine. */
+export function filterSeminaristes<T extends SeminaristeFiltrable>(
+  rows: readonly T[],
+  filters: SeminaristeFilters,
+  matchesReinscription: ReinscriptionMatcher,
+): T[] {
+  return rows.filter((s) => matchesSeminaristeFilters(s, filters, matchesReinscription))
+}
+
+/** Options des filtres Niveau et Dortoir : valeurs distinctes non vides présentes dans la liste, triées. */
+export function seminaristeFilterOptions(rows: readonly Pick<Seminariste, "niveau_academique" | "dortoir">[]) {
+  const niveaux = Array.from(new Set(rows.map((s) => s.niveau_academique))).filter(Boolean).sort()
+  const dortoirs = Array.from(new Set(rows.map((s) => s.dortoir))).filter(Boolean).sort()
+  return { niveaux, dortoirs }
+}
+
+/** Vrai si au moins un filtre ou la recherche réduit la liste. */
+export function hasActiveSeminaristeFilters(filters: SeminaristeFilters): boolean {
+  return filters.search !== "" || (Object.keys(filters) as Array<keyof SeminaristeFilters>)
+    .some((key) => key !== "search" && filters[key] !== TOUS)
+}
