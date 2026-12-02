@@ -43,6 +43,34 @@ export function actionLien(user: CompteResume): ActionLien | null {
 /** Le compte en attente s'active par son lien : la bascule activé / désactivé ne s'applique qu'aux comptes activés. */
 export const basculePossible = (user: CompteResume) => statutCompte(user) !== "en_attente"
 
+interface Identite {
+  id?: string | null
+  username?: string | null
+}
+
+/** Le compte affiché est-il celui de la personne connectée ? (comparaison par id, sinon par nom d'utilisateur) */
+export function estCompteCourant(compte: Identite, courant: Identite | null | undefined): boolean {
+  if (!courant) return false
+  if (courant.id && compte.id) return compte.id === courant.id
+  return !!courant.username && compte.username === courant.username
+}
+
+export interface Bascule {
+  possible: boolean
+  /** Explication affichée (infobulle et texte pour les lecteurs d'écran) quand la bascule est impossible */
+  raison: string | null
+}
+
+/**
+ * Bascule activé / désactivé proposée sur une ligne (F-19, décision du 2026-11-28) : impossible pour un compte en
+ * attente d'activation et pour son propre compte (l'API refuse aussi la désactivation de son propre compte, 409).
+ */
+export function peutBasculer(compte: CompteResume & Identite, courant: Identite | null | undefined): Bascule {
+  if (!basculePossible(compte)) return { possible: false, raison: "Le compte s'active par le lien envoyé par email" }
+  if (estCompteCourant(compte, courant)) return { possible: false, raison: "Vous ne pouvez pas désactiver votre propre compte" }
+  return { possible: true, raison: null }
+}
+
 export const LIBELLES_EVENEMENTS: Record<string, string> = {
   login_ok: "Connexion réussie",
   login_echec: "Échec de connexion",

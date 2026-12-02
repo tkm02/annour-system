@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  LIBELLES_EVENEMENTS, actionLien, basculePossible, champCsv, libelleEvenement, navigateurCourt, statutCompte,
-  tonEvenement,
+  LIBELLES_EVENEMENTS, actionLien, basculePossible, champCsv, estCompteCourant, libelleEvenement, navigateurCourt,
+  peutBasculer, statutCompte, tonEvenement,
 } from "../lib/comptes.ts";
 import { ROLES_ATTRIBUABLES } from "../lib/roles.ts";
 
@@ -32,6 +32,30 @@ test("bascule activé / désactivé indisponible pour un compte en attente d'act
   assert.equal(basculePossible(enAttente), false);
   assert.equal(basculePossible(actif), true);
   assert.equal(basculePossible(desactive), true);
+});
+
+test("compte courant : comparaison par id, sinon par nom d'utilisateur", () => {
+  const moi = { id: "u-1", username: "kawa" };
+  assert.equal(estCompteCourant({ id: "u-1", username: "kawa" }, moi), true);
+  assert.equal(estCompteCourant({ id: "u-2", username: "kawa" }, moi), false, "id prioritaire");
+  assert.equal(estCompteCourant({ id: "u-2", username: "kawa" }, { username: "kawa" }), true, "repli sur le nom");
+  assert.equal(estCompteCourant({ id: "u-2", username: "awa" }, { username: "kawa" }), false);
+  assert.equal(estCompteCourant({ id: "u-1", username: "kawa" }, null), false);
+  assert.equal(estCompteCourant({ id: "u-1", username: "" }, { username: "" }), false, "nom vide jamais égal");
+});
+
+test("bascule par ligne (F-19) : jamais sur son propre compte ni sur un compte en attente", () => {
+  const moi = { id: "u-1", username: "kawa" };
+  assert.deepEqual(peutBasculer({ ...actif, id: "u-2", username: "awa" }, moi), { possible: true, raison: null });
+  assert.deepEqual(peutBasculer({ ...desactive, id: "u-2", username: "awa" }, moi), { possible: true, raison: null });
+  const soi = peutBasculer({ ...actif, id: "u-1", username: "kawa" }, moi);
+  assert.equal(soi.possible, false);
+  assert.match(soi.raison, /propre compte/);
+  const attente = peutBasculer({ ...enAttente, id: "u-3", username: "fatou" }, moi);
+  assert.equal(attente.possible, false);
+  assert.match(attente.raison, /lien envoyé par email/);
+  // Utilisateur connecté inconnu (session en cours de chargement) : la règle d'attente reste seule appliquée
+  assert.equal(peutBasculer({ ...actif, id: "u-1", username: "kawa" }, null).possible, true);
 });
 
 test("journal : libellé et ton de chaque type de l'API", () => {

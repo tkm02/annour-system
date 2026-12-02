@@ -1,13 +1,17 @@
 "use client"
 
 import { useState } from "react"
-import { usersApi } from "@/lib/api"
+import { CheckCircle2, Loader2 } from "lucide-react"
+
+import Field from "@/components/common/field"
+import { errorText } from "@/components/common/states"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { usersApi, type CreateUserPayload } from "@/lib/api"
 import { MOT_DE_PASSE_MIN } from "@/lib/mot-de-passe"
 import { ROLES_ATTRIBUABLES, ROLE_LABELS, normalizeRole } from "@/lib/roles"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { X, Loader2, CheckCircle } from "lucide-react"
 
 interface EditAccessModalProps {
   user: {
@@ -49,7 +53,7 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
       setError(null)
 
       // Ne pas envoyer le password s'il est vide
-      const updateData: any = {
+      const updateData: Partial<CreateUserPayload> = {
         email: formData.email,
         username: formData.username,
         nom: formData.nom,
@@ -68,153 +72,108 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
       setTimeout(() => {
         onSuccess()
       }, 1500)
-    } catch (err: any) {
-      setError(err.message || "Erreur lors de la modification")
+    } catch (err) {
+      setError(errorText(err, "Erreur lors de la modification"))
     } finally {
       setLoading(false)
     }
   }
 
+  const verrouille = loading || success
+  // Un super_admin garde son rôle ; ce rôle n'est jamais proposé pour un autre compte
+  const roles = formData.role === "super_admin" ? (["super_admin"] as const) : ROLES_ATTRIBUABLES
+
   return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-secondary">Modifier l&apos;Accès</h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            disabled={loading}
-            className="h-8 w-8 p-0"
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
+    <Dialog open onOpenChange={(ouvert) => { if (!ouvert && !loading) onClose() }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Modifier l&apos;accès</DialogTitle>
+          <DialogDescription>
+            Compte <span className="font-mono">{user.username}</span>. Laissez le mot de passe vide pour ne pas le changer.
+          </DialogDescription>
+        </DialogHeader>
 
         {success && (
-          <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 flex items-center gap-2">
-            <CheckCircle className="h-5 w-5" />
-            <span>Utilisateur modifié avec succès!</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            <strong className="font-bold">Erreur : </strong>
-            <span className="block sm:inline">{error}</span>
+          <div role="status" className="flex items-center gap-2 rounded-md border border-success/20 bg-success-soft px-4 py-3 text-sm text-success-strong">
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Utilisateur modifié avec succès.</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              disabled={loading || success}
-            />
+          <Field id="acces-modif-email" label="Email">
+            {(p) => (
+              <Input {...p} type="email" autoComplete="off" required value={formData.email} disabled={verrouille}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+            )}
+          </Field>
+
+          <Field id="acces-modif-username" label="Nom d'utilisateur">
+            {(p) => (
+              <Input {...p} autoComplete="off" required value={formData.username} disabled={verrouille}
+                onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+            )}
+          </Field>
+
+          <Field id="acces-modif-password" label="Nouveau mot de passe (optionnel)">
+            {(p) => (
+              <Input {...p} placeholder="Laisser vide pour ne pas changer" type="password" autoComplete="new-password"
+                value={formData.password} disabled={verrouille}
+                onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+            )}
+          </Field>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field id="acces-modif-nom" label="Nom">
+              {(p) => (
+                <Input {...p} required value={formData.nom} disabled={verrouille}
+                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })} />
+              )}
+            </Field>
+            <Field id="acces-modif-prenom" label="Prénom">
+              {(p) => (
+                <Input {...p} required value={formData.prenom} disabled={verrouille}
+                  onChange={(e) => setFormData({ ...formData, prenom: e.target.value })} />
+              )}
+            </Field>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="username">Nom d&apos;utilisateur</Label>
-            <Input
-              id="username"
-              required
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              disabled={loading || success}
-            />
-          </div>
+          <Field id="acces-modif-role" label="Commission">
+            {(p) => (
+              <Select value={formData.role} disabled={verrouille}
+                onValueChange={(role) => setFormData({ ...formData, role })}>
+                <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {roles.map((role) => (
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
 
-          <div className="space-y-2">
-            <Label htmlFor="password">
-              Nouveau mot de passe (optionnel)
-            </Label>
-            <Input
-              id="password"
-              placeholder="Laisser vide pour ne pas changer"
-              type="password"
-              value={formData.password}
-              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              disabled={loading || success}
-            />
-          </div>
+          {error && (
+            <p role="alert" className="rounded-md border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-strong">
+              <strong className="font-semibold">Erreur : </strong>{error}
+            </p>
+          )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="nom">Nom</Label>
-              <Input
-                id="nom"
-                required
-                value={formData.nom}
-                onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-                disabled={loading || success}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="prenom">Prénom</Label>
-              <Input
-                id="prenom"
-                required
-                value={formData.prenom}
-                onChange={(e) => setFormData({ ...formData, prenom: e.target.value })}
-                disabled={loading || success}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="role">Commission</Label>
-            <select
-              id="role"
-              className="w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-              value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-              disabled={loading || success}
-            >
-              {(formData.role === "super_admin" ? ["super_admin" as const] : ROLES_ATTRIBUABLES).map((role) => (
-                <option key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex gap-3 justify-end pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={loading || success}
-            >
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={verrouille}>
               Annuler
             </Button>
-            <Button
-              type="submit"
-              disabled={loading || success}
-              className="bg-primary hover:bg-primary/90 text-white min-w-[120px]"
-            >
+            <Button type="submit" disabled={verrouille} className="min-w-[120px]">
               {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Modification...
-                </>
+                <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Modification…</>
               ) : success ? (
-                "Modifié ✓"
+                <><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Modifié</>
               ) : (
                 "Modifier"
               )}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

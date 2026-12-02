@@ -5,13 +5,14 @@ import { Loader2, RefreshCw, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 
 import ConfirmDialog from "@/components/common/confirm-dialog"
+import { DataTable, type Column } from "@/components/common/data-table"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import { StatusBadge } from "@/components/common/status-badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { comptesApi, type ApercuComptesCO, type RapportGenerationComptesCO } from "@/lib/api"
+import {
+  comptesApi, type ApercuComptesCO, type CompteCOApercu, type RapportGenerationComptesCO, type ResultatCompteCO,
+} from "@/lib/api"
 import { roleLabel } from "@/lib/roles"
 
 const STATUT_RESULTAT = {
@@ -19,6 +20,34 @@ const STATUT_RESULTAT = {
   ignore: { tone: "neutral", label: "Ignoré" },
   erreur: { tone: "danger", label: "Erreur" },
 } as const
+
+const COLONNES_RAPPORT: Column<ResultatCompteCO>[] = [
+  { id: "membre", header: "Membre", cell: (r) => `${r.nom} ${r.prenoms}`.trim() || "—" },
+  { id: "username", header: "Nom d'utilisateur", cell: (r) => r.username ?? "—", className: "font-mono text-sm" },
+  {
+    id: "resultat", header: "Résultat",
+    cell: (r) => <StatusBadge tone={STATUT_RESULTAT[r.statut].tone}>{STATUT_RESULTAT[r.statut].label}</StatusBadge>,
+  },
+  {
+    id: "email", header: "Email d'activation",
+    cell: (r) => (
+      <>
+        {r.email_envoye === true && <StatusBadge tone="success">Envoyé</StatusBadge>}
+        {r.email_envoye === false && <StatusBadge tone="danger">Non envoyé</StatusBadge>}
+        {r.email_envoye == null && "—"}
+      </>
+    ),
+  },
+  { id: "motif", header: "Motif", cell: (r) => r.motif ?? "—", className: "text-sm text-muted-foreground" },
+]
+
+const COLONNES_APERCU: Column<CompteCOApercu>[] = [
+  { id: "membre", header: "Membre", cell: (l) => `${l.nom} ${l.prenoms}`, className: "font-medium" },
+  { id: "commission", header: "Commission", cell: (l) => l.commission },
+  { id: "role", header: "Rôle", cell: (l) => roleLabel(l.role) },
+  { id: "username", header: "Nom d'utilisateur", cell: (l) => l.username, className: "font-mono text-sm" },
+  { id: "email", header: "Email", cell: (l) => l.email, hideBelow: "md", className: "text-sm" },
+]
 
 function Rapport({ rapport, onFermer }: { rapport: RapportGenerationComptesCO; onFermer: () => void }) {
   return (
@@ -31,34 +60,13 @@ function Rapport({ rapport, onFermer }: { rapport: RapportGenerationComptesCO; o
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Membre</TableHead>
-                <TableHead>Nom d&apos;utilisateur</TableHead>
-                <TableHead>Résultat</TableHead>
-                <TableHead>Email d&apos;activation</TableHead>
-                <TableHead>Motif</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rapport.resultats.map((r) => (
-                <TableRow key={r.participation_id}>
-                  <TableCell>{`${r.nom} ${r.prenoms}`.trim() || "—"}</TableCell>
-                  <TableCell className="font-mono text-sm">{r.username ?? "—"}</TableCell>
-                  <TableCell><StatusBadge tone={STATUT_RESULTAT[r.statut].tone}>{STATUT_RESULTAT[r.statut].label}</StatusBadge></TableCell>
-                  <TableCell>
-                    {r.email_envoye === true && <StatusBadge tone="success">Envoyé</StatusBadge>}
-                    {r.email_envoye === false && <StatusBadge tone="danger">Non envoyé</StatusBadge>}
-                    {r.email_envoye == null && "—"}
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{r.motif ?? "—"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <DataTable
+          caption={`Résultat de la génération des comptes — ${rapport.edition}`}
+          columns={COLONNES_RAPPORT}
+          rows={rapport.resultats}
+          getRowKey={(r) => r.participation_id}
+          empty={<EmptyState message="Aucun résultat." />}
+        />
         <Button variant="outline" onClick={onFermer}>Revenir à l&apos;aperçu</Button>
       </CardContent>
     </Card>
@@ -123,13 +131,6 @@ export default function ComptesCOGenerator({ onGenere }: { onGenere: () => void 
 
   const aCreer = apercu.lignes.filter((l) => l.statut === "a_creer")
   const ignores = apercu.lignes.filter((l) => l.statut === "ignore")
-  const tout = aCreer.length > 0 && aCreer.every((l) => selection.has(l.participation_id))
-  const basculer = (id: string) => setSelection((s) => {
-    const suivant = new Set(s)
-    if (suivant.has(id)) suivant.delete(id)
-    else suivant.add(id)
-    return suivant
-  })
 
   return (
     <div className="space-y-6">
@@ -142,7 +143,7 @@ export default function ComptesCOGenerator({ onGenere }: { onGenere: () => void 
               membre recevra par email son nom d&apos;utilisateur et un lien d&apos;activation valable 72 h.
             </CardDescription>
           </div>
-          <div className="flex gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <Button variant="outline" size="sm" className="gap-2" onClick={recharger}>
               <RefreshCw className="h-4 w-4" aria-hidden="true" />Actualiser
             </Button>
@@ -156,38 +157,13 @@ export default function ComptesCOGenerator({ onGenere }: { onGenere: () => void 
             <EmptyState title="Aucun compte à créer"
               message="Toutes les fiches validées ont déjà un compte, ou aucune fiche n'est encore validée (Recensement CO)." />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10">
-                      <Checkbox checked={tout} aria-label="Tout sélectionner"
-                        onCheckedChange={(v) => setSelection(v ? new Set(aCreer.map((l) => l.participation_id)) : new Set())} />
-                    </TableHead>
-                    <TableHead>Membre</TableHead>
-                    <TableHead>Commission</TableHead>
-                    <TableHead>Rôle</TableHead>
-                    <TableHead>Nom d&apos;utilisateur</TableHead>
-                    <TableHead className="hidden md:table-cell">Email</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {aCreer.map((l) => (
-                    <TableRow key={l.participation_id}>
-                      <TableCell>
-                        <Checkbox checked={selection.has(l.participation_id)} onCheckedChange={() => basculer(l.participation_id)}
-                          aria-label={`Sélectionner ${l.nom} ${l.prenoms}`} />
-                      </TableCell>
-                      <TableCell className="font-medium">{l.nom} {l.prenoms}</TableCell>
-                      <TableCell>{l.commission}</TableCell>
-                      <TableCell>{roleLabel(l.role)}</TableCell>
-                      <TableCell className="font-mono text-sm">{l.username}</TableCell>
-                      <TableCell className="hidden md:table-cell text-sm">{l.email}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable
+              caption={`Comptes à créer — ${apercu.edition}`}
+              columns={COLONNES_APERCU}
+              rows={aCreer}
+              getRowKey={(l) => l.participation_id}
+              selection={{ selected: selection, onChange: setSelection, label: (l) => `${l.nom} ${l.prenoms}` }}
+            />
           )}
         </CardContent>
       </Card>
@@ -199,7 +175,7 @@ export default function ComptesCOGenerator({ onGenere }: { onGenere: () => void 
             <CardDescription>Corrigez la fiche (ex. email manquant) dans le Recensement CO, puis actualisez l&apos;aperçu.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y text-sm">
+            <ul className="divide-y divide-border text-sm">
               {ignores.map((l) => (
                 <li key={l.participation_id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between">
                   <span className="font-medium">{l.nom} {l.prenoms} <span className="text-muted-foreground font-normal">· {l.commission}</span></span>
