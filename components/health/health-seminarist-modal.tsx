@@ -2,12 +2,13 @@
 
 import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Loader2, Pencil, Plus, User } from "lucide-react"
+import { ClipboardList, Loader2, Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import Field from "@/components/common/field"
+import IdPhotoPlaceholder from "@/components/common/id-photo-placeholder"
 import AddConsultationModal from "@/components/health/add-consultation-modal"
 import ConsultationModal from "@/components/health/consultation-modal"
 import { Button } from "@/components/ui/button"
@@ -144,7 +145,7 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
 
   return (
     <Dialog open={!!matricule} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Fiche médicale</DialogTitle>
           <DialogDescription>{p ? `${p.nom_prenoms} — ${p.matricule}` : matricule}</DialogDescription>
@@ -154,10 +155,10 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
             <section className="flex flex-col sm:flex-row gap-4">
               {p.photo_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.photo_url} alt={`Photo de ${p.nom_prenoms}`} className="w-24 h-28 object-cover rounded-md border" />
+                <img src={p.photo_url} alt={`Photo de ${p.nom_prenoms}`} className="w-24 h-28 shrink-0 object-cover rounded-md border border-border" />
               ) : (
-                <div className="w-24 h-28 rounded-md border bg-muted flex items-center justify-center" aria-label="Aucune photo">
-                  <User className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+                <div className="w-24 h-28 shrink-0 overflow-hidden rounded-md border border-border">
+                  <IdPhotoPlaceholder sexe={p.sexe} />
                 </div>
               )}
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm flex-1">
@@ -173,11 +174,11 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
               </dl>
             </section>
 
-            <section className="space-y-3 border-t pt-4">
-              <div className="flex items-center justify-between">
+            <section className="space-y-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">Informations médicales</h3>
                 {!editingInfos && (
-                  <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditingInfos(true)}><Pencil className="h-4 w-4" />Modifier</Button>
+                  <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditingInfos(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Modifier</Button>
                 )}
               </div>
               {editingInfos ? (
@@ -191,18 +192,18 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
               )}
             </section>
 
-            <section className="space-y-3 border-t pt-4">
-              <div className="flex items-center justify-between">
+            <section className="space-y-3 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">Consultations (plus récente d&apos;abord)</h3>
-                <Button size="sm" className="gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Nouvelle consultation</Button>
+                <Button size="sm" className="gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nouvelle consultation</Button>
               </div>
               {consultError ? <ErrorState message={consultError} onRetry={loadConsultations} /> : !consultations ? <LoadingState /> : consultations.length === 0 ? (
-                <EmptyState message="Aucune consultation." />
+                <EmptyState icon={ClipboardList} message="Aucune consultation." />
               ) : (
-                <ul className="divide-y">
+                <ul role="list" className="divide-y divide-border">
                   {consultations.map((c) => (
                     <li key={c.id}>
-                      <button type="button" onClick={() => setSelected(c.id)} className="w-full text-left py-2 px-2 rounded-md hover:bg-muted/50">
+                      <button type="button" onClick={() => setSelected(c.id)} className="w-full min-w-0 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">
                         <p className="font-medium">{formatDate(c.date_consultation, true)} — {c.medecin_responsable ?? "—"}</p>
                         <p className="text-sm text-muted-foreground truncate">{c.motif_consultation}</p>
                       </button>

@@ -1,17 +1,17 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Search } from "lucide-react"
+import { ClipboardList } from "lucide-react"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, errorText } from "@/components/common/states"
 import ConsultationModal from "@/components/health/consultation-modal"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
+import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 
@@ -44,57 +44,72 @@ export default function ConsultationsTable() {
     load()
   }, [load])
 
+  const openButton = (c: Consultation) => (
+    <Button size="sm" variant="outline" onClick={() => setSelected(c.id)}
+      aria-label={`Ouvrir la consultation du ${formatDate(c.date_consultation, true)} de ${c.patient_nom_prenoms ?? c.matricule}`}>
+      Ouvrir
+    </Button>
+  )
+
+  const columns: Column<Consultation>[] = [
+    { id: "date", header: "Date", cell: (c) => <span className="whitespace-nowrap">{formatDate(c.date_consultation, true)}</span> },
+    {
+      id: "patient", header: "Patient", cell: (c) => (
+        <>
+          <div>{c.patient_nom_prenoms ?? "—"}</div>
+          <div className="font-mono text-xs text-muted-foreground">{c.matricule}</div>
+        </>
+      ),
+    },
+    { id: "motif", header: "Motif", cell: (c) => c.motif_consultation, className: "max-w-xs truncate" },
+    { id: "medecin", header: "Médecin", cell: (c) => c.medecin_responsable ?? "—", hideBelow: "md" },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },
+  ]
+
   return (
-    <Card>
-      <CardHeader>
-        <form className="flex flex-col sm:flex-row gap-3" role="search"
-          onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input className="pl-9" placeholder="Patient : nom, prénom ou matricule" aria-label="Rechercher un patient"
-              value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <Button type="submit" variant="outline">Rechercher</Button>
-        </form>
-        <p className="text-sm text-muted-foreground">
-          Pour créer une consultation, ouvrez la fiche du patient depuis la page Séminaristes.
-        </p>
-      </CardHeader>
-      <CardContent>
-        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-          <EmptyState message="Aucune consultation." />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Motif</TableHead>
-                  <TableHead className="hidden md:table-cell">Médecin</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="whitespace-nowrap">{formatDate(c.date_consultation, true)}</TableCell>
-                    <TableCell>
-                      <div>{c.patient_nom_prenoms ?? "—"}</div>
-                      <div className="font-mono text-xs text-muted-foreground">{c.matricule}</div>
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">{c.motif_consultation}</TableCell>
-                    <TableCell className="hidden md:table-cell">{c.medecin_responsable ?? "—"}</TableCell>
-                    <TableCell><Button size="sm" variant="outline" onClick={() => setSelected(c.id)}>Ouvrir</Button></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <>
+      {/* Recherche appliquée à la validation (Entrée ou bouton), comme avant : pas d'appel à chaque frappe */}
+      <form role="search" onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
+        <FilterBar
+          search={search}
+          onSearchChange={setSearch}
+          searchLabel="Rechercher un patient"
+          searchPlaceholder="Patient : nom, prénom ou matricule"
+          actions={<Button type="submit" variant="outline">Rechercher</Button>}
+          count={!loading && !error ? countLabel(total, total, "consultation", "consultations") : undefined}
+        />
+      </form>
+
+      <DataTable
+        caption="Consultations médicales, des plus récentes aux plus anciennes"
+        columns={columns}
+        rows={items}
+        getRowKey={(c) => c.id}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={
+          <EmptyState
+            icon={ClipboardList}
+            title={appliedSearch ? "Aucun résultat" : undefined}
+            message={appliedSearch ? "Aucune consultation ne correspond à cette recherche." : "Aucune consultation."}
+          />
+        }
+        renderCard={(c) => (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{c.patient_nom_prenoms ?? "—"}</p>
+              <p className="font-mono text-xs text-muted-foreground">{c.matricule}</p>
+              <p className="truncate text-sm text-muted-foreground">{c.motif_consultation}</p>
+              <p className="text-xs text-muted-foreground">{formatDate(c.date_consultation, true)}</p>
+            </div>
+            {openButton(c)}
           </div>
         )}
-        <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-      </CardContent>
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
+
       <ConsultationModal consultationId={selected} onClose={() => setSelected(null)} onChanged={load} />
-    </Card>
+    </>
   )
 }

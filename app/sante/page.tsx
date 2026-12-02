@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { PageHeader } from "@/components/common/page-header"
+import { StatGridSkeleton } from "@/components/common/stat-card"
+import { ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import HealthDemographics from "@/components/health/health-demographics"
 import HealthStats from "@/components/health/health-stats"
 import RecentConsultations from "@/components/health/recent-consultations"
@@ -28,21 +30,24 @@ export default function SantePage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Santé</h1>
-          <p className="text-muted-foreground">Vue d&apos;ensemble des consultations médicales</p>
+      <PageHeader title="Santé" description="Vue d'ensemble des consultations médicales" />
+      {error ? <ErrorState message={error} onRetry={load} /> : !stats ? (
+        <div className="space-y-6">
+          <StatGridSkeleton count={6} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
+            <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
+          </div>
         </div>
-        {error ? <ErrorState message={error} onRetry={load} /> : !stats ? <LoadingState /> : (
-          <>
-            <HealthStats stats={stats} />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <HealthDemographics stats={stats} />
-              <RecentConsultations />
-            </div>
-          </>
-        )}
-      </div>
+      ) : (
+        <div className="space-y-6">
+          <HealthStats stats={stats} />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <HealthDemographics stats={stats} />
+            <RecentConsultations />
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   )
 }

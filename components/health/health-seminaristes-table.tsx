@@ -1,18 +1,18 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { FileHeart, Search } from "lucide-react"
+import { FileHeart, Users } from "lucide-react"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, errorText } from "@/components/common/states"
 import HealthSeminaristModal from "@/components/health/health-seminarist-modal"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { scientificApi, type Seminariste } from "@/lib/api"
+import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 
@@ -49,66 +49,83 @@ export default function HealthSeminaristesTable() {
     load()
   }, [load])
 
+  const ficheButton = (s: Seminariste) => (
+    <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(s.matricule)}
+      aria-label={`Fiche médicale de ${s.nom} ${s.prenom}`}>
+      <FileHeart className="h-4 w-4" aria-hidden="true" />Fiche
+    </Button>
+  )
+
+  const sexeBadge = (s: Seminariste) => <Badge variant={s.sexe === "M" ? "default" : "secondary"}>{s.sexe}</Badge>
+
+  const columns: Column<Seminariste>[] = [
+    { id: "matricule", header: "Matricule", cell: (s) => s.matricule, className: "font-mono text-xs" },
+    { id: "nom", header: "Nom et prénoms", cell: (s) => <span className="font-medium">{s.nom} {s.prenom}</span> },
+    { id: "sexe", header: "Sexe", cell: sexeBadge },
+    { id: "dortoir", header: "Dortoir", cell: (s) => s.dortoir ?? "—", hideBelow: "md" },
+    { id: "niveau", header: "Niveau", cell: (s) => s.niveau ?? "—", hideBelow: "md" },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: ficheButton, align: "right" },
+  ]
+
+  const filtered = !!appliedSearch || sexe !== "tous"
+
   return (
-    <Card>
-      <CardHeader>
-        <form className="flex flex-col md:flex-row gap-3" role="search"
-          onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input className="pl-9" placeholder="Nom, prénom ou matricule" aria-label="Rechercher un séminariste"
-              value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <Select value={sexe} onValueChange={(v) => { setSexe(v); setPage(1) }}>
-            <SelectTrigger className="md:w-40" aria-label="Filtrer par sexe"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous</SelectItem>
-              <SelectItem value="M">Masculin</SelectItem>
-              <SelectItem value="F">Féminin</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="submit" variant="outline">Rechercher</Button>
-        </form>
-      </CardHeader>
-      <CardContent>
-        {loading ? <LoadingState /> : error ? <ErrorState message={error} onRetry={load} /> : items.length === 0 ? (
-          <EmptyState message="Aucun séminariste trouvé." />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Matricule</TableHead>
-                  <TableHead>Nom et prénoms</TableHead>
-                  <TableHead>Sexe</TableHead>
-                  <TableHead className="hidden md:table-cell">Dortoir</TableHead>
-                  <TableHead className="hidden md:table-cell">Niveau</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((s) => (
-                  <TableRow key={s.matricule}>
-                    <TableCell className="font-mono text-xs">{s.matricule}</TableCell>
-                    <TableCell>{s.nom} {s.prenom}</TableCell>
-                    <TableCell><Badge variant={s.sexe === "M" ? "default" : "secondary"}>{s.sexe}</Badge></TableCell>
-                    <TableCell className="hidden md:table-cell">{s.dortoir ?? "—"}</TableCell>
-                    <TableCell className="hidden md:table-cell">{s.niveau ?? "—"}</TableCell>
-                    <TableCell>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(s.matricule)}
-                        aria-label={`Fiche médicale de ${s.nom} ${s.prenom}`}>
-                        <FileHeart className="h-4 w-4" aria-hidden="true" />Fiche
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <>
+      {/* Recherche appliquée à la validation (Entrée ou bouton), comme avant ; le filtre Sexe s'applique dès le choix */}
+      <form role="search" onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
+        <FilterBar
+          search={search}
+          onSearchChange={setSearch}
+          searchLabel="Rechercher un séminariste"
+          searchPlaceholder="Nom, prénom ou matricule"
+          filters={
+            <Select value={sexe} onValueChange={(v) => { setSexe(v); setPage(1) }}>
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filtrer par sexe"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous</SelectItem>
+                <SelectItem value="M">Masculin</SelectItem>
+                <SelectItem value="F">Féminin</SelectItem>
+              </SelectContent>
+            </Select>
+          }
+          actions={<Button type="submit" variant="outline">Rechercher</Button>}
+          count={!loading && !error ? countLabel(total, total, "séminariste", "séminaristes") : undefined}
+        />
+      </form>
+
+      <DataTable
+        caption="Séminaristes : accès aux fiches médicales"
+        columns={columns}
+        rows={items}
+        getRowKey={(s) => s.matricule}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={
+          <EmptyState
+            icon={Users}
+            title={filtered ? "Aucun résultat" : undefined}
+            message="Aucun séminariste trouvé."
+          />
+        }
+        renderCard={(s) => (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{s.nom} {s.prenom}</p>
+              <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                {sexeBadge(s)}
+                <span>Dortoir : {s.dortoir ?? "—"}</span>
+                <span>Niveau : {s.niveau ?? "—"}</span>
+              </p>
+            </div>
+            {ficheButton(s)}
           </div>
         )}
-        <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-      </CardContent>
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
+
       <HealthSeminaristModal matricule={selected} onClose={() => setSelected(null)} />
-    </Card>
+    </>
   )
 }
