@@ -1177,6 +1177,21 @@ export const recensementCoApi = {
       method: "POST",
       body: JSON.stringify({ motif }),
     }),
+  /** super_admin seul (403 sinon) : retire un email erroné (409 si la commission donne accès au back-office) */
+  deleteEmail: (id: string) =>
+    apiRequest<ParticipationCODetail>(`/admin/co/participations/${encodeURIComponent(id)}/email`, { method: "DELETE" }),
+  /** super_admin seul : remplace la photo (recompressée côté serveur, l'ancienne est supprimée) */
+  replacePhoto: (id: string, photo: File) => {
+    const form = new FormData()
+    form.append("photo", photo)
+    return apiRequest<ParticipationCODetail>(`/admin/co/participations/${encodeURIComponent(id)}/photo`, {
+      method: "PUT",
+      body: form,
+    })
+  },
+  /** super_admin seul : retire la photo (409 si la fiche n'en a pas) */
+  deletePhoto: (id: string) =>
+    apiRequest<ParticipationCODetail>(`/admin/co/participations/${encodeURIComponent(id)}/photo`, { method: "DELETE" }),
   /** Cas à vérifier : tableau + total dans X-Total-Count */
   listCorrespondances: (params: { statut?: "ouverte" | "resolue"; skip?: number; limit?: number } = {}) =>
     apiRequestWithTotal<CorrespondanceCO>(`/admin/co/correspondances${toQuery({ statut: "ouverte", ...params })}`),

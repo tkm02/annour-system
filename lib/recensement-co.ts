@@ -192,6 +192,19 @@ export const SILHOUETTE_LABELS: Record<Silhouette, string> = {
 /** Libellé court des listes (la version complète est réservée au détail). */
 export const PHOTO_NON_FOURNIE = "Photo non fournie"
 
+// Remplacement de la photo par le super_admin : mêmes règles que le serveur (contenu réel revérifié côté API)
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const
+export const PHOTO_ACCEPT = PHOTO_TYPES.join(",")
+export const PHOTO_MAX_OCTETS = 5 * 1024 * 1024
+
+/** Message d'erreur si le fichier choisi ne peut pas être envoyé, sinon null. */
+export function photoErreur(file: { type: string; size: number }): string | null {
+  if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) return "Format non accepté : choisir une image JPEG, PNG ou WEBP."
+  if (file.size === 0) return "Le fichier choisi est vide."
+  if (file.size > PHOTO_MAX_OCTETS) return "Image trop lourde (5 Mo maximum)."
+  return null
+}
+
 // ---------------------------------------------------------------------------
 // Dates et téléphones
 // ---------------------------------------------------------------------------

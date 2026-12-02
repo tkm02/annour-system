@@ -102,3 +102,48 @@ export function RejectDialog({ open, name, wasValidated, busy, apiError, onConfi
     </Dialog>
   )
 }
+
+/**
+ * Double confirmation d'une action définitive (super_admin : email, photo). Étape 1 : conséquences + « Continuer » ;
+ * étape 2 : rappel + bouton rouge. Monter le composant à l'ouverture seulement : l'étape repart toujours de 1.
+ * Le focus initial reste sur « Annuler » à chaque étape (AlertDialog Radix).
+ */
+export function DoubleConfirm({ title, description, finalDescription, confirmLabel, busy, onConfirm, onCancel }: {
+  title: string
+  /** Étape 1 : ce qui va se passer */
+  description: React.ReactNode
+  /** Étape 2 : rappel court de l'action définitive */
+  finalDescription: React.ReactNode
+  /** Bouton rouge de l'étape 2, ex. « Oui, supprimer définitivement » */
+  confirmLabel: string
+  busy?: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const [etape, setEtape] = useState<1 | 2>(1)
+  return (
+    <AlertDialog open onOpenChange={(o) => !o && !busy && onCancel()}>
+      {/* key : nouveau contenu à l'étape 2, le focus revient sur « Annuler » */}
+      <AlertDialogContent key={etape} className="max-h-[90dvh] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{etape === 1 ? title : "Action définitive : confirmez une seconde fois"}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-2">{etape === 1 ? description : finalDescription}</div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <p className="text-xs text-muted-foreground" aria-live="polite">Confirmation {etape} sur 2</p>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>Annuler</AlertDialogCancel>
+          {etape === 1 ? (
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); setEtape(2) }}>Continuer</AlertDialogAction>
+          ) : (
+            <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); onConfirm() }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{confirmLabel}
+            </AlertDialogAction>
+          )}
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

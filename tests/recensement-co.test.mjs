@@ -9,7 +9,7 @@ import {
   normaliserTelephone, qualiteLabel, sexeLabel, silhouetteFor, statutLabel, toDateInput, typeLabel, validateCorrection,
   validateMotif, changementsFusion, comparerCandidat, correctionModifiee, nombreFiltresActifs, pageRecalee,
   premierChampEnErreur, santeEffacee, qualitesPourCommission, ariaSort, buildSortParams, filtresActifsDetail,
-  triEffectif, triSuivant,
+  triEffectif, triSuivant, photoErreur, PHOTO_ACCEPT,
 } from "../lib/recensement-co.ts";
 
 const detail = (over = {}) => ({
@@ -302,4 +302,14 @@ test("pastilles : filtres actifs libellés dans l'ordre des colonnes, recherche 
     { champ: "statut", label: "Statut", valeur: "À vérifier" },
   ]);
   assert.deepEqual(filtresActifsDetail({ ...FILTRES_VIDES, qualite: "inconnue" }), []);
+});
+
+test("photo (super_admin) : JPEG/PNG/WEBP de 5 Mo au plus, fichier vide refusé", () => {
+  assert.equal(PHOTO_ACCEPT, "image/jpeg,image/png,image/webp");
+  for (const type of ["image/jpeg", "image/png", "image/webp"]) assert.equal(photoErreur({ type, size: 1000 }), null);
+  assert.equal(photoErreur({ type: "image/png", size: 5 * 1024 * 1024 }), null);
+  assert.match(photoErreur({ type: "image/png", size: 5 * 1024 * 1024 + 1 }), /5 Mo/);
+  assert.match(photoErreur({ type: "image/gif", size: 10 }), /JPEG, PNG ou WEBP/);
+  assert.match(photoErreur({ type: "", size: 10 }), /JPEG, PNG ou WEBP/);
+  assert.match(photoErreur({ type: "image/jpeg", size: 0 }), /vide/);
 });
