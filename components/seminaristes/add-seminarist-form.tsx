@@ -7,6 +7,7 @@ import QRCode from "qrcode"
 import { toast } from "sonner"
 import { AlertCircle, CheckCircle2, Clock, Download, FileImage, Loader2, Plus, RefreshCw, XCircle } from "lucide-react"
 
+import Field from "@/components/common/field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -39,6 +40,16 @@ const errorMessage = (error: unknown, fallback: string) =>
 
 const formatSize = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`
+
+/** Met le focus (et fait défiler) sur le premier champ en erreur dans l'ordre du document (WCAG 3.3.1, 2.4.3). */
+function focusPremierChampEnErreur(cles: string[]) {
+  const champs = cles
+    .map((cle) => document.getElementById(cle))
+    .filter((el): el is HTMLElement => !!el)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+  champs[0]?.focus()
+  champs[0]?.scrollIntoView({ block: "center" })
+}
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null
@@ -266,6 +277,8 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     if (Object.keys(localErrors).length > 0) {
       setErrors(localErrors)
       toast.error("Veuillez corriger les champs signalés")
+      // Focus sur le premier champ en erreur, dans l'ordre du formulaire (identifiant du champ = clé de l'erreur)
+      setTimeout(() => focusPremierChampEnErreur(Object.keys(localErrors)))
       return
     }
 
@@ -339,12 +352,12 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
             <>
               <p className="text-destructive">{statusError}</p>
               <Button variant="outline" onClick={loadStatus} className="gap-2">
-                <RefreshCw className="h-4 w-4" /> Réessayer
+                <RefreshCw className="h-4 w-4" aria-hidden="true" /> Réessayer
               </Button>
             </>
           ) : (
             <p className="text-muted-foreground flex items-center justify-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" /> Chargement…
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Chargement…
             </p>
           )}
         </CardContent>
@@ -382,39 +395,39 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
         <CardContent className="space-y-6" aria-live="polite">
           {sendingReceipt ? (
             <Alert>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               <AlertTitle>Vérification du reçu en cours…</AlertTitle>
               <AlertDescription>Cela peut prendre quelques secondes.</AlertDescription>
             </Alert>
           ) : verified ? (
-            <Alert className="border-green-600 text-green-700">
-              <CheckCircle2 className="h-4 w-4" />
+            <Alert className="border-success/30 bg-success-soft text-success-strong">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Inscription et paiement validés</AlertTitle>
-              <AlertDescription>{receiptResult?.message ?? "Paiement vérifié."}</AlertDescription>
+              <AlertDescription className="text-success-strong">{receiptResult?.message ?? "Paiement vérifié."}</AlertDescription>
             </Alert>
           ) : receiptError ? (
             <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" />
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Le reçu n&apos;a pas pu être traité</AlertTitle>
               <AlertDescription>{receiptError}</AlertDescription>
             </Alert>
           ) : statut === "rejete" ? (
             <Alert variant="destructive">
-              <XCircle className="h-4 w-4" />
+              <XCircle className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Reçu rejeté</AlertTitle>
               <AlertDescription>{receiptResult?.message ?? "Le reçu n'a pas été accepté."}</AlertDescription>
             </Alert>
           ) : statut === "erreur" ? (
-            <Alert className="border-amber-600 text-amber-700">
-              <AlertCircle className="h-4 w-4" />
+            <Alert className="border-warning/30 bg-warning-soft text-warning-strong">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Vérification momentanément impossible</AlertTitle>
-              <AlertDescription>{receiptResult?.message ?? "Veuillez réessayer dans un instant."}</AlertDescription>
+              <AlertDescription className="text-warning-strong">{receiptResult?.message ?? "Veuillez réessayer dans un instant."}</AlertDescription>
             </Alert>
           ) : (
-            <Alert className="border-amber-600 text-amber-700">
-              <Clock className="h-4 w-4" />
+            <Alert className="border-warning/30 bg-warning-soft text-warning-strong">
+              <Clock className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Paiement en attente de vérification</AlertTitle>
-              <AlertDescription>Votre inscription est enregistrée ; le paiement reste à vérifier.</AlertDescription>
+              <AlertDescription className="text-warning-strong">Votre inscription est enregistrée ; le paiement reste à vérifier.</AlertDescription>
             </Alert>
           )}
 
@@ -442,11 +455,11 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
                   disabled={sendingReceipt}
                   onClick={() => newReceiptInputRef.current?.click()}
                 >
-                  <FileImage className="h-4 w-4" /> Joindre un autre reçu
+                  <FileImage className="h-4 w-4" aria-hidden="true" /> Joindre un autre reçu
                 </Button>
                 {(statut === "erreur" || receiptError) && preparedReceipt && (
                   <Button type="button" variant="outline" className="gap-2" disabled={sendingReceipt} onClick={retryReceipt}>
-                    <RefreshCw className="h-4 w-4" /> Réessayer
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" /> Réessayer
                   </Button>
                 )}
               </>
@@ -458,10 +471,10 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
               disabled={sendingReceipt}
               onClick={() => generatePdf(registration, statut)}
             >
-              <Download className="h-4 w-4" /> Télécharger la fiche d&apos;inscription (PDF)
+              <Download className="h-4 w-4" aria-hidden="true" /> Télécharger la fiche d&apos;inscription (PDF)
             </Button>
             <Button type="button" variant="outline" className="gap-2 sm:ml-auto" disabled={sendingReceipt} onClick={resetAll}>
-              <Plus className="h-4 w-4" /> Nouvelle inscription
+              <Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle inscription
             </Button>
           </div>
         </CardContent>
@@ -479,7 +492,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     <Card className="border-border">
       <CardHeader>
         <CardTitle className="text-xl font-bold text-secondary">
-          {mode === "public" ? "INSCRIPTION AU SÉMINAIRE" : "AJOUT DE SÉMINARISTE"}
+          {mode === "public" ? "INSCRIPTION AU SÉMINAIRE" : "Fiche d'inscription"}
         </CardTitle>
         <CardDescription>
           Frais d&apos;inscription{status ? ` : ${status.fee.toLocaleString("fr-FR")} F` : ""}, payés par Wave au
@@ -490,14 +503,14 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
       <CardContent>
         {mode === "admin" && status && !status.open && (
           <Alert className="mb-6">
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <AlertTitle>Inscriptions publiques closes</AlertTitle>
             <AlertDescription>Inscription tardive réservée à l&apos;administration.</AlertDescription>
           </Alert>
         )}
         {metadataError && (
           <Alert variant="destructive" className="mb-6">
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <AlertDescription className="flex flex-wrap items-center gap-3">
               {metadataError}
               <Button type="button" size="sm" variant="outline" onClick={loadMetadata}>Réessayer</Button>
@@ -510,18 +523,14 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <fieldset className="space-y-4" disabled={submitting}>
             <legend className="w-full font-semibold text-foreground border-b border-border pb-2">Informations générales</legend>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="nom">Nom *</Label>
-                <Input id="nom" value={values.nom} maxLength={100} autoComplete="family-name"
-                  onChange={(e) => setField("nom", e.target.value)} {...inputProps("nom")} />
-                <FieldError id="nom-error" message={errors.nom} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="prenom">Prénoms *</Label>
-                <Input id="prenom" value={values.prenom} maxLength={100} autoComplete="given-name"
-                  onChange={(e) => setField("prenom", e.target.value)} {...inputProps("prenom")} />
-                <FieldError id="prenom-error" message={errors.prenom} />
-              </div>
+              <Field id="nom" label="Nom *" error={errors.nom}>
+                {(p) => <Input {...p} value={values.nom} maxLength={100} autoComplete="family-name"
+                  onChange={(e) => setField("nom", e.target.value)} />}
+              </Field>
+              <Field id="prenom" label="Prénoms *" error={errors.prenom}>
+                {(p) => <Input {...p} value={values.prenom} maxLength={100} autoComplete="given-name"
+                  onChange={(e) => setField("prenom", e.target.value)} />}
+              </Field>
               <div className="space-y-2">
                 <Label htmlFor="dateNaissance">Date de naissance *</Label>
                 <Input id="dateNaissance" type="date" value={values.dateNaissance}
@@ -532,60 +541,58 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
                 )}
                 <FieldError id="dateNaissance-error" message={errors.dateNaissance} />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="sexe">Sexe *</Label>
-                <Select value={values.sexe} onValueChange={(v) => handleSexeChange(v as "M" | "F")}>
-                  <SelectTrigger id="sexe" {...inputProps("sexe")}>
-                    <SelectValue placeholder="Sélectionner" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="M">Masculin</SelectItem>
-                    <SelectItem value="F">Féminin</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FieldError id="sexe-error" message={errors.sexe} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="communeHabitation">Commune *</Label>
-                <Select value={values.communeHabitation} onValueChange={(v) => setField("communeHabitation", v)}>
-                  <SelectTrigger id="communeHabitation" {...inputProps("communeHabitation")}>
-                    <SelectValue placeholder={metadata ? "Sélectionner" : "Chargement…"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(metadata?.communes ?? []).map((commune) => (
-                      <SelectItem key={commune} value={commune}>{commune}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError id="communeHabitation-error" message={errors.communeHabitation} />
-              </div>
+              <Field id="sexe" label="Sexe *" error={errors.sexe}>
+                {(p) => (
+                  <Select value={values.sexe} onValueChange={(v) => handleSexeChange(v as "M" | "F")}>
+                    <SelectTrigger {...p} className="w-full">
+                      <SelectValue placeholder="Sélectionner" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="M">Masculin</SelectItem>
+                      <SelectItem value="F">Féminin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </Field>
+              <Field id="communeHabitation" label="Commune *" error={errors.communeHabitation}>
+                {(p) => (
+                  <Select value={values.communeHabitation} onValueChange={(v) => setField("communeHabitation", v)}>
+                    <SelectTrigger {...p} className="w-full">
+                      <SelectValue placeholder={metadata ? "Sélectionner" : "Chargement…"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(metadata?.communes ?? []).map((commune) => (
+                        <SelectItem key={commune} value={commune}>{commune}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </Field>
               {values.communeHabitation === COMMUNE_AUTRE && (
-                <div className="space-y-2">
-                  <Label htmlFor="communeAutre">Préciser la commune *</Label>
-                  <Input id="communeAutre" value={values.communeAutre} maxLength={100}
-                    onChange={(e) => setField("communeAutre", e.target.value)} {...inputProps("communeAutre")} />
-                  <FieldError id="communeAutre-error" message={errors.communeAutre} />
-                </div>
+                <Field id="communeAutre" label="Préciser la commune *" error={errors.communeAutre}>
+                  {(p) => <Input {...p} value={values.communeAutre} maxLength={100}
+                    onChange={(e) => setField("communeAutre", e.target.value)} />}
+                </Field>
               )}
-              <div className="space-y-2">
-                <Label htmlFor="niveauAcademique">Niveau d&apos;étude *</Label>
-                <Select value={values.niveauAcademique} onValueChange={(v) => setField("niveauAcademique", v)}>
-                  <SelectTrigger id="niveauAcademique" {...inputProps("niveauAcademique")}>
-                    <SelectValue placeholder={metadata ? "Sélectionner" : "Chargement…"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(metadata?.niveaux_academiques ?? {}).map(([categorie, niveaux]) => (
-                      <SelectGroup key={categorie}>
-                        <SelectLabel>{categorie}</SelectLabel>
-                        {niveaux.map((niveau) => (
-                          <SelectItem key={niveau} value={niveau}>{niveau}</SelectItem>
-                        ))}
-                      </SelectGroup>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError id="niveauAcademique-error" message={errors.niveauAcademique} />
-              </div>
+              <Field id="niveauAcademique" label="Niveau d'étude *" error={errors.niveauAcademique}>
+                {(p) => (
+                  <Select value={values.niveauAcademique} onValueChange={(v) => setField("niveauAcademique", v)}>
+                    <SelectTrigger {...p} className="w-full">
+                      <SelectValue placeholder={metadata ? "Sélectionner" : "Chargement…"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(metadata?.niveaux_academiques ?? {}).map(([categorie, niveaux]) => (
+                        <SelectGroup key={categorie}>
+                          <SelectLabel>{categorie}</SelectLabel>
+                          {niveaux.map((niveau) => (
+                            <SelectItem key={niveau} value={niveau}>{niveau}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </Field>
             </div>
           </fieldset>
 
@@ -593,20 +600,16 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <fieldset className="space-y-4" disabled={submitting}>
             <legend className="w-full font-semibold text-foreground border-b border-border pb-2">Coordonnées</legend>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="contactParent">Contact d&apos;un parent *</Label>
-                <Input id="contactParent" type="tel" inputMode="tel" value={values.contactParent} maxLength={30}
+              <Field id="contactParent" label="Contact d'un parent *" error={errors.contactParent}>
+                {(p) => <Input {...p} type="tel" inputMode="tel" value={values.contactParent} maxLength={30}
                   placeholder="01 02 03 04 05" autoComplete="tel"
-                  onChange={(e) => setField("contactParent", e.target.value)} {...inputProps("contactParent")} />
-                <FieldError id="contactParent-error" message={errors.contactParent} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="contactSeminariste">Contact du séminariste</Label>
-                <Input id="contactSeminariste" type="tel" inputMode="tel" value={values.contactSeminariste} maxLength={30}
+                  onChange={(e) => setField("contactParent", e.target.value)} />}
+              </Field>
+              <Field id="contactSeminariste" label="Contact du séminariste" error={errors.contactSeminariste}>
+                {(p) => <Input {...p} type="tel" inputMode="tel" value={values.contactSeminariste} maxLength={30}
                   placeholder="Facultatif"
-                  onChange={(e) => setField("contactSeminariste", e.target.value)} {...inputProps("contactSeminariste")} />
-                <FieldError id="contactSeminariste-error" message={errors.contactSeminariste} />
-              </div>
+                  onChange={(e) => setField("contactSeminariste", e.target.value)} />}
+              </Field>
             </div>
           </fieldset>
 
@@ -620,7 +623,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
                 onValueChange={handleDortoirChange}
                 disabled={!values.sexe || dortoirsLoading || dortoirs.length === 0}
               >
-                <SelectTrigger id="dortoirId" {...inputProps("dortoirId")}>
+                <SelectTrigger id="dortoirId" className="w-full" {...inputProps("dortoirId")}>
                   <SelectValue
                     placeholder={
                       !values.sexe ? "Choisir d'abord le sexe"
@@ -655,20 +658,16 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <fieldset className="space-y-4" disabled={submitting}>
             <legend className="w-full font-semibold text-foreground border-b border-border pb-2">Informations médicales</legend>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="antecedentMedical">Antécédents médicaux</Label>
-                <Textarea id="antecedentMedical" value={values.antecedentMedical} maxLength={2000} rows={3}
+              <Field id="antecedentMedical" label="Antécédents médicaux" error={errors.antecedentMedical}>
+                {(p) => <Textarea {...p} value={values.antecedentMedical} maxLength={2000} rows={3}
                   placeholder="Laisser vide si aucun"
-                  onChange={(e) => setField("antecedentMedical", e.target.value)} {...inputProps("antecedentMedical")} />
-                <FieldError id="antecedentMedical-error" message={errors.antecedentMedical} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="allergie">Allergies</Label>
-                <Textarea id="allergie" value={values.allergie} maxLength={2000} rows={3}
+                  onChange={(e) => setField("antecedentMedical", e.target.value)} />}
+              </Field>
+              <Field id="allergie" label="Allergies" error={errors.allergie}>
+                {(p) => <Textarea {...p} value={values.allergie} maxLength={2000} rows={3}
                   placeholder="Laisser vide si aucune"
-                  onChange={(e) => setField("allergie", e.target.value)} {...inputProps("allergie")} />
-                <FieldError id="allergie-error" message={errors.allergie} />
-              </div>
+                  onChange={(e) => setField("allergie", e.target.value)} />}
+              </Field>
             </div>
           </fieldset>
 
@@ -676,13 +675,11 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <fieldset className="space-y-4" disabled={submitting}>
             <legend className="w-full font-semibold text-foreground border-b border-border pb-2">Paiement</legend>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="transactionId">ID de transaction Wave *</Label>
-                <Input id="transactionId" value={values.transactionId} maxLength={100} autoComplete="off"
+              <Field id="transactionId" label="ID de transaction Wave *" error={errors.transactionId}>
+                {(p) => <Input {...p} value={values.transactionId} maxLength={100} autoComplete="off"
                   placeholder="Ex. TV4FVURZFR0PGF3MQ"
-                  onChange={(e) => setField("transactionId", e.target.value)} {...inputProps("transactionId")} />
-                <FieldError id="transactionId-error" message={errors.transactionId} />
-              </div>
+                  onChange={(e) => setField("transactionId", e.target.value)} />}
+              </Field>
               <div className="space-y-2">
                 <Label htmlFor="receipt">Reçu de paiement (capture Wave) *</Label>
                 <Input id="receipt" type="file" accept={RECEIPT_ACCEPT_ATTRIBUTE}
@@ -699,7 +696,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
 
           {errors._form && (
             <Alert variant="destructive" role="alert">
-              <AlertCircle className="h-4 w-4" />
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
               <AlertDescription className="whitespace-pre-line">{errors._form}</AlertDescription>
             </Alert>
           )}
@@ -707,12 +704,12 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <div className="flex flex-col sm:flex-row gap-3 pt-2 sm:justify-end">
             {mode === "admin" && (
               <Button type="button" variant="outline" asChild>
-                <Link href="/seminaristes">ANNULER</Link>
+                <Link href="/seminaristes">Annuler</Link>
               </Button>
             )}
-            <Button type="submit" className="bg-primary hover:bg-primary/90 gap-2" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? "Envoi en cours…" : mode === "public" ? "S'INSCRIRE" : "AJOUTER LE SÉMINARISTE"}
+            <Button type="submit" className="gap-2" disabled={submitting}>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {submitting ? "Envoi en cours…" : mode === "public" ? "S'INSCRIRE" : "Ajouter le séminariste"}
             </Button>
           </div>
         </form>

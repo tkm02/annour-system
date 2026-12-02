@@ -1,8 +1,31 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Download,
+  FileSpreadsheet,
+  Link2,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Unlink,
+  Users,
+} from "lucide-react";
+import QRCode from "qrcode";
+import { toast } from "sonner";
+
+import ConfirmDialog from "@/components/common/confirm-dialog";
+import { DataTable, type Column } from "@/components/common/data-table";
+import Field from "@/components/common/field";
+import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar";
+import { PageHeader } from "@/components/common/page-header";
+import { EmptyState, LoadingState, errorText } from "@/components/common/states";
+import { StatusBadge } from "@/components/common/status-badge";
+import PaymentStatusBadge from "@/components/finance/payment-status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,150 +38,127 @@ import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@/contexts/auth-context";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
+  adminApi,
   CreateSeminariste,
   scientificApi,
   Seminariste,
   StaticMetadata,
 } from "@/lib/api";
-import {
-  AlertTriangle,
-  Download,
-  FileSpreadsheet,
-  Edit3,
-  Link2,
-  Loader2,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  Unlink,
-} from "lucide-react";
-import QRCode from "qrcode";
-import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
-import { useAuth } from "../../contexts/auth-context";
-import { isAdministration } from "@/lib/roles";
-import PDFGenerator, { SeminaristData } from "../../lib/pdf-generator";
-import PaymentStatusBadge from "@/components/finance/payment-status-badge";
-import { adminApi } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
 import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status";
+import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
+import { isAdministration } from "@/lib/roles";
 import { corpsModification, santeAffichee, santeFormulaire } from "@/lib/seminariste-sante";
+import {
+  EMPTY_SEMINARISTE_FILTERS,
+  TOUS,
+  filterSeminaristes,
+  hasActiveSeminaristeFilters,
+  seminaristeFilterOptions,
+  type SeminaristeFilters,
+} from "@/lib/seminaristes";
+import { countLabel } from "@/lib/table";
 import ReinscriptionBadge from "./reinscription-badge";
 import ReinscriptionDialog, { type ReinscriptionAction } from "./reinscription-dialog";
 
+const PAGE_SIZE = 25;
+
+const GENRE_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" };
+const genreLabel = (sexe: string) => GENRE_LABELS[sexe] ?? sexe;
+
+const EMPTY_FORM: CreateSeminariste = {
+  nom: "",
+  prenom: "",
+  sexe: "M",
+  age: 0,
+  commune_habitation: "",
+  niveau_academique: "",
+  dortoir_code: "",
+  contact_parent: "",
+  contact_seminariste: "",
+  allergie: "RAS",
+  antecedent_medical: "Néant",
+};
+
 interface SeminaristesTableProps {
   seminaristes: Seminariste[];
+  /** Total renvoyé par l'API (affiché s'il diffère du nombre de lignes chargées) */
   total: number;
+  loading?: boolean;
+  error?: string | null;
+  /** Actualisation (invalide le cache et recharge la liste) */
   onRefresh: () => void;
+  /** Nouvel essai après une erreur de chargement */
+  onRetry?: () => void;
 }
 
 export default function SeminaristesTable({
   seminaristes,
   total,
+  loading = false,
+  error = null,
   onRefresh,
+  onRetry,
 }: SeminaristesTableProps) {
-  // ✅ ÉTATS FILTRES
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedGenre, setSelectedGenre] = useState("tous");
-  const [selectedDortoir, setSelectedDortoir] = useState("tous");
-  const [selectedNiveau, setSelectedNiveau] = useState("tous");
-  const [selectedPaiement, setSelectedPaiement] = useState("tous");
-  // TAF lot 2 : filtre et rattachement manuel des réinscriptions
-  const [selectedReinscription, setSelectedReinscription] = useState("tous");
+  // Filtres (recherche, genre, niveau, paiement, réinscription — TAF lot 2 —, dortoir)
+  const [filters, setFilters] = useState<SeminaristeFilters>(EMPTY_SEMINARISTE_FILTERS);
   const [reinscription, setReinscription] = useState<{ seminariste: Seminariste; action: ReinscriptionAction } | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const {user} = useAuth();
+  const { user } = useAuth();
   const isAdmin = isAdministration(user?.role);
 
-  // ✅ FILTRES DYNAMIQUES
-  const dynamicFilters = useMemo(() => {
-    const genres = Array.from(new Set(seminaristes.map((s) => s.sexe))).sort();
-    const niveaux = Array.from(
-      new Set(seminaristes.map((s) => s.niveau_academique))
-    )
-      .filter(Boolean)
-      .sort();
-    const dortoirs = Array.from(new Set(seminaristes.map((s) => s.dortoir)))
-      .filter(Boolean)
-      .sort();
+  const options = useMemo(() => seminaristeFilterOptions(seminaristes), [seminaristes]);
 
-    return { genres, niveaux, dortoirs };
-  }, [seminaristes]);
-
-  // ✅ MÉTADONNÉES
+  // Métadonnées (niveaux, dortoirs, communes) du formulaire
   const [metadata, setMetadata] = useState<StaticMetadata | null>(null);
   const [loadingMetadata, setLoadingMetadata] = useState(false);
 
-  // ✅ MODAL FORMULAIRE UNIFIÉ
+  // Formulaire unifié (création / modification)
   const [showFormModal, setShowFormModal] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingMatricule, setEditingMatricule] = useState<string | null>(null);
-  const [formData, setFormData] = useState<CreateSeminariste>({
-    nom: "",
-    prenom: "",
-    sexe: "M",
-    age: 0,
-    commune_habitation: "",
-    niveau_academique: "",
-    dortoir_code: "",
-    contact_parent: "",
-    contact_seminariste: "",
-    allergie: "RAS",
-    antecedent_medical: "Néant",
-  });
+  const [formData, setFormData] = useState<CreateSeminariste>(EMPTY_FORM);
   // Valeurs à l'ouverture de l'édition : base du corps du PUT (F-42)
   const [initialFormData, setInitialFormData] = useState<CreateSeminariste | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // ✅ MODAL SUPPRESSION
+  // Suppression
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [seminaristeToDelete, setSeminaristeToDelete] =
-    useState<Seminariste | null>(null);
+  const [seminaristeToDelete, setSeminaristeToDelete] = useState<Seminariste | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // ✅ FETCH METADATA
-  useEffect(() => {
-    fetchMetadata();
-  }, []);
-
-  const fetchMetadata = async () => {
+  const fetchMetadata = useCallback(async () => {
     try {
       setLoadingMetadata(true);
       const data = await scientificApi.getStaticMetadata();
       setMetadata(data);
-    } catch (error) {
+    } catch {
       toast.error("Impossible de charger les options");
     } finally {
       setLoadingMetadata(false);
     }
-  };
+  }, []);
 
-  // ✅ MAPPING SEMINARISTE → FORM
-  const mapSeminaristeToFormData = (
-    seminarist: Seminariste
-  ): CreateSeminariste => {
+  useEffect(() => {
+    fetchMetadata();
+  }, [fetchMetadata]);
+
+  // Séminariste → formulaire
+  const mapSeminaristeToFormData = (seminarist: Seminariste): CreateSeminariste => {
     const dortoirCode = metadata?.dortoirs
       ? Object.values(metadata.dortoirs)
           .flat()
-          .find((d) =>
-            d.name.toLowerCase().includes(seminarist.dortoir.toLowerCase())
-          )?.code || ""
+          .find((d) => d.name.toLowerCase().includes(seminarist.dortoir.toLowerCase()))?.code || ""
       : "";
 
     return {
@@ -177,27 +177,13 @@ export default function SeminaristesTable({
     };
   };
 
-  // ✅ OUVRIR MODAL CRÉATION
   const openCreateModal = () => {
     setIsEditMode(false);
     setEditingMatricule(null);
-    setFormData({
-      nom: "",
-      prenom: "",
-      sexe: "M",
-      age: 0,
-      commune_habitation: "",
-      niveau_academique: "",
-      dortoir_code: "",
-      contact_parent: "",
-      contact_seminariste: "",
-      allergie: "RAS",
-      antecedent_medical: "Néant",
-    });
+    setFormData(EMPTY_FORM);
     setShowFormModal(true);
   };
 
-  // ✅ OUVRIR MODAL ÉDITION
   const openEditModal = (seminarist: Seminariste) => {
     if (!metadata) {
       toast.error("Métadonnées non chargées");
@@ -211,13 +197,11 @@ export default function SeminaristesTable({
     setShowFormModal(true);
   };
 
-  // ✅ CONFIRMER SUPPRESSION
   const confirmDelete = (seminarist: Seminariste) => {
     setSeminaristeToDelete(seminarist);
     setShowDeleteModal(true);
   };
 
-  // ✅ SUPPRIMER
   const handleDelete = async () => {
     if (!seminaristeToDelete) return;
 
@@ -229,18 +213,17 @@ export default function SeminaristesTable({
       onRefresh();
       setShowDeleteModal(false);
       setSeminaristeToDelete(null);
-    } catch (error: any) {
-      toast.error(error.message || "Erreur suppression");
+    } catch (err) {
+      toast.error(errorText(err, "Erreur suppression"));
     } finally {
       setDeleting(false);
     }
   };
 
-  // ✅ TÉLÉCHARGER REÇU
   const handleDownloadReceipt = async (seminarist: Seminariste) => {
     try {
       toast.info("Génération du reçu en cours...");
-      
+
       const pdfData: SeminaristData = {
         matricule: seminarist.matricule,
         personalInfo: {
@@ -269,33 +252,37 @@ export default function SeminaristesTable({
 
       await PDFGenerator.generateRegistrationPDF(pdfData, qrCodeUrl);
       toast.success("Reçu téléchargé");
-    } catch (error) {
+    } catch {
       toast.error("Erreur lors du téléchargement du reçu");
     }
   };
 
-  // ✅ FILTRER SÉMINARISTES
-  const filteredSeminaristes = seminaristes.filter((seminarist) => {
-    const fullName = `${seminarist.nom} ${seminarist.prenom}`.toLowerCase();
-    const matchesSearch =
-      fullName.includes(searchTerm.toLowerCase()) ||
-      seminarist.matricule.toLowerCase().includes(searchTerm.toLowerCase());
+  // Filtrage (logique pure testée : lib/seminaristes.ts)
+  const filteredSeminaristes = useMemo(
+    () => filterSeminaristes(seminaristes, filters, matchesReinscriptionFilter),
+    [seminaristes, filters]
+  );
+  const filteredOut = hasActiveSeminaristeFilters(filters);
+  const setFilter = (key: keyof SeminaristeFilters) => (value: string) =>
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  const resetFilters = () => setFilters(EMPTY_SEMINARISTE_FILTERS);
 
-    const matchesGenre =
-      selectedGenre === "tous" || seminarist.sexe === selectedGenre;
-    const matchesDortoir =
-      selectedDortoir === "tous" ||
-      (seminarist.dortoir ?? "").toLowerCase().includes(selectedDortoir.toLowerCase());
-    const matchesNiveau =
-      selectedNiveau === "tous" ||
-      seminarist.niveau_academique === selectedNiveau;
-    const matchesPaiement =
-      selectedPaiement === "tous" || seminarist.payment_status === selectedPaiement;
+  const activeFilters: ActiveFilter[] = [];
+  const addChip = (key: keyof SeminaristeFilters, label: string, value: string) => {
+    if (filters[key] !== TOUS) activeFilters.push({ label: `${label} : ${value}`, onRemove: () => setFilter(key)(TOUS) });
+  };
+  addChip("genre", "Genre", genreLabel(filters.genre));
+  addChip("niveau", "Niveau", filters.niveau);
+  addChip("paiement", "Paiement", paymentStatusInfo(filters.paiement).label);
+  addChip("reinscription", "Réinscription",
+    REINSCRIPTION_FILTRES.find(([code]) => code === filters.reinscription)?.[1] ?? filters.reinscription);
+  addChip("dortoir", "Dortoir", filters.dortoir);
 
-    const matchesReinscription = matchesReinscriptionFilter(seminarist, selectedReinscription);
-
-    return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscription;
-  });
+  const fmt = (n: number) => n.toLocaleString("fr-FR");
+  const count = loading || error
+    ? undefined
+    : countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes")
+      + (total !== seminaristes.length ? ` (total enregistré : ${fmt(total)})` : "");
 
   // F-A2 : export Excel par fetch authentifié (un lien simple n'enverrait pas le token)
   const handleExport = async () => {
@@ -304,14 +291,13 @@ export default function SeminaristesTable({
       const { blob, filename } = await adminApi.exportSeminaristesXlsx();
       downloadBlob(blob, filename ?? "seminaristes.xlsx");
       toast.success("Export Excel téléchargé");
-    } catch (error: any) {
-      toast.error(error.message || "Export impossible");
+    } catch (err) {
+      toast.error(errorText(err, "Export impossible"));
     } finally {
       setExporting(false);
     }
   };
 
-  // ✅ HANDLE INPUT
   const handleInputChange = (field: keyof CreateSeminariste, value: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -319,12 +305,11 @@ export default function SeminaristesTable({
     }));
   };
 
-  // ✅ SUBMIT UNIFIÉ
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     try {
-      setLoading(true);
+      setSaving(true);
 
       if (isEditMode && editingMatricule) {
         // F-42 : champs santé envoyés seulement s'ils ont été modifiés (l'API ignore les champs absents)
@@ -342,265 +327,213 @@ export default function SeminaristesTable({
       scientificApi.invalidateCache();
       onRefresh();
       setShowFormModal(false);
-    } catch (error: any) {
-      toast.error(
-        error.message || `Erreur ${isEditMode ? "modification" : "ajout"}`
-      );
+    } catch (err) {
+      toast.error(errorText(err, `Erreur ${isEditMode ? "modification" : "ajout"}`));
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
+  // Actions d'une ligne (administration seulement) : libellés explicites incluant le matricule
+  const rowActions = (s: Seminariste) => (
+    <div className="flex justify-end gap-1">
+      <Button size="icon" variant="ghost" className="size-8" title="Modifier"
+        aria-label={`Modifier ${s.matricule}`} onClick={() => openEditModal(s)}>
+        <Pencil className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      <Button size="icon" variant="ghost" className="size-8" title="Télécharger le reçu"
+        aria-label={`Télécharger le reçu de ${s.matricule}`} onClick={() => handleDownloadReceipt(s)}>
+        <Download className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      {s.matricule_precedent ? (
+        <Button size="icon" variant="ghost" className="size-8" title="Délier de l'inscription de l'an dernier"
+          aria-label={`Délier ${s.matricule} de l'inscription de l'an dernier`}
+          onClick={() => setReinscription({ seminariste: s, action: "delier" })}>
+          <Unlink className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      ) : (
+        <Button size="icon" variant="ghost" className="size-8" title="Lier à l'inscription de l'an dernier"
+          aria-label={`Lier ${s.matricule} à l'inscription de l'an dernier`}
+          onClick={() => setReinscription({ seminariste: s, action: "lier" })}>
+          <Link2 className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
+      <Button size="icon" variant="ghost" title="Supprimer"
+        className="size-8 text-destructive hover:bg-destructive-soft hover:text-destructive"
+        aria-label={`Supprimer ${s.matricule}`} onClick={() => confirmDelete(s)}>
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+
+  const genreBadge = (s: Seminariste) => <StatusBadge tone="neutral" icon={null}>{genreLabel(s.sexe)}</StatusBadge>;
+
+  const columns: Column<Seminariste>[] = [
+    {
+      id: "matricule", header: "Matricule", sortValue: (s) => s.matricule,
+      cell: (s) => <span className="whitespace-nowrap font-mono text-xs font-medium">{s.matricule}</span>,
+    },
+    {
+      id: "nom", header: "Nom et prénom", sortValue: (s) => `${s.nom} ${s.prenom}`, className: "min-w-[180px]",
+      cell: (s) => (
+        <div>
+          <div className="font-medium">{s.nom}</div>
+          <div className="text-sm text-muted-foreground">{s.prenom}</div>
+          <ReinscriptionBadge seminariste={s} />
+        </div>
+      ),
+    },
+    { id: "genre", header: "Genre", cell: genreBadge, hideBelow: "xl" },
+    { id: "age", header: "Âge", cell: (s) => s.age, sortValue: (s) => s.age, align: "right", hideBelow: "xl" },
+    { id: "niveau", header: "Niveau", cell: (s) => s.niveau_academique, sortValue: (s) => s.niveau_academique, hideBelow: "lg" },
+    {
+      id: "dortoir", header: "Dortoir", sortValue: (s) => s.dortoir, hideBelow: "lg",
+      cell: (s) => <span className="block max-w-[180px] truncate" title={s.dortoir ?? undefined}>{s.dortoir || "—"}</span>,
+    },
+    {
+      id: "paiement", header: "Paiement", sortValue: (s) => paymentStatusInfo(s.payment_status).label,
+      cell: (s) => <PaymentStatusBadge status={s.payment_status} />,
+    },
+    ...(isAdmin
+      ? [{ id: "actions", header: <span className="sr-only">Actions</span>, cell: rowActions, align: "right" as const }]
+      : []),
+  ];
+
+  const renderCard = (s: Seminariste) => (
+    <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">{s.nom} {s.prenom}</p>
+          <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
+          <ReinscriptionBadge seminariste={s} />
+        </div>
+        <PaymentStatusBadge status={s.payment_status} />
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {genreLabel(s.sexe)} · {s.age} ans · {s.niveau_academique || "—"} · {s.dortoir || "—"}
+      </p>
+      {isAdmin && <div className="border-t border-border pt-2">{rowActions(s)}</div>}
+    </div>
+  );
+
+  const selectClass = "w-full bg-card sm:w-auto sm:min-w-40";
+
   return (
     <>
-      {/* ✅ TABLE */}
-      <Card className="border-border">
-        <CardHeader className="space-y-4">
-          <div className="flex flex-col lg:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Rechercher par nom, prénom ou matricule..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Select value={selectedGenre} onValueChange={setSelectedGenre}>
-                <SelectTrigger className="w-32">
-                  <SelectValue placeholder="Genre" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">TOUS</SelectItem>
-                  <SelectItem value="M">Masculin</SelectItem>
-                  <SelectItem value="F">Féminin</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedNiveau} onValueChange={setSelectedNiveau}>
-                <SelectTrigger className="w-36">
-                  <SelectValue placeholder="Niveau" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">TOUS</SelectItem>
-                  {dynamicFilters.niveaux.map((niveau) => (
-                    <SelectItem key={niveau} value={niveau}>
-                      {niveau}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedPaiement} onValueChange={setSelectedPaiement}>
-                <SelectTrigger className="w-44" aria-label="Filtrer par statut de paiement">
-                  <SelectValue placeholder="Paiement" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">PAIEMENT : TOUS</SelectItem>
-                  {PAYMENT_STATUS_FILTERS.map((statut) => (
-                    <SelectItem key={statut} value={statut}>
-                      {paymentStatusInfo(statut).label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedReinscription} onValueChange={setSelectedReinscription}>
-                <SelectTrigger className="w-56" aria-label="Filtrer par réinscription">
-                  <SelectValue placeholder="Réinscription" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">RÉINSCRIPTION : TOUS</SelectItem>
-                  {REINSCRIPTION_FILTRES.map(([code, libelle]) => (
-                    <SelectItem key={code} value={code}>
-                      {libelle}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={selectedDortoir}
-                onValueChange={setSelectedDortoir}
-              >
-                <SelectTrigger className="w-40">
-                  <SelectValue placeholder="Dortoir" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">TOUS</SelectItem>
-                  {dynamicFilters.dortoirs.map((dortoir) => (
-                    <SelectItem key={dortoir} value={dortoir}>
-                      {dortoir}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
-            <div className="flex gap-2 flex-wrap">
-              <Badge variant="outline" className="bg-primary/10">
-                TOTAL {total.toString().padStart(3, "0")}
-              </Badge>
-              <Badge variant="outline" className="bg-secondary/10">
-                FILTRES{" "}
-                {filteredSeminaristes.length.toString().padStart(3, "0")}
-              </Badge>
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onRefresh}
-                className="gap-2 h-9"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Actualiser
+      <PageHeader
+        title="Séminaristes"
+        description="Gestion des séminaristes du séminaire An-Nour."
+        actions={
+          <>
+            <Button variant="outline" onClick={onRefresh} disabled={loading} className="gap-2">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Actualiser
+            </Button>
+            {isAdmin && (
+              <Button variant="outline" className="gap-2" onClick={handleExport} disabled={exporting}>
+                {exporting
+                  ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  : <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
+                Exporter (.xlsx)
               </Button>
-              {isAdmin && (
-                <Button variant="outline" size="sm" className="gap-2" onClick={handleExport} disabled={exporting}>
-                  {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}
-                  Exporter (.xlsx)
-                </Button>
-              )}
-              {isAdmin && (<Button size="sm" className="gap-2" onClick={openCreateModal}>
-                <Plus className="h-4 w-4" />
-                Ajouter Séminariste
-              </Button>)}
-            </div>
-          </div>
-        </CardHeader>
+            )}
+            {isAdmin && (
+              <Button className="gap-2" onClick={openCreateModal}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Ajouter un séminariste
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">N°</TableHead>
-                  <TableHead>MATRICULE</TableHead>
-                  <TableHead>NOM & PRÉNOM</TableHead>
-                  <TableHead>GENRE</TableHead>
-                  <TableHead>ÂGE</TableHead>
-                  <TableHead>NIVEAU</TableHead>
-                  <TableHead>DORTOIR</TableHead>
-                  <TableHead>PAIEMENT</TableHead>
-                  {isAdmin && (<TableHead>ACTIONS</TableHead>)}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSeminaristes.map((seminarist, index) => (
-                  <TableRow key={seminarist.id}>
-                    <TableCell className="font-mono text-muted-foreground w-[50px]">
-                      {index + 1}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {seminarist.matricule}
-                    </TableCell>
-                    <TableCell className="max-w-[200px]">
-                      <div className="font-medium">{seminarist.nom}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {seminarist.prenom}
-                      </div>
-                      <ReinscriptionBadge seminariste={seminarist} />
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          seminarist.sexe === "M" ? "default" : "secondary"
-                        }
-                      >
-                        {seminarist.sexe}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{seminarist.age}</TableCell>
-                    <TableCell>
-                      {seminarist.niveau_academique.toUpperCase()}
-                    </TableCell>
-                    <TableCell className="max-w-[150px] truncate">
-                      {(seminarist.dortoir ?? "").toUpperCase()}
-                    </TableCell>
-                    <TableCell>
-                      <PaymentStatusBadge status={seminarist.payment_status} />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        {isAdmin && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0"
-                              onClick={() => openEditModal(seminarist)}
-                              title="Modifier"
-                            >
-                              <Edit3 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-destructive"
-                              onClick={() => confirmDelete(seminarist)}
-                              title="Supprimer"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-blue-600"
-                              onClick={() => handleDownloadReceipt(seminarist)}
-                              title="Télécharger Reçu"
-                            >
-                              <Download className="h-4 w-4" />
-                            </Button>
-                            {seminarist.matricule_precedent ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0"
-                                onClick={() => setReinscription({ seminariste: seminarist, action: "delier" })}
-                                title="Délier de l'inscription de l'an dernier"
-                                aria-label={`Délier ${seminarist.matricule} de l'inscription de l'an dernier`}
-                              >
-                                <Unlink className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0"
-                                onClick={() => setReinscription({ seminariste: seminarist, action: "lier" })}
-                                title="Lier à l'inscription de l'an dernier"
-                                aria-label={`Lier ${seminarist.matricule} à l'inscription de l'an dernier`}
-                              >
-                                <Link2 className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+      <FilterBar
+        search={filters.search}
+        onSearchChange={setFilter("search")}
+        searchLabel="Rechercher un séminariste"
+        searchPlaceholder="Nom, prénom ou matricule…"
+        filters={
+          <>
+            <Select value={filters.genre} onValueChange={setFilter("genre")}>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par genre"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les genres</SelectItem>
+                <SelectItem value="M">Masculin</SelectItem>
+                <SelectItem value="F">Féminin</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.niveau} onValueChange={setFilter("niveau")}>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par niveau"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les niveaux</SelectItem>
+                {options.niveaux.map((niveau) => (
+                  <SelectItem key={niveau} value={niveau}>{niveau}</SelectItem>
                 ))}
-                {filteredSeminaristes.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      Aucun séminariste trouvé
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.paiement} onValueChange={setFilter("paiement")}>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par statut de paiement"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les paiements</SelectItem>
+                {PAYMENT_STATUS_FILTERS.map((statut) => (
+                  <SelectItem key={statut} value={statut}>{paymentStatusInfo(statut).label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.reinscription} onValueChange={setFilter("reinscription")}>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par réinscription"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Toutes les inscriptions</SelectItem>
+                {REINSCRIPTION_FILTRES.map(([code, libelle]) => (
+                  <SelectItem key={code} value={code}>{libelle}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={filters.dortoir} onValueChange={setFilter("dortoir")}>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par dortoir"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les dortoirs</SelectItem>
+                {options.dortoirs.map((dortoir) => (
+                  <SelectItem key={dortoir} value={dortoir}>{dortoir}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        }
+        activeFilters={activeFilters}
+        onReset={resetFilters}
+        count={count}
+      />
+
+      <DataTable
+        caption="Liste des séminaristes"
+        columns={columns}
+        rows={filteredSeminaristes}
+        getRowKey={(s) => s.id}
+        loading={loading}
+        error={error}
+        onRetry={onRetry ?? onRefresh}
+        pageSize={PAGE_SIZE}
+        empty={
+          <EmptyState
+            icon={Users}
+            title={filteredOut ? "Aucun résultat" : "Aucun séminariste"}
+            message={filteredOut
+              ? "Aucun séminariste ne correspond à ces filtres."
+              : "Aucun séminariste n'est inscrit pour le moment."}
+            action={filteredOut
+              ? <Button variant="outline" onClick={resetFilters}>Réinitialiser les filtres</Button>
+              : isAdmin
+                ? <Button className="gap-2" onClick={openCreateModal}><Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un séminariste</Button>
+                : undefined}
+          />
+        }
+        renderCard={renderCard}
+      />
 
       {isAdmin && reinscription && (
         <ReinscriptionDialog
@@ -616,276 +549,154 @@ export default function SeminaristesTable({
         />
       )}
 
-      {/* ✅ MODAL FORMULAIRE (même code que votre version) */}
+      {/* Formulaire unifié : création / modification */}
       <Dialog open={showFormModal} onOpenChange={setShowFormModal}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {isEditMode
-                ? "Modifier le Séminariste"
-                : "Nouvelle Inscription Séminariste"}
-            </DialogTitle>
+            <DialogTitle>{isEditMode ? "Modifier le séminariste" : "Nouvelle inscription"}</DialogTitle>
             <DialogDescription>
               {isEditMode
-                ? `Modifiez les informations du séminariste ${editingMatricule}`
-                : "Remplissez toutes les informations pour inscrire un nouveau séminariste"}
+                ? `Modifiez les informations du séminariste ${editingMatricule}.`
+                : "Remplissez toutes les informations pour inscrire un nouveau séminariste."}
             </DialogDescription>
           </DialogHeader>
 
           {loadingMetadata ? (
-            <div className="p-8 text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-              <p>Chargement des options...</p>
-            </div>
+            <LoadingState label="Chargement des options…" />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* ✅ LIGNE 1: Nom, Prénom, Genre */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Nom *</label>
-                  <Input
-                    required
-                    value={formData.nom}
-                    onChange={(e) => handleInputChange("nom", e.target.value)}
-                    placeholder="Nom de famille"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Prénom *</label>
-                  <Input
-                    required
-                    value={formData.prenom}
-                    onChange={(e) =>
-                      handleInputChange("prenom", e.target.value)
-                    }
-                    placeholder="Prénom(s)"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Genre *</label>
-                  <Select
-                    value={formData.sexe}
-                    onValueChange={(value) => handleInputChange("sexe", value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="M">Masculin</SelectItem>
-                      <SelectItem value="F">Féminin</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* ✅ LIGNE 2: Âge, Niveau Académique, Dortoir */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Âge *</label>
-                  <Input
-                    required
-                    type="number"
-                    value={formData.age || ""}
-                    onChange={(e) => handleInputChange("age", e.target.value)}
-                    min={5}
-                    max={35}
-                    placeholder="12"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Niveau Académique *
-                  </label>
-                  <Select
-                    value={formData.niveau_academique}
-                    onValueChange={(value) =>
-                      handleInputChange("niveau_academique", value)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {metadata &&
-                        Object.entries(metadata.niveaux_academiques).map(
-                          ([categorie, niveaux]) => (
-                            <div key={categorie}>
-                              <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase">
-                                {categorie}
-                              </div>
+              <fieldset className="space-y-4">
+                <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold text-foreground">Informations générales</legend>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <Field id="seminariste-nom" label="Nom *">
+                    {(p) => <Input {...p} required value={formData.nom} placeholder="Nom de famille"
+                      onChange={(e) => handleInputChange("nom", e.target.value)} />}
+                  </Field>
+                  <Field id="seminariste-prenom" label="Prénom *">
+                    {(p) => <Input {...p} required value={formData.prenom} placeholder="Prénom(s)"
+                      onChange={(e) => handleInputChange("prenom", e.target.value)} />}
+                  </Field>
+                  <Field id="seminariste-sexe" label="Genre *">
+                    {(p) => (
+                      <Select value={formData.sexe} onValueChange={(value) => handleInputChange("sexe", value)}>
+                        <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="M">Masculin</SelectItem>
+                          <SelectItem value="F">Féminin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field id="seminariste-age" label="Âge *">
+                    {(p) => <Input {...p} required type="number" min={5} max={35} placeholder="12"
+                      value={formData.age || ""} onChange={(e) => handleInputChange("age", e.target.value)} />}
+                  </Field>
+                  <Field id="seminariste-niveau" label="Niveau académique *">
+                    {(p) => (
+                      <Select value={formData.niveau_academique}
+                        onValueChange={(value) => handleInputChange("niveau_academique", value)}>
+                        <SelectTrigger {...p} className="w-full"><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
+                        <SelectContent>
+                          {metadata && Object.entries(metadata.niveaux_academiques).map(([categorie, niveaux]) => (
+                            <SelectGroup key={categorie}>
+                              <SelectLabel>{categorie}</SelectLabel>
                               {niveaux.map((niveau) => (
-                                <SelectItem key={niveau} value={niveau}>
-                                  {niveau}
-                                </SelectItem>
+                                <SelectItem key={niveau} value={niveau}>{niveau}</SelectItem>
                               ))}
-                            </div>
-                          )
-                        )}
-                    </SelectContent>
-                  </Select>
+                            </SelectGroup>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field id="seminariste-dortoir" label="Dortoir *">
+                    {(p) => (
+                      <Select value={formData.dortoir_code} onValueChange={(value) => handleInputChange("dortoir_code", value)}>
+                        <SelectTrigger {...p} className="w-full"><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
+                        <SelectContent>
+                          {metadata?.dortoirs ? (
+                            Object.entries(metadata.dortoirs).map(([categorie, dortoirsList]) => (
+                              <SelectGroup key={categorie}>
+                                <SelectLabel>{categorie}</SelectLabel>
+                                {dortoirsList.map((dortoir) => (
+                                  <SelectItem key={dortoir.code} value={dortoir.code}>{dortoir.name}</SelectItem>
+                                ))}
+                              </SelectGroup>
+                            ))
+                          ) : (
+                            <p className="px-2 py-1.5 text-sm text-muted-foreground">Aucun dortoir disponible</p>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </Field>
                 </div>
+              </fieldset>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Dortoir *</label>
-                  <Select
-                    value={formData.dortoir_code}
-                    onValueChange={(value) =>
-                      handleInputChange("dortoir_code", value)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {metadata?.dortoirs ? (
-                        Object.entries(metadata.dortoirs).map(
-                          ([categorie, dortoirsList]) => (
-                            <div key={categorie}>
-                              <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                {categorie}
-                              </div>
-                              {dortoirsList.map((dortoir) => (
-                                <SelectItem
-                                  key={dortoir.code}
-                                  value={dortoir.code}
-                                >
-                                  {dortoir.name}
-                                </SelectItem>
-                              ))}
-                            </div>
-                          )
-                        )
-                      ) : (
-                        <SelectItem value="" disabled>
-                          Aucun dortoir disponible
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
+              <fieldset className="space-y-4">
+                <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold text-foreground">Coordonnées</legend>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Field id="seminariste-commune" label="Commune d'habitation *">
+                    {(p) => (
+                      <Select value={formData.commune_habitation}
+                        onValueChange={(value) => handleInputChange("commune_habitation", value)}>
+                        <SelectTrigger {...p} className="w-full"><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
+                        <SelectContent>
+                          {metadata?.communes?.length ? (
+                            metadata.communes.map((commune) => (
+                              <SelectItem key={commune} value={commune}>{commune}</SelectItem>
+                            ))
+                          ) : (
+                            <p className="px-2 py-1.5 text-sm text-muted-foreground">Aucune commune disponible</p>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </Field>
+                  <Field id="seminariste-contact-parent" label="Contact parent/tuteur *">
+                    {(p) => <Input {...p} required type="tel" value={formData.contact_parent} placeholder="01 23 45 67 89"
+                      onChange={(e) => handleInputChange("contact_parent", e.target.value)} />}
+                  </Field>
+                  <Field id="seminariste-contact" label="Contact du séminariste">
+                    {(p) => <Input {...p} value={formData.contact_seminariste} placeholder="01 23 45 67 89 (optionnel)"
+                      onChange={(e) => handleInputChange("contact_seminariste", e.target.value)} />}
+                  </Field>
                 </div>
-              </div>
+              </fieldset>
 
-              {/* ✅ LIGNE 3: Commune Habitation, Contact Parent */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Commune d&apos;habitation *
-                  </label>
-                  <Select
-                    value={formData.commune_habitation}
-                    onValueChange={(value) =>
-                      handleInputChange("commune_habitation", value)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {metadata?.communes?.length ? (
-                        metadata.communes.map((commune) => (
-                          <SelectItem key={commune} value={commune}>
-                            {commune}
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <SelectItem value="" disabled>
-                          Aucune commune disponible
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
+              <fieldset className="space-y-4">
+                <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold text-foreground">Santé</legend>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Field id="seminariste-allergie" label="Allergies">
+                    {(p) => <Input {...p} value={formData.allergie} placeholder="RAS, Asthme, Diabète..."
+                      onChange={(e) => handleInputChange("allergie", e.target.value)} />}
+                  </Field>
+                  <Field id="seminariste-antecedent" label="Antécédents médicaux">
+                    {(p) => <Input {...p} value={formData.antecedent_medical} placeholder="Néant, Opération, Maladie chronique..."
+                      onChange={(e) => handleInputChange("antecedent_medical", e.target.value)} />}
+                  </Field>
                 </div>
+              </fieldset>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Contact Parent/Tuteur *
-                  </label>
-                  <Input
-                    required
-                    type="tel"
-                    value={formData.contact_parent}
-                    onChange={(e) =>
-                      handleInputChange("contact_parent", e.target.value)
-                    }
-                    placeholder="01 23 45 67 89"
-                  />
-                </div>
-              </div>
-
-              {/* ✅ LIGNE 4: Contact Séminariste, Allergies */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">
-                    Contact Séminariste
-                  </label>
-                  <Input
-                    value={formData.contact_seminariste}
-                    onChange={(e) =>
-                      handleInputChange("contact_seminariste", e.target.value)
-                    }
-                    placeholder="01 23 45 67 89 (optionnel)"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Allergies</label>
-                  <Input
-                    value={formData.allergie}
-                    onChange={(e) =>
-                      handleInputChange("allergie", e.target.value)
-                    }
-                    placeholder="RAS, Asthme, Diabète..."
-                  />
-                </div>
-              </div>
-
-              {/* ✅ LIGNE 5: Antécédents médicaux */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium">
-                  Antécédents médicaux
-                </label>
-                <Input
-                  value={formData.antecedent_medical}
-                  onChange={(e) =>
-                    handleInputChange("antecedent_medical", e.target.value)
-                  }
-                  placeholder="Néant, Opération, Maladie chronique..."
-                />
-              </div>
-
-              {/* ✅ FOOTER ACTIONS */}
-              <DialogFooter className="gap-2 pt-4 border-t">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setShowFormModal(false)}
-                >
+              <DialogFooter className="gap-2 border-t border-border pt-4">
+                <Button type="button" variant="outline" onClick={() => setShowFormModal(false)}>
                   Annuler
                 </Button>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="bg-primary hover:bg-primary/90"
-                >
-                  {loading ? (
+                <Button type="submit" disabled={saving} className="gap-2">
+                  {saving ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {isEditMode ? "Modification..." : "Ajout..."}
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      {isEditMode ? "Modification…" : "Ajout…"}
+                    </>
+                  ) : isEditMode ? (
+                    <>
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      Enregistrer les modifications
                     </>
                   ) : (
                     <>
-                      {isEditMode ? (
-                        <>
-                          <Edit3 className="mr-2 h-4 w-4" />
-                          Enregistrer les modifications
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="mr-2 h-4 w-4" />
-                          Inscrire Séminariste
-                        </>
-                      )}
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Inscrire le séminariste
                     </>
                   )}
                 </Button>
@@ -895,36 +706,15 @@ export default function SeminaristesTable({
         </DialogContent>
       </Dialog>
 
-      {/* ✅ MODAL SUPPRESSION */}
-      <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Confirmer suppression
-            </DialogTitle>
-            <DialogDescription>
-              Supprimer{" "}
-              <span className="font-semibold">
-                {seminaristeToDelete?.nom} {seminaristeToDelete?.prenom}
-              </span>{" "}
-              ({seminaristeToDelete?.matricule}) ?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeleteModal(false)}>
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              {deleting ? "Suppression..." : "Supprimer"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={showDeleteModal}
+        busy={deleting}
+        onCancel={() => setShowDeleteModal(false)}
+        onConfirm={handleDelete}
+        title={`Supprimer ${seminaristeToDelete?.nom ?? ""} ${seminaristeToDelete?.prenom ?? ""} ?`}
+        description={`Le séminariste ${seminaristeToDelete?.matricule ?? ""} sera supprimé de la liste.`}
+        confirmLabel={deleting ? "Suppression…" : "Supprimer"}
+      />
     </>
   );
 }
