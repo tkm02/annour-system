@@ -98,17 +98,66 @@ export function buildFilterParams(filtres: FiltresCO): Params {
   return params
 }
 
-/** Liste paginée : filtres + skip/limit (page commence à 1). */
-export function buildListParams(filtres: FiltresCO, page: number, limit = PAGE_SIZE): Params {
+// ---------------------------------------------------------------------------
+// Tri par colonne (paramètres tri/sens de l'API, appliqués avant la pagination)
+// ---------------------------------------------------------------------------
+
+export const COLONNES_TRI = ["nom", "commission", "qualite", "type", "statut"] as const
+export type ColonneTri = (typeof COLONNES_TRI)[number]
+export type SensTri = "asc" | "desc"
+/** null : ordre par défaut du serveur (commission puis nom, croissant). */
+export type TriCO = { colonne: ColonneTri; sens: SensTri } | null
+
+export const COLONNE_TRI_LABELS: Record<ColonneTri, string> = {
+  nom: "Nom et prénoms",
+  commission: "Commission",
+  qualite: "Qualité",
+  type: "Ancien / nouveau",
+  statut: "Statut",
+}
+
+const TRI_DEFAUT = { colonne: "commission", sens: "asc" } as const
+
+/** Ordre réellement appliqué (le défaut du serveur équivaut à commission croissante). */
+export function triEffectif(tri: TriCO): { colonne: ColonneTri; sens: SensTri } {
+  return tri ?? TRI_DEFAUT
+}
+
+/**
+ * Clic sur un en-tête : autre colonne → croissant ; croissant → décroissant ; décroissant → ordre par défaut.
+ * Commission étant déjà croissante par défaut, son premier clic passe directement en décroissant.
+ */
+export function triSuivant(tri: TriCO, colonne: ColonneTri): TriCO {
+  const actuel = triEffectif(tri)
+  if (actuel.colonne !== colonne) return { colonne, sens: "asc" }
+  if (actuel.sens === "asc") return { colonne, sens: "desc" }
+  return null
+}
+
+/** Valeur de l'attribut aria-sort d'un en-tête triable. */
+export function ariaSort(tri: TriCO, colonne: ColonneTri): "ascending" | "descending" | "none" {
+  const actuel = triEffectif(tri)
+  if (actuel.colonne !== colonne) return "none"
+  return actuel.sens === "asc" ? "ascending" : "descending"
+}
+
+/** Paramètres tri/sens (rien pour l'ordre par défaut ou une valeur inconnue). */
+export function buildSortParams(tri: TriCO): Params {
+  if (!tri || !(COLONNES_TRI as readonly string[]).includes(tri.colonne)) return {}
+  return { tri: tri.colonne, sens: tri.sens === "desc" ? "desc" : "asc" }
+}
+
+/** Liste paginée : filtres + tri + skip/limit (page commence à 1). */
+export function buildListParams(filtres: FiltresCO, page: number, limit = PAGE_SIZE, tri: TriCO = null): Params {
   const safePage = Number.isInteger(page) && page > 0 ? page : 1
-  return { ...buildFilterParams(filtres), skip: (safePage - 1) * limit, limit }
+  return { ...buildFilterParams(filtres), ...buildSortParams(tri), skip: (safePage - 1) * limit, limit }
 }
 
 export type ExportFormat = "csv" | "xlsx"
 
-/** Export : format + mêmes filtres que la liste (sans pagination). */
-export function buildExportParams(format: ExportFormat, filtres: FiltresCO): Params {
-  return { format, ...buildFilterParams(filtres) }
+/** Export : format + mêmes filtres et même tri que la liste (sans pagination). */
+export function buildExportParams(format: ExportFormat, filtres: FiltresCO, tri: TriCO = null): Params {
+  return { format, ...buildFilterParams(filtres), ...buildSortParams(tri) }
 }
 
 /** Nom de repli si l'en-tête Content-Disposition n'est pas lisible (CORS). */
@@ -432,6 +481,31 @@ export function changementsFusion(fiche: ParticipationCOListe, candidat: Candida
 export function pageRecalee(page: number, total: number, rowsOnPage: number, limit = PAGE_SIZE): number {
   if (page <= 1 || rowsOnPage > 0) return page
   return Math.max(1, Math.min(page, Math.ceil(total / limit)))
+}
+
+export type ChampFiltre = Exclude<keyof FiltresCO, "q">
+
+export const FILTRE_LABELS: Record<ChampFiltre, string> = {
+  commission: "Commission",
+  qualite: "Qualité",
+  sexe: "Sexe",
+  type: "Ancien / nouveau",
+  statut: "Statut",
+}
+
+/** Filtres actifs (hors recherche) avec leur libellé, dans l'ordre des colonnes : pastilles retirables. */
+export function filtresActifsDetail(filtres: FiltresCO): Array<{ champ: ChampFiltre; label: string; valeur: string }> {
+  const actifs = buildFilterParams({ ...filtres, q: "" })
+  const valeurs: Record<ChampFiltre, (v: string) => string> = {
+    commission: (v) => v,
+    qualite: qualiteLabel,
+    sexe: sexeLabel,
+    type: typeLabel,
+    statut: statutLabel,
+  }
+  return (Object.keys(FILTRE_LABELS) as ChampFiltre[])
+    .filter((champ) => champ in actifs)
+    .map((champ) => ({ champ, label: FILTRE_LABELS[champ], valeur: valeurs[champ](String(actifs[champ])) }))
 }
 
 /** Nombre de filtres actifs hors recherche (bouton « Filtres (n) » sur mobile). */

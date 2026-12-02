@@ -8,7 +8,8 @@ import {
   diffCorrection, exportFilename, formFromDetail, formatDateNaissance, hasActiveFilters, motifCorrespondanceLabel,
   normaliserTelephone, qualiteLabel, sexeLabel, silhouetteFor, statutLabel, toDateInput, typeLabel, validateCorrection,
   validateMotif, changementsFusion, comparerCandidat, correctionModifiee, nombreFiltresActifs, pageRecalee,
-  premierChampEnErreur, santeEffacee, qualitesPourCommission,
+  premierChampEnErreur, santeEffacee, qualitesPourCommission, ariaSort, buildSortParams, filtresActifsDetail,
+  triEffectif, triSuivant,
 } from "../lib/recensement-co.ts";
 
 const detail = (over = {}) => ({
@@ -260,4 +261,45 @@ test("fusion : sexe du candidat comparé quand l'API le communique, repli « non
     [{ champ: "sexe", libelle: "Sexe", avant: undefined, apres: "Femme" }]);
   assert.deepEqual(changementsFusion({ ...fiche, sexe: null }, candidatFictif({ sexe: "M" })),
     [{ champ: "sexe", libelle: "Sexe", avant: "Homme", apres: null }]);
+});
+
+test("tri : cycle croissant → décroissant → défaut ; commission déjà croissante par défaut", () => {
+  assert.deepEqual(triSuivant(null, "nom"), { colonne: "nom", sens: "asc" });
+  assert.deepEqual(triSuivant({ colonne: "nom", sens: "asc" }, "nom"), { colonne: "nom", sens: "desc" });
+  assert.equal(triSuivant({ colonne: "nom", sens: "desc" }, "nom"), null);
+  // Autre colonne : repart en croissant
+  assert.deepEqual(triSuivant({ colonne: "nom", sens: "desc" }, "statut"), { colonne: "statut", sens: "asc" });
+  // Ordre par défaut = commission croissante : premier clic en décroissant, second retour au défaut
+  assert.deepEqual(triSuivant(null, "commission"), { colonne: "commission", sens: "desc" });
+  assert.equal(triSuivant({ colonne: "commission", sens: "desc" }, "commission"), null);
+  assert.deepEqual(triEffectif(null), { colonne: "commission", sens: "asc" });
+});
+
+test("tri : aria-sort reflète l'ordre réellement appliqué", () => {
+  assert.equal(ariaSort(null, "commission"), "ascending");
+  assert.equal(ariaSort(null, "nom"), "none");
+  assert.equal(ariaSort({ colonne: "qualite", sens: "desc" }, "qualite"), "descending");
+  assert.equal(ariaSort({ colonne: "qualite", sens: "desc" }, "commission"), "none");
+});
+
+test("tri : paramètres tri/sens pour la liste et l'export, rien pour le défaut ou une valeur inconnue", () => {
+  assert.deepEqual(buildSortParams(null), {});
+  assert.deepEqual(buildSortParams({ colonne: "statut", sens: "desc" }), { tri: "statut", sens: "desc" });
+  assert.deepEqual(buildSortParams({ colonne: "telephone", sens: "asc" }), {});
+  assert.deepEqual(buildSortParams({ colonne: "nom", sens: "DESC" }), { tri: "nom", sens: "asc" });
+  assert.deepEqual(buildListParams({ ...FILTRES_VIDES, statut: "validee" }, 2, 20, { colonne: "nom", sens: "desc" }),
+    { statut: "validee", tri: "nom", sens: "desc", skip: 20, limit: 20 });
+  assert.deepEqual(buildListParams(FILTRES_VIDES, 1), { skip: 0, limit: 20 });
+  assert.deepEqual(buildExportParams("csv", FILTRES_VIDES, { colonne: "qualite", sens: "asc" }),
+    { format: "csv", tri: "qualite", sens: "asc" });
+});
+
+test("pastilles : filtres actifs libellés dans l'ordre des colonnes, recherche et « tous » exclus", () => {
+  assert.deepEqual(filtresActifsDetail(FILTRES_VIDES), []);
+  assert.deepEqual(filtresActifsDetail({ ...FILTRES_VIDES, q: "Awa", statut: "a_verifier", sexe: "F", commission: "Santé" }), [
+    { champ: "commission", label: "Commission", valeur: "Santé" },
+    { champ: "sexe", label: "Sexe", valeur: "Femme" },
+    { champ: "statut", label: "Statut", valeur: "À vérifier" },
+  ]);
+  assert.deepEqual(filtresActifsDetail({ ...FILTRES_VIDES, qualite: "inconnue" }), []);
 });
