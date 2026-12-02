@@ -4,6 +4,22 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — recensement CO : email et photo par le super administrateur (2026-12-02)
+- Détail d'une fiche, `super_admin` seulement : « Supprimer l'email » (email erroné, commissions sans accès au
+  back-office ; l'API refuse les autres), « Changer / Ajouter » et « Retirer » la photo (JPEG/PNG/WEBP, 5 Mo, aperçu).
+  Chaque action passe par une **double confirmation** (Continuer, puis bouton rouge) ; la fiche renvoyée par l'API
+  remplace l'affichage. Appels `recensementCoApi.deleteEmail`, `replacePhoto`, `deletePhoto` (`lib/api.ts`).
+  **Nécessite le Backend** de la branche `feature/co-email-photo-super-admin`.
+
+### Modifié — recensement CO : tri et filtres dans les en-têtes (2026-12-02)
+- Onglet « Fiches » : chaque intitulé (Nom et prénoms, Commission, Qualité, Ancien / nouveau, Statut) trie la liste
+  au clic (croissant → décroissant → ordre par défaut, flèche et `aria-sort`) ; une icône d'entonnoir à côté ouvre le
+  filtre de la colonne (Sexe sur « Nom et prénoms »). La barre des 5 listes déroulantes disparaît sur écran large ;
+  les filtres actifs s'affichent en pastilles retirables et les en-têtes restent visibles sans résultat.
+- Mobile : sélecteur « Trier par » + sens, filtres repliables inchangés.
+- Le tri est fait par l'API (paramètres `tri`/`sens`, toutes les pages) et repris par les exports CSV/Excel.
+  **Nécessite le Backend avec `tri`/`sens`** (branche `feature/co-tri-colonnes`) : à déployer avant ce front.
+
 ### Corrigé — édition consultée (2026-11-29)
 - Le tableau de bord et les modules n'affichent plus les données de l'édition passée : l'API filtre désormais sur
   l'édition courante (contrat : `docs/features/edition-consultee.md` du Backend).
