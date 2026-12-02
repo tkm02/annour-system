@@ -3,7 +3,7 @@
 import type React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { ShieldAlert } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -46,7 +46,13 @@ export function AccessDenied({ home }: { home: string }) {
   )
 }
 
+const sansAbonnement = () => () => {}
+
 export default function ProtectedRoute({ children, roles }: ProtectedRouteProps) {
+  // false au rendu serveur ET pendant l'hydratation, true ensuite (et dès le départ en navigation client).
+  // AuthProvider est hors du <Suspense> du layout racine : il peut avoir lu la session avant que ce sous-arbre
+  // ne s'hydrate. Sans ce garde, le client rendrait la page alors que le serveur a rendu le Loader.
+  const hydrate = useSyncExternalStore(sansAbonnement, () => true, () => false)
   const { isAuthenticated, isLoading, user } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
@@ -56,8 +62,9 @@ export default function ProtectedRoute({ children, roles }: ProtectedRouteProps)
     if (!isLoading && !isAuthenticated) router.push("/")
   }, [isLoading, isAuthenticated, router])
 
-  // Rendu serveur et premier rendu client identiques : isLoading vaut true tant que la session n'est pas lue
-  if (isLoading || !isAuthenticated || !user) return <Loader />
+  // Rendu serveur et rendu d'hydratation identiques : Loader tant que l'hydratation n'est pas finie
+  // ou que la session locale n'est pas lue
+  if (!hydrate || isLoading || !isAuthenticated || !user) return <Loader />
 
   const allowed = roles ?? allowedRolesFor(pathname ?? "")
   if (allowed && !(allowed as string[]).includes(user.role)) {
