@@ -1,13 +1,16 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { ShieldCheck } from "lucide-react"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, errorText } from "@/components/common/states"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { comptesApi, type AccesSante } from "@/lib/api"
 import { LIBELLES_ACTIONS_SANTE, libelleActeurSante, libelleActionSante, libelleCibleSante } from "@/lib/journal-sante"
 import { formatDate } from "@/lib/format"
@@ -52,84 +55,102 @@ export default function SanteJournal() {
 
   const filtrer = (appliquer: () => void) => { setItems(null); appliquer(); setPage(1) }
   const filtre = action !== TOUS || role !== TOUS || cibleAppliquee !== ""
+  // Matricule appliqué par Entrée ou en quittant le champ, seulement s'il a changé (sinon aucun rechargement)
+  const appliquerCible = () => { if (cible !== cibleAppliquee) filtrer(() => setCibleAppliquee(cible)) }
+  const reinitialiser = () => {
+    if (filtre) filtrer(() => { setAction(TOUS); setRole(TOUS); setCibleAppliquee("") })
+    setCible("")
+  }
+
+  const actifs: ActiveFilter[] = [
+    ...(action !== TOUS ? [{ label: `Action : ${libelleActionSante(action)}`, onRemove: () => filtrer(() => setAction(TOUS)) }] : []),
+    ...(role !== TOUS ? [{ label: `Rôle : ${libelleRole(role)}`, onRemove: () => filtrer(() => setRole(TOUS)) }] : []),
+    ...(cibleAppliquee !== ""
+      ? [{ label: `Matricule : ${cibleAppliquee}`, onRemove: () => { setCible(""); filtrer(() => setCibleAppliquee("")) } }]
+      : []),
+  ]
+
+  const colonnes: Column<AccesSante>[] = [
+    { id: "date", header: "Date", cell: (e) => formatDate(e.created_at, true), className: "whitespace-nowrap text-sm" },
+    { id: "action", header: "Action", cell: (e) => libelleActionSante(e.action), className: "text-sm" },
+    {
+      id: "fiche", header: "Fiche", className: "font-mono text-sm",
+      cell: (e) => <span title={e.cible}>{libelleCibleSante(e.cible)}</span>,
+    },
+    {
+      id: "compte", header: "Compte", className: "text-sm",
+      cell: (e) => (
+        <>
+          <span className="font-mono">{libelleActeurSante(e)}</span>
+          <span className="block text-xs text-muted-foreground">{libelleRole(e.role)}</span>
+        </>
+      ),
+    },
+    { id: "champs", header: "Champs", cell: (e) => (e.champs.length ? e.champs.join(", ") : "—"), hideBelow: "md", className: "text-xs" },
+    { id: "ip", header: "Adresse IP", cell: (e) => e.ip_address ?? "—", hideBelow: "lg", className: "font-mono text-xs" },
+  ]
 
   return (
     <Card>
-      <CardHeader className="space-y-3">
-        <div>
-          <CardTitle className="text-base">Journal des accès aux données de santé</CardTitle>
-          <CardDescription>
-            Lectures et modifications des allergies, antécédents et consultations. Le journal ne contient que les noms
-            des champs, jamais leur contenu ; il est conservé 2 ans.
-          </CardDescription>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <Select value={action} onValueChange={(v) => filtrer(() => setAction(v))}>
-            <SelectTrigger aria-label="Filtrer par action"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TOUS}>Toutes les actions</SelectItem>
-              {Object.entries(LIBELLES_ACTIONS_SANTE).map(([valeur, libelle]) => (
-                <SelectItem key={valeur} value={valeur}>{libelle}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={role} onValueChange={(v) => filtrer(() => setRole(v))}>
-            <SelectTrigger aria-label="Filtrer par rôle"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TOUS}>Tous les rôles</SelectItem>
-              {ROLES_FILTRE.map((r) => <SelectItem key={r} value={r}>{libelleRole(r)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <form onSubmit={(e) => { e.preventDefault(); filtrer(() => setCibleAppliquee(cible)) }}>
-            <Input
-              value={cible}
-              onChange={(e) => setCible(e.target.value)}
-              onBlur={() => { if (cible !== cibleAppliquee) filtrer(() => setCibleAppliquee(cible)) }}
-              placeholder="Matricule (Entrée pour filtrer)"
-              aria-label="Filtrer par matricule"
-              maxLength={100}
-            />
-          </form>
-        </div>
+      <CardHeader>
+        <CardTitle className="text-base">Journal des accès aux données de santé</CardTitle>
+        <CardDescription>
+          Lectures et modifications des allergies, antécédents et consultations. Le journal ne contient que les noms
+          des champs, jamais leur contenu ; il est conservé 2 ans.
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        {erreur ? (
-          <ErrorState message={erreur} onRetry={() => { setErreur(null); setItems(null); charger() }} />
-        ) : !items ? (
-          <LoadingState />
-        ) : items.length === 0 ? (
-          <EmptyState message={filtre ? "Aucun accès ne correspond à ces filtres." : "Aucun accès enregistré."} />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Fiche</TableHead>
-                  <TableHead>Compte</TableHead>
-                  <TableHead className="hidden md:table-cell">Champs</TableHead>
-                  <TableHead className="hidden lg:table-cell">Adresse IP</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell className="whitespace-nowrap text-sm">{formatDate(e.created_at, true)}</TableCell>
-                    <TableCell className="text-sm">{libelleActionSante(e.action)}</TableCell>
-                    <TableCell className="font-mono text-sm" title={e.cible}>{libelleCibleSante(e.cible)}</TableCell>
-                    <TableCell className="text-sm">
-                      <span className="font-mono">{libelleActeurSante(e)}</span>
-                      <span className="block text-xs text-muted-foreground">{libelleRole(e.role)}</span>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">{e.champs.length ? e.champs.join(", ") : "—"}</TableCell>
-                    <TableCell className="hidden lg:table-cell font-mono text-xs">{e.ip_address ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <FilterBar
+          filters={
+            <>
+              <Select value={action} onValueChange={(v) => filtrer(() => setAction(v))}>
+                <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Filtrer par action"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TOUS}>Toutes les actions</SelectItem>
+                  {Object.entries(LIBELLES_ACTIONS_SANTE).map(([valeur, libelle]) => (
+                    <SelectItem key={valeur} value={valeur}>{libelle}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={role} onValueChange={(v) => filtrer(() => setRole(v))}>
+                <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par rôle"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TOUS}>Tous les rôles</SelectItem>
+                  {ROLES_FILTRE.map((r) => <SelectItem key={r} value={r}>{libelleRole(r)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <form className="w-full sm:w-64" onSubmit={(e) => { e.preventDefault(); appliquerCible() }}>
+                <Input
+                  value={cible}
+                  onChange={(e) => setCible(e.target.value)}
+                  onBlur={appliquerCible}
+                  placeholder="Matricule (Entrée pour filtrer)"
+                  aria-label="Filtrer par matricule"
+                  className="bg-card"
+                  maxLength={100}
+                />
+              </form>
+            </>
+          }
+          activeFilters={actifs}
+          onReset={reinitialiser}
+        />
+        <DataTable
+          caption="Journal des accès aux données de santé, du plus récent au plus ancien"
+          columns={colonnes}
+          rows={items ?? []}
+          getRowKey={(e) => e.id}
+          loading={!items && !erreur}
+          error={erreur}
+          onRetry={() => { setErreur(null); setItems(null); charger() }}
+          empty={
+            <EmptyState
+              icon={ShieldCheck}
+              message={filtre ? "Aucun accès ne correspond à ces filtres." : "Aucun accès enregistré."}
+              action={filtre ? <Button variant="outline" onClick={reinitialiser}>Réinitialiser les filtres</Button> : undefined}
+            />
+          }
+        />
         <Pager page={page} limit={LIMIT} total={total} onPageChange={(p) => { setItems(null); setPage(p) }} disabled={!items} />
       </CardContent>
     </Card>

@@ -107,7 +107,7 @@ export default function ConsultationModal({ consultationId, onClose, onChanged }
 
   return (
     <Dialog open={!!consultationId} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Consultation</DialogTitle>
           <DialogDescription>
@@ -130,25 +130,27 @@ export default function ConsultationModal({ consultationId, onClose, onChanged }
               <div><dt className="text-muted-foreground">Matricule</dt><dd className="font-mono">{consultation.matricule}</dd></div>
               <div><dt className="text-muted-foreground">Médecin responsable</dt><dd>{consultation.medecin_responsable ?? "—"}</dd></div>
             </dl>
-            {([
-              ["Motif", consultation.motif_consultation],
-              ["Observations / diagnostic", consultation.observations_diagnostic],
-              ["Traitement prescrit", consultation.traitement_prescrit],
-              ["Notes supplémentaires", consultation.notes_medicales_supplementaires ?? "—"],
-            ] as const).map(([label, value]) => (
-              <div key={label}>
-                <p className="text-muted-foreground">{label}</p>
-                <p className="whitespace-pre-line">{value}</p>
-              </div>
-            ))}
+            <dl className="space-y-4 border-t border-border pt-4">
+              {([
+                ["Motif", consultation.motif_consultation],
+                ["Observations / diagnostic", consultation.observations_diagnostic],
+                ["Traitement prescrit", consultation.traitement_prescrit],
+                ["Notes supplémentaires", consultation.notes_medicales_supplementaires ?? "—"],
+              ] as const).map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="whitespace-pre-line break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
             <p className="text-xs text-muted-foreground">
               Saisie par {consultation.created_by} le {formatDate(consultation.created_at, true)} · modifiée le {formatDate(consultation.updated_at, true)}.
               L&apos;historique médical est conservé : aucune suppression possible.
             </p>
             <DialogFooter className="gap-2">
-              <Button variant="outline" className="gap-2" onClick={startEdit}><Pencil className="h-4 w-4" />Modifier</Button>
+              <Button variant="outline" className="gap-2" onClick={startEdit}><Pencil className="h-4 w-4" aria-hidden="true" />Modifier</Button>
               <Button className="gap-2" onClick={exportPdf} disabled={exporting}>
-                {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Fiche PDF
+                {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}Fiche PDF
               </Button>
             </DialogFooter>
           </div>

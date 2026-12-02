@@ -70,7 +70,7 @@ export default function AddConsultationModal({ patient, onClose, onCreated }: {
 
   return (
     <Dialog open={!!patient} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Nouvelle consultation</DialogTitle>
           <DialogDescription>{patient ? `${patient.nom} — ${patient.matricule}` : ""}</DialogDescription>

@@ -2,28 +2,32 @@
 
 import { useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import { Download, Edit, Loader2, LogOut, Mail, Plus, Search } from "lucide-react"
+import { Download, Edit, Loader2, LogOut, Mail, Plus, UserRound, Users } from "lucide-react"
 import { toast } from "sonner"
 
 import ComptesCOGenerator from "@/components/access/comptes-co-generator"
 import ConnexionsJournal from "@/components/access/connexions-journal"
 import SanteJournal from "@/components/access/sante-journal"
 import ConfirmDialog from "@/components/common/confirm-dialog"
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
 import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, errorText } from "@/components/common/states"
 import { StatusBadge, type StatusTone } from "@/components/common/status-badge"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useAuth } from "@/contexts/auth-context"
 import { comptesApi, usersApi, type User } from "@/lib/api"
-import { LIBELLES_STATUT, actionLien, basculePossible, champCsv, statutCompte, type StatutCompte } from "@/lib/comptes"
+import {
+  LIBELLES_STATUT, actionLien, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
+} from "@/lib/comptes"
 import { normalizeRole, roleLabel } from "@/lib/roles"
+import { countLabel } from "@/lib/table"
 
 const CreateAccessModal = dynamic(() => import("@/components/access/create-access-modal"), { ssr: false })
 const EditAccessModal = dynamic(() => import("@/components/access/edit-access-modal"), { ssr: false })
@@ -32,15 +36,11 @@ const LIMIT = 10
 
 const TON_STATUT: Record<StatutCompte, StatusTone> = { actif: "success", en_attente: "warning", desactive: "neutral" }
 
-function couleurRole(role: string) {
-  switch (normalizeRole(role)) {
-    case "super_admin": return "bg-foreground text-background"
-    case "admin": return "bg-secondary text-white"
-    case "scientifique": return "bg-primary text-white"
-    case "finances": return "bg-green-600 text-white"
-    case "sante": return "bg-red-600 text-white"
-    default: return "bg-gray-500 text-white"
-  }
+// Rôle : simple étiquette (texte foncé sur fond clair, jetons du thème) ; le super_admin est distingué
+function classeRole(role: string) {
+  return normalizeRole(role) === "super_admin"
+    ? "border-primary/30 bg-accent text-accent-foreground"
+    : "border-border bg-muted text-foreground"
 }
 
 /** NOM en majuscules, prénoms capitalisés */
@@ -50,6 +50,7 @@ function nomComplet(nom: string, prenom: string) {
 }
 
 function ComptesListe({ rechargement }: { rechargement: number }) {
+  const { user: courant } = useAuth()
   const [recherche, setRecherche] = useState("")
   const [users, setUsers] = useState<User[] | null>(null)
   const [total, setTotal] = useState(0)
@@ -57,6 +58,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [enBascule, setEnBascule] = useState<string | null>(null)
   const [aModifier, setAModifier] = useState<User | null>(null)
+  const [aDesactiver, setADesactiver] = useState<User | null>(null)
   const [aFermer, setAFermer] = useState<User | null>(null)
   const [fermeture, setFermeture] = useState(false)
   const [aRelancer, setARelancer] = useState<User | null>(null)
@@ -76,17 +78,31 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
 
   useEffect(() => { charger() }, [charger, rechargement])
 
+  /** Bascule activé / désactivé ; renvoie false en cas d'échec (l'API refuse sa propre désactivation : 409). */
   const basculer = async (user: User) => {
     setEnBascule(user.id)
     try {
       await usersApi.toggleUserStatus(user.id, !user.is_active)
       setUsers((liste) => liste?.map((u) => (u.id === user.id ? { ...u, is_active: !user.is_active } : u)) ?? null)
       toast.success(user.is_active ? `Compte ${user.username} désactivé` : `Compte ${user.username} réactivé`)
+      return true
     } catch (err) {
       toast.error(errorText(err, "Modification du statut impossible"))
+      return false
     } finally {
       setEnBascule(null)
     }
+  }
+
+  // F-19 : la désactivation passe par une confirmation ; la réactivation reste directe
+  const demanderBascule = (user: User) => {
+    if (user.is_active) setADesactiver(user)
+    else basculer(user)
+  }
+
+  const confirmerDesactivation = async () => {
+    if (!aDesactiver) return
+    if (await basculer(aDesactiver)) setADesactiver(null)
   }
 
   const fermerSessions = async () => {
@@ -142,82 +158,115 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
     .some((v) => (v ?? "").toLowerCase().includes(terme)))
   const relance = aRelancer ? actionLien(aRelancer) : null
 
+  const badgeRole = (u: User) => (
+    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role).toUpperCase()}</Badge>
+  )
+  const badgeStatut = (u: User) => {
+    const statut = statutCompte(u)
+    return <StatusBadge tone={TON_STATUT[statut]}>{LIBELLES_STATUT[statut]}</StatusBadge>
+  }
+  const marqueCourant = (u: User) => estCompteCourant(u, courant)
+    ? <StatusBadge tone="info" icon={UserRound}>Vous</StatusBadge>
+    : null
+
+  // `vue` distingue les identifiants de la vue cartes (mobile) et de la vue tableau, rendues toutes les deux
+  const actions = (u: User, vue: "carte" | "table") => {
+    const action = actionLien(u)
+    const bascule = peutBasculer(u, courant)
+    const raisonId = `bascule-${vue}-${u.id}`
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <Button variant="ghost" size="icon" onClick={() => setAModifier(u)} disabled={enBascule === u.id}
+          aria-label={`Modifier ${u.username}`} title="Modifier">
+          <Edit className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        {action && (
+          <Button variant="ghost" size="icon" onClick={() => setARelancer(u)} disabled={enBascule === u.id}
+            aria-label={`${action.libelle} — ${u.username}`} title={action.libelle}>
+            <Mail className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" onClick={() => setAFermer(u)} disabled={enBascule === u.id}
+          aria-label={`Fermer les sessions de ${u.username}`} title="Fermer les sessions">
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Switch checked={u.is_active} onCheckedChange={() => demanderBascule(u)}
+          disabled={enBascule === u.id || !bascule.possible}
+          aria-label={u.is_active ? `Désactiver ${u.username}` : `Réactiver ${u.username}`}
+          aria-describedby={bascule.raison ? raisonId : undefined}
+          title={bascule.raison ?? (u.is_active ? "Désactiver le compte" : "Réactiver le compte")}
+          className="ml-1 data-[state=checked]:bg-success" />
+        {bascule.raison && <span id={raisonId} className="sr-only">{bascule.raison}</span>}
+        {enBascule === u.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />}
+      </div>
+    )
+  }
+
+  const colonnes: Column<User>[] = [
+    { id: "role", header: "Rôle", cell: badgeRole },
+    {
+      id: "username", header: "Nom d'utilisateur",
+      cell: (u) => (
+        <span className="inline-flex items-center gap-2">
+          <span className="font-mono text-sm">{u.username}</span>{marqueCourant(u)}
+        </span>
+      ),
+    },
+    { id: "email", header: "Email", cell: (u) => <span className="text-sm">{u.email}</span>, hideBelow: "xl" },
+    { id: "nom", header: "Nom complet", cell: (u) => nomComplet(u.nom, u.prenom) || "—", hideBelow: "xl" },
+    { id: "statut", header: "Statut", cell: badgeStatut },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: (u) => actions(u, "table"), align: "right" },
+  ]
+
   return (
     <Card>
-      <CardContent className="space-y-4 pt-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input placeholder="Rechercher sur cette page (nom, email, rôle…)" value={recherche} className="pl-10"
-              aria-label="Rechercher un compte" onChange={(e) => setRecherche(e.target.value)} />
-          </div>
-          <Button variant="outline" className="gap-2" onClick={exporter} disabled={!users || users.length === 0}>
-            <Download className="h-4 w-4" aria-hidden="true" />Exporter la page (CSV)
-          </Button>
-        </div>
+      <CardContent className="pt-6">
+        <FilterBar
+          search={recherche}
+          onSearchChange={setRecherche}
+          searchLabel="Rechercher un compte"
+          searchPlaceholder="Rechercher sur cette page (nom, email, rôle…)"
+          onReset={() => setRecherche("")}
+          count={users && !erreur && users.length > 0
+            ? `${countLabel(affiches.length, users.length, "compte", "comptes")} sur cette page`
+            : undefined}
+          actions={(
+            <Button variant="outline" className="gap-2" onClick={exporter} disabled={!users || users.length === 0}>
+              <Download className="h-4 w-4" aria-hidden="true" />Exporter la page (CSV)
+            </Button>
+          )}
+        />
 
-        {erreur ? (
-          <ErrorState message={erreur} onRetry={() => { setErreur(null); setUsers(null); charger() }} />
-        ) : !users ? (
-          <LoadingState label="Chargement des comptes…" />
-        ) : affiches.length === 0 ? (
-          <EmptyState message={terme ? "Aucun compte ne correspond à votre recherche." : "Aucun compte enregistré."} />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Rôle</TableHead>
-                  <TableHead>Nom d&apos;utilisateur</TableHead>
-                  <TableHead className="hidden md:table-cell">Email</TableHead>
-                  <TableHead>Nom complet</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {affiches.map((u) => {
-                  const statut = statutCompte(u)
-                  const action = actionLien(u)
-                  return (
-                    <TableRow key={u.id}>
-                      <TableCell><Badge className={couleurRole(u.role)}>{roleLabel(u.role).toUpperCase()}</Badge></TableCell>
-                      <TableCell className="font-mono text-sm">{u.username}</TableCell>
-                      <TableCell className="hidden md:table-cell text-sm">{u.email}</TableCell>
-                      <TableCell>{nomComplet(u.nom, u.prenom) || "—"}</TableCell>
-                      <TableCell><StatusBadge tone={TON_STATUT[statut]}>{LIBELLES_STATUT[statut]}</StatusBadge></TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setAModifier(u)} disabled={enBascule === u.id}
-                            aria-label={`Modifier ${u.username}`} title="Modifier">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          {action && (
-                            <Button variant="ghost" size="sm" onClick={() => setARelancer(u)} disabled={enBascule === u.id}
-                              aria-label={`${action.libelle} — ${u.username}`} title={action.libelle}>
-                              <Mail className="h-4 w-4" />
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="sm" onClick={() => setAFermer(u)} disabled={enBascule === u.id}
-                            aria-label={`Fermer les sessions de ${u.username}`} title="Fermer les sessions">
-                            <LogOut className="h-4 w-4" />
-                          </Button>
-                          <Switch checked={u.is_active} onCheckedChange={() => basculer(u)}
-                            disabled={enBascule === u.id || !basculePossible(u)}
-                            aria-label={u.is_active ? `Désactiver ${u.username}` : `Réactiver ${u.username}`}
-                            title={basculePossible(u) ? (u.is_active ? "Désactiver le compte" : "Réactiver le compte")
-                              : "Le compte s'active par le lien envoyé par email"}
-                            className="data-[state=checked]:bg-green-500" />
-                          {enBascule === u.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+        <DataTable
+          caption="Comptes du back-office"
+          columns={colonnes}
+          rows={affiches}
+          getRowKey={(u) => u.id}
+          loading={!users && !erreur}
+          error={erreur}
+          onRetry={() => { setErreur(null); setUsers(null); charger() }}
+          empty={
+            <EmptyState
+              icon={Users}
+              title={terme ? "Aucun résultat" : "Aucun compte"}
+              message={terme ? "Aucun compte ne correspond à votre recherche." : "Aucun compte enregistré."}
+              action={terme ? <Button variant="outline" onClick={() => setRecherche("")}>Effacer la recherche</Button> : undefined}
+            />
+          }
+          renderCard={(u) => (
+            <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+              <div className="min-w-0">
+                <p className="font-medium">{nomComplet(u.nom, u.prenom) || "—"}</p>
+                <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span className="font-mono">{u.username}</span>{marqueCourant(u)}
+                </p>
+                <p className="break-all text-xs text-muted-foreground">{u.email}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">{badgeRole(u)}{badgeStatut(u)}</div>
+              {actions(u, "carte")}
+            </div>
+          )}
+        />
         <Pager page={page} limit={LIMIT} total={total} onPageChange={(p) => { setUsers(null); setPage(p) }} disabled={!users} />
       </CardContent>
 
@@ -225,6 +274,10 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
         <EditAccessModal user={aModifier} onClose={() => setAModifier(null)}
           onSuccess={() => { setAModifier(null); charger() }} />
       )}
+      <ConfirmDialog open={!!aDesactiver} title={`Désactiver le compte ${aDesactiver?.username ?? ""} ?`}
+        description="La personne ne pourra plus se connecter au back-office tant que le compte n'est pas réactivé."
+        confirmLabel="Désactiver" busy={!!aDesactiver && enBascule === aDesactiver.id}
+        onConfirm={confirmerDesactivation} onCancel={() => setADesactiver(null)} />
       <ConfirmDialog open={!!aFermer} title={`Fermer les sessions de ${aFermer?.username ?? ""} ?`}
         description="Toutes les sessions ouvertes de ce compte seront fermées ; la personne devra se reconnecter."
         confirmLabel="Fermer les sessions" busy={fermeture} onConfirm={fermerSessions} onCancel={() => setAFermer(null)} />
@@ -252,7 +305,7 @@ export default function AccessManagementPage() {
         )}
       />
       <Tabs defaultValue="comptes" className="space-y-4">
-        <TabsList className="flex-wrap h-auto">
+        <TabsList className="h-auto w-full flex-wrap sm:w-fit">
           <TabsTrigger value="comptes">Comptes</TabsTrigger>
           <TabsTrigger value="generation">Générer les comptes CO</TabsTrigger>
           <TabsTrigger value="journal">Journal des connexions</TabsTrigger>

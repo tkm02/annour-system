@@ -2,9 +2,11 @@
 
 import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { CheckCircle2, Eye, Loader2, Search } from "lucide-react"
+import { CheckCircle2, Eye, Loader2, Wallet } from "lucide-react"
 import { toast } from "sonner"
 
+import { DataTable, type Column } from "@/components/common/data-table"
+import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import PaymentStatusBadge from "@/components/finance/payment-status-badge"
@@ -13,13 +15,11 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import {
   ApiError, paymentsApi, type PaiementListItem, type PaymentDecision, type PaymentDetail,
@@ -29,6 +29,7 @@ import { MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
 import { formatDate } from "@/lib/format"
 import { isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status"
+import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 const STATUT_OPTIONS = [
@@ -39,7 +40,6 @@ const STATUT_OPTIONS = [
   { value: "verifie", label: "Vérifiés" },
   { value: "completed", label: "Vérifiés (historique)" },
 ]
-
 
 function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () => void }) {
   const [decision, setDecision] = useState<"verifie" | "rejete">("verifie")
@@ -126,7 +126,7 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Annuler</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); submit() }} disabled={saving}>
-              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />} Confirmer
+              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />} Confirmer
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -207,8 +207,8 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
             </div>
 
             {isPaymentVerified(detail.statut) ? (
-              <p className="text-sm text-green-700 flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4" /> Paiement déjà vérifié : aucune décision possible.
+              <p className="flex items-center gap-2 text-sm text-success-strong">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Paiement déjà vérifié : aucune décision possible.
               </p>
             ) : !canDecide ? (
               <p className="text-sm text-muted-foreground" role="note">
@@ -259,81 +259,83 @@ export default function PaymentsManager() {
     load()
   }, [load])
 
+  const openButton = (item: PaiementListItem) => (
+    <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(item.matricule)}
+      aria-label={`Traiter le paiement de ${item.matricule} (${paymentStatusInfo(item.payment_status).label})`}>
+      <Eye className="h-4 w-4" aria-hidden="true" />
+      {isPaymentVerified(item.payment_status) ? "Voir" : "Traiter"}
+    </Button>
+  )
+
+  const statusCell = (item: PaiementListItem) => (
+    <>
+      <PaymentStatusBadge status={item.payment_status} />
+      {item.payment_message && !isPaymentVerified(item.payment_status) && (
+        <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.payment_message}</p>
+      )}
+    </>
+  )
+
+  const columns: Column<PaiementListItem>[] = [
+    { id: "matricule", header: "Matricule", cell: (item) => <span className="font-mono text-xs">{item.matricule}</span> },
+    { id: "nom", header: "Nom et prénoms", cell: (item) => <span className="font-medium">{item.nom} {item.prenom}</span> },
+    { id: "dortoir", header: "Dortoir", cell: (item) => item.dortoir_name ?? item.dortoir_code, hideBelow: "md" },
+    { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "md" },
+    { id: "statut", header: "Statut", cell: statusCell },
+    { id: "inscription", header: "Inscription", cell: (item) => <span className="whitespace-nowrap">{formatDate(item.registration_date)}</span>, hideBelow: "lg" },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },
+  ]
+
   return (
-    <Card>
-      <CardHeader className="space-y-4">
-        <CardTitle>Paiements des inscriptions</CardTitle>
-        <form
-          className="flex flex-col md:flex-row gap-3"
-          onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}
-          role="search"
-        >
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input className="pl-9" placeholder="Nom, prénom, matricule ou transaction" value={search}
-              aria-label="Rechercher" onChange={(e) => setSearch(e.target.value)} />
-          </div>
-          <Select value={statut} onValueChange={(v) => { setStatut(v); setPage(1) }}>
-            <SelectTrigger className="md:w-72" aria-label="Filtrer par statut"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {STATUT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Button type="submit" variant="outline">Rechercher</Button>
-        </form>
-      </CardHeader>
-      <CardContent>
-        {loading ? (
-          <LoadingState />
-        ) : error ? (
-          <ErrorState message={error} onRetry={load} />
-        ) : items.length === 0 ? (
-          <EmptyState message="Aucune inscription pour ce filtre." />
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Matricule</TableHead>
-                  <TableHead>Nom et prénoms</TableHead>
-                  <TableHead className="hidden md:table-cell">Dortoir</TableHead>
-                  <TableHead className="hidden md:table-cell">Transaction</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="hidden lg:table-cell">Inscription</TableHead>
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => (
-                  <TableRow key={item.matricule}>
-                    <TableCell className="font-mono text-xs">{item.matricule}</TableCell>
-                    <TableCell>{item.nom} {item.prenom}</TableCell>
-                    <TableCell className="hidden md:table-cell">{item.dortoir_name ?? item.dortoir_code}</TableCell>
-                    <TableCell className="hidden md:table-cell font-mono text-xs">{item.transaction_id ?? "—"}</TableCell>
-                    <TableCell>
-                      <PaymentStatusBadge status={item.payment_status} />
-                      {item.payment_message && !isPaymentVerified(item.payment_status) && (
-                        <p className="text-xs text-muted-foreground mt-1 max-w-xs">{item.payment_message}</p>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden lg:table-cell">{formatDate(item.registration_date)}</TableCell>
-                    <TableCell>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(item.matricule)}
-                        aria-label={`Traiter le paiement de ${item.matricule} (${paymentStatusInfo(item.payment_status).label})`}>
-                        <Eye className="h-4 w-4" aria-hidden="true" />
-                        {isPaymentVerified(item.payment_status) ? "Voir" : "Traiter"}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+    <section aria-label="Paiements des inscriptions">
+      <form
+        role="search"
+        aria-label="Rechercher un paiement"
+        onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}
+      >
+        <FilterBar
+          search={search}
+          onSearchChange={setSearch}
+          searchLabel="Rechercher"
+          searchPlaceholder="Nom, prénom, matricule ou transaction"
+          filters={
+            <Select value={statut} onValueChange={(v) => { setStatut(v); setPage(1) }}>
+              <SelectTrigger className="w-full bg-card sm:w-72" aria-label="Filtrer par statut"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {STATUT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          }
+          actions={<Button type="submit" variant="outline">Rechercher</Button>}
+          count={!loading && !error ? countLabel(total, total, "inscription", "inscriptions") : undefined}
+        />
+      </form>
+
+      <DataTable
+        caption="Paiements des inscriptions"
+        columns={columns}
+        rows={items}
+        getRowKey={(item) => item.matricule}
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={<EmptyState icon={Wallet} title="Aucun paiement" message="Aucune inscription pour ce filtre." />}
+        renderCard={(item) => (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{item.nom} {item.prenom}</p>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono">{item.matricule}</span> · {item.dortoir_name ?? item.dortoir_code} · {formatDate(item.registration_date)}
+              </p>
+            </div>
+            <div>{statusCell(item)}</div>
+            <div className="flex justify-end">{openButton(item)}</div>
           </div>
         )}
-        <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />
-      </CardContent>
+      />
+      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
 
       <PaymentDetailDialog matricule={selected} onClose={() => setSelected(null)} onChanged={load} />
-    </Card>
+    </section>
   )
 }

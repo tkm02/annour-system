@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { NAVIGATION, navigationFor } from "../lib/navigation.ts";
+import { NAVIGATION, canAccess, navigationFor } from "../lib/navigation.ts";
 import { activeHref, breadcrumbFor, groupBySection, initials, SUB_PAGE_LABELS } from "../lib/nav-ui.ts";
 import { ROLES } from "../lib/roles.ts";
 
@@ -11,7 +11,9 @@ test("entrée active : correspondance exacte, sous-page, entrée la plus précis
   assert.equal(activeHref(admin, "/dashboard"), "/dashboard");
   assert.equal(activeHref(admin, "/seminaristes/ajouter"), "/seminaristes");
   assert.equal(activeHref(admin, "/finance/paiements"), "/finance/paiements");
-  assert.equal(activeHref(admin, "/finance/sorties"), "/finance");
+  // F-46 : Sorties a sa propre entrée dans le menu de l'administration
+  assert.equal(activeHref(admin, "/finance/sorties"), "/finance/sorties");
+  assert.equal(activeHref(navigationFor("scientifique"), "/seminaristes/ajouter"), "/seminaristes");
   assert.equal(activeHref(admin, "/notesx"), null);
   assert.equal(activeHref(admin, "/"), null);
 });
@@ -45,11 +47,7 @@ test("fil d'Ariane", () => {
     { label: "Séminaristes", href: "/seminaristes" },
     { label: "Ajouter un séminariste" },
   ]);
-  assert.deepEqual(breadcrumbFor(admin, "/finance/sorties", SUB_PAGE_LABELS), [
-    { label: "Finances" },
-    { label: "Vue d'ensemble", href: "/finance" },
-    { label: "Sorties" },
-  ]);
+  assert.deepEqual(breadcrumbFor(admin, "/finance/sorties", SUB_PAGE_LABELS), [{ label: "Finances" }, { label: "Sorties" }]);
   assert.deepEqual(breadcrumbFor(admin, "/inconnu"), []);
 });
 
@@ -58,4 +56,17 @@ test("initiales", () => {
   assert.equal(initials("jean.dupont"), "JD");
   assert.equal(initials("  "), "?");
   assert.equal(initials(undefined), "?");
+});
+
+test("F-46 : menu de l'administration — toutes les pages Finances et Santé autorisées, rien de plus", () => {
+  for (const role of ["admin", "super_admin"]) {
+    const hrefs = navigationFor(role).map((i) => i.href);
+    for (const href of ["/finance", "/finance/entrees", "/finance/sorties", "/finance/paiements", "/finance/rapports",
+      "/sante", "/sante/seminaristes", "/sante/consultations"]) assert.ok(hrefs.includes(href), `${role} → ${href}`);
+  }
+  // Aucun lien de menu vers une page que le rôle ne peut pas ouvrir
+  for (const [role, items] of Object.entries(NAVIGATION)) {
+    for (const item of items) assert.ok(canAccess(role, item.href), `${role} → ${item.href}`);
+  }
+  assert.ok(!navigationFor("admin").some((i) => i.href === "/acces"));
 });

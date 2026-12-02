@@ -80,7 +80,7 @@ export function FilterBar({
             </span>
           ))}
           {hasActive && onReset && (
-            <Button variant="link" size="sm" onClick={onReset} className="h-auto px-1 py-0">
+            <Button type="button" variant="link" size="sm" onClick={onReset} className="h-auto px-1 py-0">
               Réinitialiser les filtres
             </Button>
           )}

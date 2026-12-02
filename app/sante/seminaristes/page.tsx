@@ -1,20 +1,12 @@
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import { PageHeader } from "@/components/common/page-header"
 import HealthSeminaristesTable from "@/components/health/health-seminaristes-table"
+import DashboardLayout from "@/components/layout/dashboard-layout"
 
 export default function SanteSeminaristesPage() {
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">SÉMINARISTE</h1>
-            <p className="text-muted-foreground">Gestion médicale des séminaristes</p>
-          </div>
-        </div>
-
-        <HealthSeminaristesTable />
-      </div>
+      <PageHeader title="Séminaristes" description="Gestion médicale des séminaristes : ouvrez une fiche pour consulter ou compléter le dossier." />
+      <HealthSeminaristesTable />
     </DashboardLayout>
   )
 }

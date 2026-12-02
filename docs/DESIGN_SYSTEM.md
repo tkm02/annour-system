@@ -40,14 +40,13 @@ Mode sombre (`.dark`) conservé mais jamais activé (hors périmètre, ADR 0002)
 Les couleurs en dur se concentrent dans les **gabarits imprimables** (badges, certificats, bulletins, PDF) ; ils
 peuvent garder des constantes de couleur dédiées, mais issues de la même palette.
 
-Classes Tailwind de palette brute (hors tokens) : `gray-*` (≈ 60), `red-*` (≈ 40, erreurs), `green-*` (≈ 20),
-`blue-600`, `pink-*`, `yellow-*`, `emerald-*` — notamment dans `app/acces`, `app/feedback`, `components/access/*`,
-`components/auth/login-form.tsx`, `components/finance/payments-manager.tsx`.
+Classes Tailwind de palette brute (hors tokens) : **aucune** dans les écrans refondus (vérifié le 2026-12-02 sur les
+étapes 0 à 14) ; il en reste dans les gabarits imprimables gelés (`app/badges`, `app/certificats`, D14).
 
 ## 3. Problème d'accessibilité identifié
 **Résolu** par la refonte (ADR 0002) : le primaire est désormais le bleu #004576 (texte blanc à 9,94:1) et le vert de
-marque ne porte plus de texte (F-02). Restent des fonds verts ou gris clairs en dur avec texte blanc dans les écrans
-de la refonte (étapes 8-13 : statuts de paiement, accès, badges, certificats ; F-26).
+marque ne porte plus de texte (F-02). Les statuts (paiement, comptes) passent par `StatusBadge` (texte foncé sur fond teinté) ; restent seulement les
+écrans imprimables Badges et Certificats (F-26, gabarits gelés).
 
 ## 4. Typographie et formes (constaté)
 Tailles les plus utilisées : `text-sm` ×239, `text-xs` ×95, `text-lg` ×37, `text-2xl` ×37 ; graisses `font-bold`
