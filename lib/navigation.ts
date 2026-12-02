@@ -87,9 +87,15 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
   { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
   { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
+  // F-46 (2026-12-02) : toutes les pages Finances et Santé déjà autorisées à l'administration (ROUTE_ROLES) sont au menu
   { name: "Vue d'ensemble", href: "/finance", icon: "finance", section: "Finances" },
+  { name: "Entrées", href: "/finance/entrees", icon: "trending-up", section: "Finances" },
+  { name: "Sorties", href: "/finance/sorties", icon: "trending-down", section: "Finances" },
   { name: "Paiements", href: "/finance/paiements", icon: "wallet", section: "Finances" },
+  { name: "Rapports", href: "/finance/rapports", icon: "report", section: "Finances" },
   { name: "Vue d'ensemble", href: "/sante", icon: "health", section: "Santé" },
+  { name: "Séminaristes", href: "/sante/seminaristes", icon: "users", section: "Santé" },
+  { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
 ]
 
 export const NAVIGATION: Record<UserRole, NavItem[]> = {
