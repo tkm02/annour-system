@@ -1,20 +1,23 @@
-import DashboardLayout from "@/components/layout/dashboard-layout"
+import Link from "next/link"
+
+import { PageHeader } from "@/components/common/page-header"
 import ConsultationsTable from "@/components/health/consultations-table"
+import DashboardLayout from "@/components/layout/dashboard-layout"
 
 export default function ConsultationsPage() {
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        {/* Page Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">CONSULTATIONS</h1>
-            <p className="text-muted-foreground">Gestion des consultations médicales</p>
-          </div>
-        </div>
-
-        <ConsultationsTable />
-      </div>
+      <PageHeader
+        title="Consultations"
+        description={
+          <>
+            Gestion des consultations médicales, des plus récentes aux plus anciennes. Pour créer une consultation,
+            ouvrez la fiche du patient depuis la page{" "}
+            <Link href="/sante/seminaristes" className="font-medium text-primary underline underline-offset-2">Séminaristes</Link>.
+          </>
+        }
+      />
+      <ConsultationsTable />
     </DashboardLayout>
   )
 }

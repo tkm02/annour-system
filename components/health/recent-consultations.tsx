@@ -2,11 +2,12 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
+import { ArrowRight, ClipboardList } from "lucide-react"
 
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import { EmptyState, ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import ConsultationModal from "@/components/health/consultation-modal"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 
@@ -31,21 +32,26 @@ export default function RecentConsultations() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader>
         <CardTitle className="text-base">Consultations récentes</CardTitle>
-        <Button asChild variant="ghost" size="sm"><Link href="/sante/consultations">Tout voir</Link></Button>
+        <CardDescription>Les 5 consultations les plus récentes</CardDescription>
+        <CardAction>
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/sante/consultations">Tout voir <ArrowRight aria-hidden="true" /></Link>
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent>
-        {error ? <ErrorState message={error} onRetry={load} /> : !items ? <LoadingState /> : items.length === 0 ? (
-          <EmptyState message="Aucune consultation pour le moment." />
+        {error ? <ErrorState message={error} onRetry={load} /> : !items ? <ListSkeleton rows={5} /> : items.length === 0 ? (
+          <EmptyState icon={ClipboardList} message="Aucune consultation pour le moment." />
         ) : (
-          <ul className="divide-y">
+          <ul role="list" className="divide-y divide-border">
             {items.map((c) => (
               <li key={c.id}>
                 <button type="button" onClick={() => setSelected(c.id)}
-                  className="w-full text-left py-3 hover:bg-muted/50 rounded-md px-2 focus-visible:outline focus-visible:outline-2">
-                  <p className="font-medium">{c.patient_nom_prenoms ?? c.matricule}</p>
-                  <p className="text-sm text-muted-foreground truncate">{c.motif_consultation}</p>
+                  className="w-full min-w-0 rounded-md px-2 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">
+                  <p className="truncate text-sm font-medium text-foreground">{c.patient_nom_prenoms ?? c.matricule}</p>
+                  <p className="truncate text-sm text-muted-foreground">{c.motif_consultation}</p>
                   <p className="text-xs text-muted-foreground">{formatDate(c.date_consultation, true)} — {c.medecin_responsable ?? "—"}</p>
                 </button>
               </li>
