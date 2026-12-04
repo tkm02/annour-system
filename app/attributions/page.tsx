@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { scientificApi, type Seminariste, type TestScore } from "@/lib/api"
 import { countLabel, matchesSearch } from "@/lib/table"
+import { NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 
 type GroupCounts = {
   "Secondaire A - Rabioul Awal": number
@@ -35,12 +36,7 @@ const EMPTY_COUNTS: GroupCounts = {
 
 // Valeurs envoyées au filtre (inchangées) et libellés affichés
 const NIVEAU_OPTIONS: { value: string; label: string }[] = [
-  { value: "Universitaire - Djoumada Thaniya", label: "Universitaire" },
-  { value: "Supérieur - Djoumada Oula", label: "Supérieur" },
-  { value: "Secondaire A - Rabioul Awal", label: "Secondaire A" },
-  { value: "Secondaire B - Rabioul Thani", label: "Secondaire B" },
-  { value: "Primaire A - Mouharram", label: "Primaire A" },
-  { value: "Primaire B - Sofar", label: "Primaire B" },
+  ...NIVEAUX_SEMINAIRE.map((n) => ({ value: n.valeur, label: n.libelle })),
   { value: "none", label: "Non classé" },
 ]
 
