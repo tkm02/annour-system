@@ -4,6 +4,20 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — badges et diplômes par profil, design v5 (lot 6, 2026-12-04)
+- `/badges` : Séminaristes, Pépinière, Comité (fiches CO **validées** de l'édition, et non plus l'archive 2025),
+  Formateurs, Visiteurs (inscrits numérotés + série de badges vierges). Planches A4 de 4 badges, verso en miroir,
+  marges et fond perdu pour l'imprimante de bureau, aperçu du PDF réel, regroupement par niveau / dortoir /
+  commission, PDF d'une seule personne.
+- `/certificats` (« Diplômes et certificats ») : diplômes Séminariste et Pépinière, certificats Comité et Formateurs,
+  A4 paysage, thème de l'édition sur deux lignes, signature manuscrite (ligne vide).
+- Plus aucune valeur inventée sur les badges (téléphone, dortoir, niveau, commune) : fiches incomplètes signalées.
+- Niveaux du séminaire centralisés (`lib/niveaux.ts`, couleurs dérivées du logo), réutilisés par Attributions.
+- Nouvelles variables `NEXT_PUBLIC_EDITION_THEME`, `_THEME_SOUS_TITRE`, `_ORGANISATION`, `_SIGNATAIRE_NOM`,
+  `_SIGNATAIRE_TITRE`, `_TEL_ACCUEIL` **sans valeur par défaut** (génération refusée si absentes).
+- Anciennes pages conservées sous `/badges/anciens` et `/certificats/anciens` pendant la recette.
+- Fonds neutres (`public/documents/fonds/`) et 9 polices OFL (`public/documents/fonts/`) ; aucune dépendance ajoutée.
+
 ### Modifié — refonte UI : Séminaristes, Finance, Santé, Accès, Connexion (étapes 8, 10 à 14, 2026-12-02)
 - Mêmes composants que les écrans déjà refondus (`PageHeader`, `FilterBar`, `DataTable`, `StatCard`, `StatusBadge`,
   `ConfirmDialog`), jetons de couleur seulement, vue cartes sous 768 px ; **aucun appel d'API ajouté ni modifié**.
