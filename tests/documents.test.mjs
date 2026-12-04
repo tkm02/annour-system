@@ -1,0 +1,274 @@
+// Tests des badges et diplômes (lot 6) : niveaux, variables d'édition, préparation des données, mise en page et
+// génération des PDF avec jsPDF. Données FICTIVES uniquement.
+import "./helpers/resolution-ts.mjs";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const { NIVEAUX_SEMINAIRE, niveauSeminaire } = await import("../lib/niveaux.ts");
+const { variablesDocumentsManquantes } = await import("../lib/edition.ts");
+const D = await import("../lib/documents/donnees.ts");
+const M = await import("../lib/documents/mise-en-page.ts");
+const { planchesBadges, fondsNecessaires } = await import("../lib/documents/badges.ts");
+const { diplomesPDF, LIGNES_MAX } = await import("../lib/documents/diplomes.ts");
+const { POLICES } = await import("../lib/documents/polices.ts");
+const { urlPhotoOptimisee } = await import("../lib/documents/images.ts");
+
+const ED = { version: "8.0", dates: "23 au 29 décembre 2026", ville: "Bingerville" };
+
+// ---------- Niveaux ----------
+
+test("niveaux : les 6 valeurs enregistrées par l'API et leurs libellés courts", () => {
+  assert.equal(NIVEAUX_SEMINAIRE.length, 6);
+  for (const n of NIVEAUX_SEMINAIRE) {
+    assert.equal(niveauSeminaire(n.valeur), n);
+    assert.equal(niveauSeminaire(n.libelle), n);
+  }
+  assert.equal(niveauSeminaire("Secondaire B - Rabioul Thani").libelle, "Secondaire B");
+  assert.equal(niveauSeminaire("  Supérieur - Djoumada Oula "), NIVEAUX_SEMINAIRE[1]);
+});
+
+test("niveaux : valeur absente ou inconnue → undefined (pas de pastille)", () => {
+  for (const v of [null, undefined, "", "Secondaire", "Niveau 2", "none"]) assert.equal(niveauSeminaire(v), undefined);
+});
+
+const luminance = (hex) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+
+test("niveaux : texte blanc lisible sur chaque pastille (contraste ≥ 4,5)", () => {
+  for (const n of NIVEAUX_SEMINAIRE) assert.ok(1.05 / (luminance(n.couleur) + 0.05) >= 4.5, n.libelle);
+  assert.equal(new Set(NIVEAUX_SEMINAIRE.map((n) => n.couleur)).size, 6);
+});
+
+// ---------- Variables d'édition ----------
+
+test("variables d'édition : génération refusée tant qu'une variable obligatoire manque", () => {
+  const complet = { telAccueil: "+225 00", theme: "T", organisation: "O", signataireNom: "N", signataireTitre: "Ti" };
+  assert.deepEqual(variablesDocumentsManquantes("badges", complet), []);
+  assert.deepEqual(variablesDocumentsManquantes("diplomes", complet), []);
+  assert.deepEqual(variablesDocumentsManquantes("badges", { ...complet, telAccueil: "  " }), ["NEXT_PUBLIC_EDITION_TEL_ACCUEIL"]);
+  assert.deepEqual(variablesDocumentsManquantes("diplomes", { telAccueil: "x" }), [
+    "NEXT_PUBLIC_EDITION_THEME", "NEXT_PUBLIC_EDITION_ORGANISATION",
+    "NEXT_PUBLIC_EDITION_SIGNATAIRE_NOM", "NEXT_PUBLIC_EDITION_SIGNATAIRE_TITRE",
+  ]);
+});
+
+// ---------- Données des badges ----------
+
+const SEM = { matricule: "ANNOUR26-HILM-001", nom: "Kouassi", prenom: "Aminata", niveau: "Secondaire A - Rabioul Awal",
+  dortoir: "Hilm – Maîtrise de soi", dortoir_code: "HILM", photo_url: "https://res.cloudinary.com/x/image/upload/v1/p.jpg" };
+const PEP = { matricule: "ANNOUR26-PEPINIERE-G-003", nom: "Coulibaly", prenom: "Ismaël", niveau: null,
+  dortoir: "Pépinière – Garçons", dortoir_code: "PEPINIERE-G" };
+
+test("badge séminariste : niveau en pastille, dortoir, QR = matricule, aucune donnée manquante", () => {
+  const b = D.badgeSeminariste(SEM);
+  assert.equal(b.profil, "sem");
+  assert.equal(b.identifiant, SEM.matricule);
+  assert.deepEqual(b.tuiles, [
+    { libelle: "Niveau", valeur: "Secondaire A", couleur: "#2A665C" },
+    { libelle: "Dortoir", valeur: "Hilm – Maîtrise de soi" },
+  ]);
+  assert.deepEqual(b.manques, []);
+  assert.equal(b.groupe, "Secondaire A");
+});
+
+test("badge Pépinière : repérée par le code ou le nom du dortoir, dortoir seul, QR = matricule", () => {
+  const b = D.badgeSeminariste(PEP);
+  assert.equal(b.profil, "pep");
+  assert.equal(b.identifiant, PEP.matricule);
+  assert.deepEqual(b.tuiles, [{ libelle: "Dortoir", valeur: "Pépinière – Garçons" }]);
+  assert.ok(D.estPepiniere({ dortoir: "Pépinière Filles", dortoir_code: null }));
+  assert.ok(!D.estPepiniere({ dortoir: "Salam", dortoir_code: "SALAM" }));
+});
+
+test("badge : données absentes → aucune valeur inventée, manques signalés, pas d'erreur", () => {
+  const b = D.badgeSeminariste({ matricule: "ANNOUR26-X-002", nom: null, prenom: undefined, niveau: null, dortoir: null });
+  assert.equal(b.nom, "");
+  assert.equal(b.prenoms, "");
+  assert.deepEqual(b.tuiles, []);
+  assert.deepEqual(b.manques, ["niveau", "dortoir", "photo"]);
+  for (const valeur of ["0555990076", "Salwa", "Universitaire", "Bingerville"]) {
+    assert.ok(!JSON.stringify(b).includes(valeur), valeur);
+  }
+});
+
+test("badge membre du CO : identifiant identique à la référence de l'API, qualité en clair", () => {
+  const b = D.badgeMembreCO({ id: "65a1b2c3d4e5f60718293a4b", nom: "Diabaté", prenoms: "Ibrahim", commission: "Logistique",
+    qualite: "responsable_adjoint", photo_url: null }, "ANNOUR26");
+  assert.equal(b.identifiant, "CO-ANNOUR26-293A4B");
+  assert.deepEqual(b.tuiles, [{ libelle: "Commission", valeur: "Logistique" }, { libelle: "Qualité", valeur: "Responsable adjoint" }]);
+  assert.deepEqual(b.manques, ["photo"]);
+  const sansQualite = D.badgeMembreCO({ id: "a", nom: "X", prenoms: "Y", commission: "Superviseur", qualite: null }, "ANNOUR26");
+  assert.deepEqual(sansQualite.tuiles, [{ libelle: "Commission", valeur: "Superviseur" }]);
+});
+
+test("badges visiteurs : nominatif (n°, nom, prénoms seulement) et vierges numérotés bornés à 500", () => {
+  const v = D.badgeVisiteur({ id: "v1", nom: "Bamba", prenom: "Fatou" }, 7, "ANNOUR26");
+  assert.equal(v.numero, "007");
+  assert.equal(v.identifiant, "VIS-ANNOUR26-007");
+  assert.deepEqual(v.tuiles, []);
+  const vierges = D.badgesVisiteursVierges(98, 101, "ANNOUR26");
+  assert.deepEqual(vierges.map((b) => b.numero), ["098", "099", "100", "101"]);
+  assert.ok(vierges.every((b) => b.vierge && b.nom === ""));
+  assert.equal(D.badgesVisiteursVierges(1, 10_000, "ANNOUR26").length, 500);
+  assert.equal(D.badgesVisiteursVierges(5, 4, "ANNOUR26").length, 0);
+});
+
+test("texte propre : chevrons retirés (le texte des diplômes n'accepte que <b>)", () => {
+  assert.equal(D.propre("  <b>Ali</b>  Ben "), "bAli/b Ben");
+  assert.equal(D.propre(null), "");
+});
+
+// ---------- Données des diplômes ----------
+
+test("diplôme séminariste : valeur complète du niveau en sous-titre, libellé court dans le texte", () => {
+  const d = D.diplomeSeminariste(SEM, ED);
+  assert.equal(d.profil, "sem");
+  assert.equal(d.sousTitre, "de fin de séminaire — Secondaire A - Rabioul Awal");
+  assert.equal(d.nom, "Aminata KOUASSI");
+  assert.match(d.texte, /Séminaire An-Nour 8\.0/);
+  assert.match(d.texte, /au niveau <b>Secondaire A<\/b>/);
+  const nonClasse = D.diplomeSeminariste({ ...SEM, niveau: null }, ED);
+  assert.equal(nonClasse.sousTitre, "de fin de séminaire");
+  assert.deepEqual(nonClasse.manques, ["niveau"]);
+});
+
+test("diplôme Pépinière : sans niveau ni mention", () => {
+  const d = D.diplomeSeminariste(PEP, ED);
+  assert.equal(d.profil, "pep");
+  assert.equal(d.sousTitre, "de la Pépinière");
+  assert.ok(!d.mention);
+  assert.ok(!/niveau/i.test(d.texte));
+});
+
+test("certificat membre du CO : qualité et commission, ou commission seule", () => {
+  const avec = D.diplomeMembreCO({ id: "1", nom: "Diabaté", prenoms: "Ibrahim", commission: "Logistique", qualite: "responsable" }, ED);
+  assert.match(avec.texte, /en qualité de <b>Responsable<\/b> au sein de la commission <b>Logistique<\/b>/);
+  const sans = D.diplomeMembreCO({ id: "2", nom: "X", prenoms: "Y", commission: "Superviseur", qualite: null }, ED);
+  assert.match(sans.texte, /en qualité de <b>Superviseur<\/b>/);
+});
+
+test("regroupement, tri et noms de fichiers", () => {
+  const liste = [{ nom: "B", groupe: "Secondaire A" }, { nom: "A", groupe: "Primaire B" }, { nom: "C", groupe: "Primaire B" }];
+  const tries = D.trierParGroupe(liste);
+  assert.deepEqual(tries.map((x) => x.nom), ["A", "C", "B"]);
+  assert.deepEqual(D.groupes(tries).map(([g, l]) => [g, l.length]), [["Primaire B", 2], ["Secondaire A", 1]]);
+  const jour = new Date("2026-12-04T10:00:00Z");
+  assert.equal(D.nomFichier("badges", "seminaristes", "Secondaire A", jour), "badges-seminaristes-secondaire-a-2026-12-04.pdf");
+  assert.equal(D.nomFichier("diplomes", "comite", null, jour), "diplomes-comite-2026-12-04.pdf");
+});
+
+test("photos Cloudinary demandées en JPEG recadré ; autres adresses inchangées", () => {
+  assert.equal(urlPhotoOptimisee("https://res.cloudinary.com/demo/image/upload/v1/a.webp"),
+    "https://res.cloudinary.com/demo/image/upload/f_jpg,q_85,c_fill,g_face,w_400,h_530/v1/a.webp");
+  assert.equal(urlPhotoOptimisee("https://exemple.test/a.png"), "https://exemple.test/a.png");
+});
+
+// ---------- Mise en page ----------
+
+test("planche : 4 badges de 96 × 139,2 mm, espace de 4 mm, marges ≥ 7 mm", () => {
+  const c = M.cadresPlanche();
+  const l = 100 * 0.96;
+  const h = 145 * 0.96;
+  assert.equal(c.length, 4);
+  assert.ok(Math.abs(c[1].x - c[0].x - l - 4) < 1e-9);
+  assert.ok(Math.abs(c[2].y - c[0].y - h - 4) < 1e-9);
+  assert.ok(c[0].x >= 7 - 1e-9 && 210 - (c[1].x + l) >= 7 - 1e-9);
+  assert.ok(c[0].y >= 7 && 297 - (c[2].y + h) >= 7);
+});
+
+test("verso en miroir : colonnes inversées et symétriques par rapport au centre de la feuille", () => {
+  const c = M.cadresPlanche();
+  const l = 100 * 0.96;
+  for (let i = 0; i < 4; i++) {
+    const v = M.cadreVerso(i);
+    assert.equal(v.y, c[i].y);
+    assert.ok(Math.abs(v.x - (210 - c[i].x - l)) < 1e-9, `badge ${i}`);
+  }
+});
+
+test("rien n'est imprimé à moins de 5 mm du bord (fonds perdus, repères de coupe, diplômes)", () => {
+  for (const c of M.cadresPlanche()) {
+    const r = M.rectFondBadge(c);
+    assert.ok(r.x >= M.MARGE_IMPRIMABLE && r.y >= M.MARGE_IMPRIMABLE, "fond");
+    assert.ok(210 - (r.x + r.largeur) >= M.MARGE_IMPRIMABLE && 297 - (r.y + r.hauteur) >= M.MARGE_IMPRIMABLE, "fond");
+  }
+  for (const [x1, y1, x2, y2] of M.reperesDeCoupe()) {
+    for (const [x, y] of [[x1, y1], [x2, y2]]) {
+      assert.ok(x >= M.MARGE_IMPRIMABLE - 0.5 && x <= 210 - M.MARGE_IMPRIMABLE + 0.5, `repère x=${x}`);
+      assert.ok(y >= M.MARGE_IMPRIMABLE - 0.5 && y <= 297 - M.MARGE_IMPRIMABLE + 0.5, `repère y=${y}`);
+    }
+  }
+  const d = M.cadreDiplome();
+  assert.ok(d.x >= 8.9 - 1e-9 && d.y >= 6.3 - 1e-9);
+});
+
+test("fonds perdus des badges voisins sans chevauchement (espace de 4 mm)", () => {
+  const [a, b] = M.cadresPlanche().map(M.rectFondBadge);
+  assert.ok(a.x + a.largeur <= b.x + 1e-9);
+});
+
+// ---------- Génération PDF (jsPDF) ----------
+
+const R = new URL("../public/documents/", import.meta.url);
+const polices = Object.fromEntries(Object.keys(POLICES).map((f) => [f, fs.readFileSync(new URL(`fonts/${f}`, R)).toString("base64")]));
+const fond = "data:image/jpeg;base64," + fs.readFileSync(new URL("fonds/badge_sem_verso.jpg", R)).toString("base64");
+const TEXTES_BADGE = { version: "8.0", annee: "2026", dates: ED.dates, ville: ED.ville, telAccueil: "+225 00 00 00 00 00", site: "annour.ci" };
+const fondsBadges = (liste) => {
+  const f = { recto: {}, verso: {} };
+  for (const [face, cle] of fondsNecessaires(liste)) f[face][cle] = fond;
+  return f;
+};
+
+test("les fonds neutres et les polices servis par le back-office sont présents", () => {
+  for (const p of ["sem", "pep", "co", "for", "exp", "vis"]) {
+    for (const face of ["recto", "verso"]) assert.ok(fs.existsSync(new URL(`fonds/badge_${p}_${face}.jpg`, R)), `${p} ${face}`);
+  }
+  assert.ok(fs.existsSync(new URL("fonds/badge_vis_vierge_recto.jpg", R)));
+  for (const p of ["sem", "pep", "co", "for", "exp"]) assert.ok(fs.existsSync(new URL(`fonds/diplome_${p}.jpg`, R)), p);
+  assert.ok(fs.existsSync(new URL("fonts/OFL.txt", R)));
+});
+
+test("planches : recto puis verso par lot de 4, page de séparation + page blanche par groupe", () => {
+  const liste = Array.from({ length: 5 }, (_, i) => D.badgeSeminariste({ ...SEM, matricule: `ANNOUR26-HILM-00${i}` }));
+  const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
+  assert.equal(doc.getNumberOfPages(), 4);
+  const groupes = [...liste.slice(0, 2).map((b) => ({ ...b, groupe: "A" })), ...liste.slice(2).map((b) => ({ ...b, groupe: "B" }))];
+  const avec = planchesBadges(groupes, fondsBadges(groupes), polices, TEXTES_BADGE, { intercalaires: true });
+  assert.equal(avec.getNumberOfPages(), 2 + 2 + 2 + 2);
+});
+
+test("planches : tous les profils et une fiche vide se dessinent sans erreur", () => {
+  const liste = [
+    D.badgeSeminariste({ matricule: "M-1", nom: null, prenom: null, niveau: null, dortoir: null }),
+    D.badgeSeminariste(PEP),
+    D.badgeMembreCO({ id: "65a1b2c3d4e5f60718293a4b", nom: "Diabaté", prenoms: "Ibrahim Yacouba Abdoulaye Mamadou", commission: "Communication et relations extérieures", qualite: "responsable" }, "ANNOUR26"),
+    D.badgeFormateur({ id: "f1", nom: "Sanogo", prenoms: "Moussa" }, "ANNOUR26"),
+    D.badgeVisiteur({ id: "v1", nom: "Bamba", prenom: "Fatou" }, 1, "ANNOUR26"),
+    ...D.badgesVisiteursVierges(2, 2, "ANNOUR26"),
+  ];
+  const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
+  assert.equal(doc.getNumberOfPages(), 4);
+  assert.ok(doc.output("arraybuffer").byteLength > 10_000);
+});
+
+test("planches : fond manquant → erreur explicite", () => {
+  const liste = [D.badgeSeminariste(SEM)];
+  assert.throws(() => planchesBadges(liste, { recto: {}, verso: {} }, polices, TEXTES_BADGE), /Fond recto manquant : sem/);
+});
+
+const TEXTES_DIPLOME = { version: "8.0", organisation: "AEEMCI · Sous-comités", theme: "Thème fictif", themeSousTitre: "Sous-titre fictif",
+  ville: "Bingerville", dateCloture: "29 décembre 2026", signataireNom: "Nom Fictif", signataireTitre: "Titre fictif" };
+
+test("diplômes : un par page ; texte de plus de 4 lignes refusé et signalé", () => {
+  const courts = [D.diplomeSeminariste(SEM, ED), D.diplomeSeminariste(PEP, ED)];
+  const long = { ...courts[0], cle: "long", texte: "pour un texte beaucoup trop long ".repeat(30) };
+  const fonds = { sem: fond, pep: fond };
+  const { doc, refuses } = diplomesPDF([...courts, long], fonds, polices, TEXTES_DIPLOME);
+  assert.equal(LIGNES_MAX, 4);
+  assert.equal(doc.getNumberOfPages(), 2);
+  assert.deepEqual(refuses.map((d) => d.cle), ["long"]);
+});
