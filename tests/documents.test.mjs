@@ -13,6 +13,7 @@ const { planchesBadges, fondsNecessaires } = await import("../lib/documents/badg
 const { diplomesPDF, LIGNES_MAX } = await import("../lib/documents/diplomes.ts");
 const { POLICES } = await import("../lib/documents/polices.ts");
 const { urlPhotoOptimisee } = await import("../lib/documents/images.ts");
+const { toutesLesPages } = await import("../lib/documents/sources.ts");
 
 const ED = { version: "8.0", dates: "23 au 29 décembre 2026", ville: "Bingerville" };
 
@@ -165,6 +166,19 @@ test("photos Cloudinary demandées en JPEG recadré ; autres adresses inchangée
   assert.equal(urlPhotoOptimisee("https://res.cloudinary.com/demo/image/upload/v1/a.webp"),
     "https://res.cloudinary.com/demo/image/upload/f_jpg,q_85,c_fill,g_face,w_400,h_530/v1/a.webp");
   assert.equal(urlPhotoOptimisee("https://exemple.test/a.png"), "https://exemple.test/a.png");
+});
+
+test("listes {total, data} : toutes les pages chargées (fiches CO, visiteurs)", async () => {
+  const lignes = Array.from({ length: 5 }, (_, i) => ({ id: i }));
+  const appels = [];
+  const tout = await toutesLesPages(async (skip, limit) => {
+    appels.push([skip, limit]);
+    return { total: lignes.length, data: lignes.slice(skip, skip + limit) };
+  }, 2);
+  assert.deepEqual(tout.map((l) => l.id), [0, 1, 2, 3, 4]);
+  assert.deepEqual(appels, [[0, 2], [2, 2], [4, 2]]);
+  // total incohérent (supérieur aux données) : arrêt sur la première page vide
+  assert.deepEqual(await toutesLesPages(async () => ({ total: 99, data: [] })), []);
 });
 
 // ---------- Mise en page ----------

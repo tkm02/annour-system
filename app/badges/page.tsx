@@ -17,15 +17,13 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
-import {
-  fetchAllPages, formateursApi, scientificApi,
-  type Formateur, type ParticipationCOListe, type Seminariste, type Visiteur,
-} from "@/lib/api"
+import { formateursApi, recensementCoApi, scientificApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
 import {
   badgeFormateur, badgeMembreCO, badgeSeminariste, badgesVisiteursVierges, badgeVisiteur, codeEditionAnnee, estPepiniere,
   nomFichier, type BadgeDonnees,
 } from "@/lib/documents/donnees"
 import { genererBadges, telecharger, type Etape } from "@/lib/documents/generer"
+import { toutesLesPages } from "@/lib/documents/sources"
 import { EDITION } from "@/lib/edition"
 import { niveauSeminaire } from "@/lib/niveaux"
 import { qualiteLabel } from "@/lib/recensement-co"
@@ -39,9 +37,9 @@ const NOTES = [
 
 
 const chargerSeminaristes = async () => (await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[]
-const chargerCO = () => fetchAllPages<ParticipationCOListe>("/admin/co/participations", { statut: "validee" })
+const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
-const chargerVisiteurs = () => fetchAllPages<Visiteur>("/visiteurs")
+const chargerVisiteurs = () => toutesLesPages((skip, limit) => visiteursApi.list(skip / limit + 1, limit))
 
 async function genererAvecAvertissements(liste: BadgeDonnees[], options: { intercalaires: boolean; etape: (e: Etape) => void }) {
   const { blob, photosIllisibles } = await genererBadges(liste, options)

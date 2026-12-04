@@ -15,13 +15,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
-import { fetchAllPages, formateursApi, scientificApi, type ParticipationCOListe, type Seminariste } from "@/lib/api"
+import { formateursApi, recensementCoApi, scientificApi, type Seminariste } from "@/lib/api"
 import {
   codeEditionAnnee, diplomeFormateur, diplomeMembreCO, diplomeSeminariste, estPepiniere, identifiantCO,
   type DiplomeDonnees, type EditionTextes,
 } from "@/lib/documents/donnees"
 import { LIGNES_MAX } from "@/lib/documents/diplomes"
 import { genererDiplomes, type Etape } from "@/lib/documents/generer"
+import { toutesLesPages } from "@/lib/documents/sources"
 import { EDITION } from "@/lib/edition"
 import { niveauSeminaire } from "@/lib/niveaux"
 import { qualiteLabel } from "@/lib/recensement-co"
@@ -34,7 +35,7 @@ const NOTES = [
 ]
 
 const chargerSeminaristes = async () => (await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[]
-const chargerCO = () => fetchAllPages<ParticipationCOListe>("/admin/co/participations", { statut: "validee" })
+const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
 
 async function generer(liste: DiplomeDonnees[], options: { etape: (e: Etape) => void }) {
