@@ -12,7 +12,7 @@ const M = await import("../lib/documents/mise-en-page.ts");
 const { planchesBadges, fondsNecessaires } = await import("../lib/documents/badges.ts");
 const { diplomesPDF, LIGNES_MAX } = await import("../lib/documents/diplomes.ts");
 const { POLICES } = await import("../lib/documents/polices.ts");
-const { urlPhotoOptimisee } = await import("../lib/documents/images.ts");
+const { urlPhotoOptimisee, urlLogoOptimisee } = await import("../lib/documents/images.ts");
 const { toutesLesPages } = await import("../lib/documents/sources.ts");
 
 const ED = { version: "8.0", dates: "23 au 29 décembre 2026", ville: "Bingerville" };
@@ -118,6 +118,48 @@ test("badges visiteurs : nominatif (n°, nom, prénoms seulement) et vierges num
   assert.equal(D.badgesVisiteursVierges(5, 4, "ANNOUR26").length, 0);
 });
 
+test("badge formateur : titre devant les prénoms, module en tuile, photo facultative", () => {
+  const b = D.badgeFormateur({ id: "65a1b2c3d4e5f60718293a99", nom: "Sanogo", prenoms: "Moussa", titre: "Dr",
+    module: "Leadership", photo_url: "https://res.cloudinary.com/x/image/upload/p.jpg" }, "ANNOUR26");
+  assert.equal(b.prenoms, "Dr Moussa");
+  assert.deepEqual(b.tuiles, [{ libelle: "Module", valeur: "Leadership" }]);
+  assert.equal(b.identifiant, "FORM-ANNOUR26-293A99");
+  assert.ok(b.photoUrl);
+  const sansModule = D.badgeFormateur({ id: "f1", nom: "X", prenoms: "Y" }, "ANNOUR26");
+  assert.deepEqual([sansModule.tuiles, sansModule.manques, sansModule.prenoms], [[], ["module"], "Y"]);
+});
+
+const STAND = { id: "r1", reference: "STAND-ANNOUR26-ABC234", nom_prenoms: "Kone Awa", entreprise: "Délices Fictifs",
+  logo_url: "https://res.cloudinary.com/x/image/upload/stands/logos/l.jpg", stands_attribues: ["A1", "A2"],
+  nb_accompagnants: 2, badges_supplementaires: 1 };
+
+test("badges exposant : titulaire + accompagnants + supplémentaires, logo entier, numérotés", () => {
+  const badges = D.badgesExposant(STAND, "ANNOUR26");
+  assert.equal(badges.length, 1 + 2 + 1);
+  assert.deepEqual(badges.map((b) => b.identifiant), [
+    "EXP-ANNOUR26-ABC234", "EXP-ANNOUR26-ABC234-01", "EXP-ANNOUR26-ABC234-02", "EXP-ANNOUR26-ABC234-03"]);
+  assert.equal(badges[0].nom, "Kone Awa");
+  assert.equal(badges[1].nom, "Délices Fictifs");
+  assert.equal(badges[3].prenoms, "Exposant · badge 3 / 3");
+  assert.ok(badges.every((b) => b.profil === "exp" && b.photoMode === "contain" && b.photoUrl === STAND.logo_url));
+  assert.deepEqual(badges[0].tuiles, [{ libelle: "Stands", valeur: "A1, A2" }, { libelle: "Enseigne", valeur: "Délices Fictifs" }]);
+  assert.equal(new Set(badges.map((b) => b.cle)).size, badges.length);
+  const seul = D.badgesExposant({ ...STAND, nb_accompagnants: 0, badges_supplementaires: 0, logo_url: null, stands_attribues: ["B3"] }, "ANNOUR26");
+  assert.equal(seul.length, 1);
+  assert.deepEqual(seul[0].manques, ["logo"]);
+  assert.equal(seul[0].tuiles[0].libelle, "Stand");
+});
+
+test("certificats formateur (module) et exposant (enseigne)", () => {
+  const f = D.diplomeFormateur({ id: "f", nom: "Sanogo", prenoms: "Moussa", titre: "Dr", module: "Leadership" }, ED);
+  assert.equal(f.nom, "Dr Moussa SANOGO");
+  assert.match(f.texte, /formateur du module « Leadership »/);
+  const e = D.diplomeExposant(STAND, ED);
+  assert.equal(e.profil, "exp");
+  assert.match(e.texte, /au stand <b>« Délices Fictifs »<\/b>/);
+  assert.equal(e.groupe, "A1, A2");
+});
+
 test("texte propre : chevrons retirés (le texte des diplômes n'accepte que <b>)", () => {
   assert.equal(D.propre("  <b>Ali</b>  Ben "), "bAli/b Ben");
   assert.equal(D.propre(null), "");
@@ -179,6 +221,11 @@ test("listes {total, data} : toutes les pages chargées (fiches CO, visiteurs)",
   assert.deepEqual(appels, [[0, 2], [2, 2], [4, 2]]);
   // total incohérent (supérieur aux données) : arrêt sur la première page vide
   assert.deepEqual(await toutesLesPages(async () => ({ total: 99, data: [] })), []);
+});
+
+test("logos Cloudinary : JPEG sans recadrage", () => {
+  assert.equal(urlLogoOptimisee("https://res.cloudinary.com/demo/image/upload/v1/l.png"),
+    "https://res.cloudinary.com/demo/image/upload/f_jpg,q_90,c_limit,w_800,h_1060/v1/l.png");
 });
 
 // ---------- Mise en page ----------

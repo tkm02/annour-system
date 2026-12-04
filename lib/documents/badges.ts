@@ -89,7 +89,8 @@ export function dessinerRecto(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
   centre(doc, [ed.dates, ed.ville].filter(Boolean).join(" · "), X(50), Y(18.2), { maxL: T(60), taille: T(2.6) })
 
   if (b.profil !== "vis") {
-    if (photo) photoCouverture(doc, photo, `photo-${b.cle}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
+    // alias par adresse : une image partagée (logo d'un stand) n'est intégrée qu'une fois dans le PDF
+    if (photo) photoCouverture(doc, photo, `photo-${b.photoUrl || b.cle}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     else silhouette(doc, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     police(doc, "Jakarta", "extrabold", T(7.2), p.c1)
     centre(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2) })

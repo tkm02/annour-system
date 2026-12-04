@@ -131,8 +131,9 @@ function mots(html: string): Mot[] {
   const out: Mot[] = []
   for (const m of html.matchAll(/<b>(.*?)<\/b>|([^<]+)/g)) {
     const gras = m[1] !== undefined
-    for (const partie of (m[1] ?? m[2] ?? "").split(/(\s+)/)) {
-      if (partie.trim()) out.push({ mot: partie, gras, espace: false })
+    // coupe sur les espaces ordinaires seulement : une espace insécable (guillemets « … ») lie les mots
+    for (const partie of (m[1] ?? m[2] ?? "").split(/([ \t\r\n]+)/)) {
+      if (partie.replace(/[ \t\r\n]/g, "")) out.push({ mot: partie, gras, espace: false })
       else if (partie && out.length) out[out.length - 1].espace = true
     }
   }

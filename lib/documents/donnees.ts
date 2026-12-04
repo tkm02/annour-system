@@ -21,6 +21,8 @@ export interface BadgeDonnees {
   /** Texte du QR code et identifiant imprimé */
   identifiant: string
   photoUrl?: string | null
+  /** « contain » : image entière sur fond blanc (logo d'exposant) ; « cover » par défaut (photo d'identité) */
+  photoMode?: "cover" | "contain"
   tuiles: Tuile[]
   /** Visiteurs : numéro imprimé en grand */
   numero?: string
@@ -79,6 +81,23 @@ export interface PersonneSource {
   nom: string
   prenoms?: string | null
   prenom?: string | null
+}
+
+export interface FormateurSource extends PersonneSource {
+  titre?: string | null
+  module?: string | null
+  photo_url?: string | null
+}
+
+export interface ReservationStandSource {
+  id: string
+  reference: string
+  nom_prenoms: string
+  entreprise: string
+  logo_url?: string | null
+  stands_attribues: string[]
+  nb_accompagnants: number
+  badges_supplementaires: number
 }
 
 // ---------- Outils ----------
@@ -155,19 +174,55 @@ export function badgeMembreCO(p: MembreCOSource, edition: string): BadgeDonnees 
   }
 }
 
-/** Badge formateur (données actuelles de l'API : nom et prénoms ; module et photo arriveront avec l'étape 6.5). */
-export function badgeFormateur(f: PersonneSource, edition: string): BadgeDonnees {
+/** Badge formateur : titre devant les prénoms (« Dr Moussa »), module enseigné, photo facultative. */
+export function badgeFormateur(f: FormateurSource, edition: string): BadgeDonnees {
+  const moduleEnseigne = propre(f.module)
   return {
     cle: f.id,
     profil: "for",
     nom: propre(f.nom),
-    prenoms: propre(f.prenoms ?? f.prenom),
+    prenoms: [propre(f.titre), propre(f.prenoms ?? f.prenom)].filter(Boolean).join(" "),
     identifiant: `FORM-${edition}-${suffixe(f.id)}`,
-    photoUrl: null,
-    tuiles: [],
-    groupe: "Formateurs",
-    manques: [],
+    photoUrl: f.photo_url || null,
+    tuiles: moduleEnseigne ? [{ libelle: "Module", valeur: moduleEnseigne }] : [],
+    groupe: moduleEnseigne || "Sans module",
+    manques: moduleEnseigne ? [] : ["module"],
   }
+}
+
+/** Suffixe d'une référence de stand (STAND-ANNOUR26-XXXXXX → XXXXXX). */
+const suffixeReference = (reference: string) => reference.split("-").pop() ?? reference
+
+/** Numéros de stand imprimés (« A1, A2 »). */
+export const numerosStand = (r: Pick<ReservationStandSource, "stands_attribues">) => (r.stands_attribues ?? []).join(", ")
+
+/**
+ * Badges d'une réservation validée : 1 badge nominatif (titulaire, logo) puis `nb_accompagnants` +
+ * `badges_supplementaires` badges non nominatifs « Exposant », numérotés (décision du 2026-12-04).
+ */
+export function badgesExposant(r: ReservationStandSource, edition: string): BadgeDonnees[] {
+  const enseigne = propre(r.entreprise)
+  const stands = numerosStand(r)
+  const base = `EXP-${edition}-${suffixeReference(r.reference)}`
+  const tuiles: Tuile[] = [
+    ...(stands ? [{ libelle: stands.includes(",") ? "Stands" : "Stand", valeur: stands }] : []),
+    { libelle: "Enseigne", valeur: enseigne },
+  ]
+  const commun = {
+    profil: "exp" as const, photoUrl: r.logo_url || null, photoMode: "contain" as const, tuiles,
+    groupe: stands || "Sans stand", manques: [...(stands ? [] : ["stand"]), ...(r.logo_url ? [] : ["logo"])],
+  }
+  const nombre = Math.max(0, r.nb_accompagnants || 0) + Math.max(0, r.badges_supplementaires || 0)
+  return [
+    { ...commun, cle: `${r.id}-titulaire`, nom: propre(r.nom_prenoms), prenoms: "Titulaire du stand", identifiant: base },
+    ...Array.from({ length: nombre }, (_, i) => ({
+      ...commun,
+      cle: `${r.id}-${i + 1}`,
+      nom: enseigne,
+      prenoms: `Exposant · badge ${i + 1} / ${nombre}`,
+      identifiant: `${base}-${String(i + 1).padStart(2, "0")}`,
+    })),
+  ]
 }
 
 /** Numéro de visiteur sur 3 chiffres au moins. */
@@ -246,14 +301,30 @@ export function diplomeMembreCO(p: MembreCOSource, ed: EditionTextes): DiplomeDo
   }
 }
 
-export function diplomeFormateur(f: PersonneSource, ed: EditionTextes): DiplomeDonnees {
+export function diplomeFormateur(f: FormateurSource, ed: EditionTextes): DiplomeDonnees {
+  const moduleEnseigne = propre(f.module)
+  const role = moduleEnseigne ? `<b>formateur du module « ${moduleEnseigne} »</b>` : "<b>formateur</b>"
   return {
     cle: f.id,
     profil: "for",
     sousTitre: "d’honneur",
-    nom: nomComplet(f.prenoms ?? f.prenom ?? "", f.nom),
-    texte: `pour sa précieuse contribution en tant que <b>formateur</b> au <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Que ce savoir partagé soit une aumône continue.`,
-    groupe: "Formateurs",
+    nom: [propre(f.titre), nomComplet(f.prenoms ?? f.prenom ?? "", f.nom)].filter(Boolean).join(" "),
+    texte: `pour sa précieuse contribution en tant que ${role} au <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Que ce savoir partagé soit une aumône continue.`,
+    groupe: moduleEnseigne || "Sans module",
+    manques: moduleEnseigne ? [] : ["module"],
+  }
+}
+
+/** Certificat de participation du titulaire d'une réservation de stand validée. */
+export function diplomeExposant(r: ReservationStandSource, ed: EditionTextes): DiplomeDonnees {
+  const stands = numerosStand(r)
+  return {
+    cle: r.id,
+    profil: "exp",
+    sousTitre: "de participation",
+    nom: propre(r.nom_prenoms),
+    texte: `pour sa participation en qualité d’<b>exposant</b>, au stand <b>« ${propre(r.entreprise)} »</b>, lors du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Qu’Allah bénisse son commerce.`,
+    groupe: stands || "Sans stand",
     manques: [],
   }
 }

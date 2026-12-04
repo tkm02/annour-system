@@ -15,9 +15,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
-import { formateursApi, recensementCoApi, scientificApi, type Seminariste } from "@/lib/api"
+import { formateursApi, recensementCoApi, scientificApi, standsApi, type Seminariste } from "@/lib/api"
 import {
-  codeEditionAnnee, diplomeFormateur, diplomeMembreCO, diplomeSeminariste, estPepiniere, identifiantCO,
+  codeEditionAnnee, diplomeExposant, diplomeFormateur, diplomeMembreCO, diplomeSeminariste, estPepiniere, identifiantCO,
+  numerosStand,
   type DiplomeDonnees, type EditionTextes,
 } from "@/lib/documents/donnees"
 import { LIGNES_MAX } from "@/lib/documents/diplomes"
@@ -37,6 +38,7 @@ const NOTES = [
 const chargerSeminaristes = async () => (await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[]
 const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
+const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))
 
 async function generer(liste: DiplomeDonnees[], options: { etape: (e: Etape) => void }) {
   const { blob, refuses } = await genererDiplomes(liste, { etape: options.etape, signature: null })
@@ -58,6 +60,8 @@ const CRITERES_SEM: Critere[] = [
   { id: "dortoir", libelle: "Dortoir", tous: "Tous les dortoirs" },
 ]
 const CRITERES_PEP: Critere[] = [{ id: "dortoir", libelle: "Dortoir", tous: "Tous les dortoirs" }]
+const CRITERES_FORMATEURS: Critere[] = [{ id: "module", libelle: "Module", tous: "Tous les modules" }]
+const CRITERES_EXPOSANTS: Critere[] = [{ id: "stand", libelle: "Stand", tous: "Tous les stands" }]
 const CRITERES_CO: Critere[] = [
   { id: "commission", libelle: "Commission", tous: "Toutes les commissions" },
   { id: "qualite", libelle: "Qualité", tous: "Toutes les qualités" },
@@ -89,6 +93,7 @@ export default function DiplomesPage() {
   const seminaristes = useListe(chargerSeminaristes, "Impossible de charger les séminaristes.")
   const co = useListe(chargerCO, "Impossible de charger les fiches CO validées.")
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
+  const stands = useListe(chargerStandsValides, "Impossible de charger les réservations de stand validées.")
 
   const [lignesSem, lignesPep] = useMemo(() => {
     const sem: LigneDocument<DiplomeDonnees>[] = []
@@ -111,8 +116,13 @@ export default function DiplomesPage() {
   })), [co.donnees])
 
   const lignesFormateurs = useMemo(() => formateurs.donnees.map((f) => ({
-    donnees: diplomeFormateur(f, TEXTES), identifiant: `FORM-${CODE_EDITION}-${f.id.slice(-6).toUpperCase()}`, criteres: {},
+    donnees: diplomeFormateur(f, TEXTES), identifiant: `FORM-${CODE_EDITION}-${f.id.slice(-6).toUpperCase()}`,
+    criteres: { module: f.module ?? "" },
   })), [formateurs.donnees])
+
+  const lignesExposants = useMemo(() => stands.donnees.map((r) => ({
+    donnees: diplomeExposant(r, TEXTES), identifiant: r.reference, criteres: { stand: numerosStand(r) },
+  })), [stands.donnees])
 
   const commun = {
     type: "diplomes" as const, generer, blocage, notes: NOTES, options: <ChoixSignature />,
@@ -122,7 +132,7 @@ export default function DiplomesPage() {
     <DashboardLayout>
       <PageHeader
         title="Diplômes et certificats"
-        description={`Édition ${EDITION.annee} : diplôme de fin de séminaire, diplôme de la Pépinière, certificats de reconnaissance (comité) et d'honneur (formateurs).`}
+        description={`Édition ${EDITION.annee} : diplôme de fin de séminaire, diplôme de la Pépinière, certificats de reconnaissance (comité), d'honneur (formateurs) et de participation (exposants).`}
         actions={<Button variant="outline" asChild><Link href="/certificats/anciens">Anciens modèles</Link></Button>}
       />
       <Tabs defaultValue="seminaristes" className="space-y-6">
@@ -131,6 +141,7 @@ export default function DiplomesPage() {
           <TabsTrigger value="pepiniere">Pépinière ({lignesPep.length})</TabsTrigger>
           <TabsTrigger value="co">Comité ({lignesCO.length})</TabsTrigger>
           <TabsTrigger value="formateurs">Formateurs ({lignesFormateurs.length})</TabsTrigger>
+          <TabsTrigger value="exposants">Exposants ({lignesExposants.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="seminaristes">
           <ImpressionDocuments {...commun} titre="Séminaristes" nomProfil="seminaristes"
@@ -151,9 +162,15 @@ export default function DiplomesPage() {
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
-            description="Certificat d'honneur des formateurs enregistrés (le module enseigné viendra avec l'import des formateurs)."
+            description="Certificat d'honneur des formateurs de l'édition, avec le module enseigné s'il est renseigné."
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
-            criteres={[]} />
+            criteres={CRITERES_FORMATEURS} />
+        </TabsContent>
+        <TabsContent value="exposants">
+          <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
+            description="Certificat de participation du titulaire de chaque réservation de stand validée."
+            lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
+            criteres={CRITERES_EXPOSANTS} />
         </TabsContent>
       </Tabs>
     </DashboardLayout>
