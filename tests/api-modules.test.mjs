@@ -141,7 +141,7 @@ test("bulletins : recalcul de l'année et formateurs / visiteurs / membres CO", 
   await api.coApi.updateMembreCO("co1", { statut: "Responsable" });
   assert.equal(path(0), "/scientific/bulletins/recalculer?annee_scolaire=AnNour25");
   assert.equal(calls[0].method, "POST");
-  assert.equal(path(1), "/scientific/f1");
+  assert.equal(path(1), "/scientific/formateurs/f1"); // lot 6 : nouvelle adresse (l'ancienne reste acceptée par l'API)
   assert.equal(calls[1].method, "DELETE");
   assert.equal(path(2), "/visiteurs?skip=20&limit=20&search=Fictif");
   assert.equal(calls[3].method, "PUT");
