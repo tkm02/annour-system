@@ -5,7 +5,7 @@ import type { UserRole } from "./roles"
 export type IconName =
   | "dashboard" | "users" | "badge" | "certificate" | "message" | "settings" | "finance" | "health"
   | "science" | "assign" | "file" | "wallet" | "trending-up" | "trending-down" | "report" | "teacher" | "visitor"
-  | "stethoscope" | "census"
+  | "stethoscope" | "census" | "store"
 
 export interface NavItem {
   name: string
@@ -33,6 +33,7 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/feedback", [SUPER, ADMIN]],
   ["/acces", [SUPER]],
   ["/visiteurs", [SUPER, ADMIN]],
+  ["/stands", [SUPER, ADMIN]],
   ["/membres-co", [SUPER, ADMIN]],
   ["/recensement-co", [SUPER, ADMIN]],
   ["/scientifique", [SUPER, ADMIN, SCI]],
@@ -81,6 +82,7 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Recensement CO", href: "/recensement-co", icon: "census", section: "Comité d'organisation" },
   { name: "Membres CO 2025 (archives)", href: "/membres-co", icon: "users", section: "Comité d'organisation" },
   { name: "Visiteurs", href: "/visiteurs", icon: "visitor", section: "Accueil" },
+  { name: "Stands", href: "/stands", icon: "store", section: "Accueil" },
   { name: "Avis", href: "/feedback", icon: "message", section: "Accueil" },
   { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
   { name: "Attributions", href: "/attributions", icon: "assign", section: "Pédagogie" },
