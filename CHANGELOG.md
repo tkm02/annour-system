@@ -4,6 +4,19 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — formateurs et réservations de stand (lot 6 suite, 2026-12-04)
+- Formateurs : **import CSV / Excel** (aperçu des lignes valides, erreurs et doublons, puis confirmation), modèle de
+  fichier, modification (titre, module, email), titre et module à la création. Adresses `/scientific/formateurs/{id}`.
+- Page **Stands** (menu Accueil, admin et super_admin) : compteurs, filtres, fiche de réservation, validation avec
+  numéros de stand, refus motivé, accompagnants, badges supplémentaires (super_admin seul), export Excel.
+- Badges et diplômes : onglet **Exposants** (badge du titulaire avec logo + badges non nominatifs ; certificat de
+  participation) ; formateurs avec titre et module ; regroupement par module ou par stand.
+- **Nécessite le Backend** de la branche `feature/formateurs-stands` (déployer l'API d'abord).
+
+### Corrigé
+- Badges et diplômes : les onglets Comité et Visiteurs chargent toutes les fiches (`/admin/co/participations` et
+  `/visiteurs` renvoient `{ total, data }`) ; guillemets d'un nom d'enseigne ou de module liés au texte.
+
 ### Ajouté — badges et diplômes par profil, design v5 (lot 6, 2026-12-04)
 - `/badges` : Séminaristes, Pépinière, Comité (fiches CO **validées** de l'édition, et non plus l'archive 2025),
   Formateurs, Visiteurs (inscrits numérotés + série de badges vierges). Planches A4 de 4 badges, verso en miroir,

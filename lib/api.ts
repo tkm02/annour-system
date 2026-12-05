@@ -1238,15 +1238,111 @@ export interface Formateur {
   nom: string;
   prenoms: string;
   contact: string;
+  /** Lot 6 : titre (Dr, Imam…), module enseigné, email, photo (facultatifs) */
+  titre?: string | null;
+  module?: string | null;
+  email?: string | null;
+  photo_url?: string | null;
   created_at: string;
+}
+
+export interface FormateurSaisie {
+  nom: string;
+  prenoms: string;
+  contact: string;
+  titre?: string | null;
+  module?: string | null;
+  email?: string | null;
+}
+
+/** Rapport d'import de formateurs (aperçu ou confirmation) */
+export interface RapportImportFormateurs {
+  total: number;
+  valides: Array<{ ligne: number; nom: string; prenoms: string; telephone: string; titre: string | null; module: string | null; email: string | null }>;
+  erreurs: Array<{ ligne: number; messages: string[] }>;
+  doublons: Array<{ ligne: number; nom: string; motif: string }>;
+  confirme: boolean;
+  crees: number;
 }
 
 export const formateursApi = {
   list: () => apiRequest<{ total: number; data: Formateur[] }>("/scientific/formateurs"),
-  create: (data: { nom: string; prenoms: string; contact: string }) =>
+  create: (data: FormateurSaisie) =>
     apiRequest<Formateur>("/scientific/Ajouter-formateur", { method: "POST", body: JSON.stringify(data) }),
-  get: (id: string) => apiRequest<Formateur>(`/scientific/${encodeURIComponent(id)}`),
-  delete: (id: string) => apiRequest<{ message: string }>(`/scientific/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  get: (id: string) => apiRequest<Formateur>(`/scientific/formateurs/${encodeURIComponent(id)}`),
+  /** Champs envoyés seulement ; titre, module ou email vides = effacés */
+  update: (id: string, data: Partial<FormateurSaisie>) =>
+    apiRequest<Formateur>(`/scientific/formateurs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id: string) =>
+    apiRequest<{ message: string }>(`/scientific/formateurs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  /** Import CSV / Excel : `confirmer = false` → aperçu sans enregistrement */
+  importer: (fichier: File, confirmer: boolean) => {
+    const form = new FormData();
+    form.append("fichier", fichier);
+    return apiRequest<RapportImportFormateurs>(`/scientific/formateurs/import${toQuery({ confirmer })}`, {
+      method: "POST",
+      body: form,
+    });
+  },
+  modele: () => apiBlob("/scientific/formateurs/modele.xlsx"),
+};
+
+// ✅ RÉSERVATIONS DE STAND (lot 6) : admin et super_admin ; badges supplémentaires : super_admin seul
+export type StatutReservationStand = "en_attente" | "validee" | "refusee";
+
+export interface ReservationStand {
+  id: string;
+  reference: string;
+  nom_prenoms: string;
+  entreprise: string;
+  domaine: string;
+  domaine_precision: string | null;
+  telephone: string;
+  email: string | null;
+  nb_stands: number;
+  nb_accompagnants: number;
+  description: string;
+  electricite: boolean;
+  logo_url: string | null;
+  statut: StatutReservationStand;
+  stands_attribues: string[];
+  badges_supplementaires: number;
+  motif_refus: string | null;
+  decision_par: string | null;
+  decision_at: string | null;
+  created_at: string;
+}
+
+export interface FiltresStands {
+  statut?: StatutReservationStand;
+  domaine?: string;
+  q?: string;
+}
+
+export const standsApi = {
+  list: (params: FiltresStands & { skip?: number; limit?: number } = {}) =>
+    apiRequest<{ total: number; data: ReservationStand[] }>(`/admin/stands${toQuery({ ...params })}`),
+  get: (id: string) => apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}`),
+  valider: (id: string, stands: string[]) =>
+    apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}/valider`, {
+      method: "POST",
+      body: JSON.stringify({ stands }),
+    }),
+  refuser: (id: string, motif: string) =>
+    apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}/refuser`, {
+      method: "POST",
+      body: JSON.stringify({ motif }),
+    }),
+  corriger: (id: string, data: Partial<Pick<ReservationStand, "nom_prenoms" | "entreprise" | "telephone" | "email" | "nb_accompagnants" | "electricite">>) =>
+    apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  /** super_admin seul (l'API refuse les autres rôles) */
+  badgesSupplementaires: (id: string, nombre: number) =>
+    apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}/badges`, {
+      method: "PATCH",
+      body: JSON.stringify({ badges_supplementaires: nombre }),
+    }),
+  exporter: (params: FiltresStands & { format?: "xlsx" | "csv" } = {}) =>
+    apiBlob(`/admin/stands/export${toQuery({ ...params })}`),
 };
 
 // ✅ BULLETINS (F-A4) : liste paginée et recalcul
@@ -1618,6 +1714,7 @@ export default {
   adminApi,
   visiteursApi,
   formateursApi,
+  standsApi,
   bulletinsApi,
   paymentsApi,
   financeApi,

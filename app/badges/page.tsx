@@ -17,10 +17,10 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
-import { formateursApi, recensementCoApi, scientificApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
+import { formateursApi, recensementCoApi, scientificApi, standsApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
 import {
-  badgeFormateur, badgeMembreCO, badgeSeminariste, badgesVisiteursVierges, badgeVisiteur, codeEditionAnnee, estPepiniere,
-  nomFichier, type BadgeDonnees,
+  badgeFormateur, badgeMembreCO, badgesExposant, badgeSeminariste, badgesVisiteursVierges, badgeVisiteur, codeEditionAnnee,
+  estPepiniere, nomFichier, numerosStand, type BadgeDonnees,
 } from "@/lib/documents/donnees"
 import { genererBadges, telecharger, type Etape } from "@/lib/documents/generer"
 import { toutesLesPages } from "@/lib/documents/sources"
@@ -39,6 +39,7 @@ const NOTES = [
 const chargerSeminaristes = async () => (await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[]
 const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
+const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))
 const chargerVisiteurs = () => toutesLesPages((skip, limit) => visiteursApi.list(skip / limit + 1, limit))
 
 async function genererAvecAvertissements(liste: BadgeDonnees[], options: { intercalaires: boolean; etape: (e: Etape) => void }) {
@@ -55,6 +56,11 @@ const CRITERES_SEM: Critere[] = [
   { id: "dortoir", libelle: "Dortoir", tous: "Tous les dortoirs" },
 ]
 const CRITERES_PEP: Critere[] = [{ id: "dortoir", libelle: "Dortoir", tous: "Tous les dortoirs" }]
+const CRITERES_FORMATEURS: Critere[] = [{ id: "module", libelle: "Module", tous: "Tous les modules" }]
+const CRITERES_EXPOSANTS: Critere[] = [
+  { id: "stand", libelle: "Stand", tous: "Tous les stands" },
+  { id: "type", libelle: "Badge", tous: "Tous les badges" },
+]
 const CRITERES_CO: Critere[] = [
   { id: "commission", libelle: "Commission", tous: "Toutes les commissions" },
   { id: "qualite", libelle: "Qualité", tous: "Toutes les qualités" },
@@ -67,6 +73,7 @@ export default function BadgesPage() {
   const co = useListe(chargerCO, "Impossible de charger les fiches CO validées.")
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
   const visiteurs = useListe(chargerVisiteurs, "Impossible de charger les visiteurs.")
+  const stands = useListe(chargerStandsValides, "Impossible de charger les réservations de stand validées.")
 
   const [lignesSem, lignesPep] = useMemo(() => {
     const sem: LigneDocument<BadgeDonnees>[] = []
@@ -89,8 +96,14 @@ export default function BadgesPage() {
 
   const lignesFormateurs = useMemo(() => formateurs.donnees.map((f: Formateur) => {
     const donnees = badgeFormateur(f, edition)
-    return { donnees, identifiant: donnees.identifiant, criteres: {} }
+    return { donnees, identifiant: donnees.identifiant, criteres: { module: f.module ?? "" } }
   }), [formateurs.donnees, edition])
+
+  // exposants : badge du titulaire puis badges non nominatifs (accompagnants + supplémentaires)
+  const lignesExposants = useMemo(() => stands.donnees.flatMap((r) => badgesExposant(r, edition).map((donnees, i) => ({
+    donnees, identifiant: donnees.identifiant,
+    criteres: { stand: numerosStand(r), type: i === 0 ? "Titulaire" : "Non nominatif" },
+  }))), [stands.donnees, edition])
 
   // numéros des visiteurs nominatifs : ordre d'inscription (001, 002…)
   const lignesVisiteurs = useMemo(() => [...visiteurs.donnees]
@@ -115,6 +128,7 @@ export default function BadgesPage() {
           <TabsTrigger value="pepiniere">Pépinière ({lignesPep.length})</TabsTrigger>
           <TabsTrigger value="co">Comité ({lignesCO.length})</TabsTrigger>
           <TabsTrigger value="formateurs">Formateurs ({lignesFormateurs.length})</TabsTrigger>
+          <TabsTrigger value="exposants">Exposants ({lignesExposants.length})</TabsTrigger>
           <TabsTrigger value="visiteurs">Visiteurs ({lignesVisiteurs.length})</TabsTrigger>
         </TabsList>
 
@@ -137,9 +151,15 @@ export default function BadgesPage() {
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
-            description="Formateurs enregistrés (nom et prénoms ; le module et la photo viendront avec l'import des formateurs)."
+            description="Formateurs de l'édition : titre, module enseigné (tuile) et photo si elle est enregistrée."
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
-            criteres={[]} />
+            criteres={CRITERES_FORMATEURS} />
+        </TabsContent>
+        <TabsContent value="exposants">
+          <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
+            description="Réservations de stand validées : un badge au nom du titulaire (avec le logo) puis un badge « Exposant » par accompagnant et par badge supplémentaire."
+            lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
+            criteres={CRITERES_EXPOSANTS} />
         </TabsContent>
         <TabsContent value="visiteurs" className="space-y-6">
           <ImpressionDocuments {...commun} titre="Visiteurs inscrits" nomProfil="visiteurs"

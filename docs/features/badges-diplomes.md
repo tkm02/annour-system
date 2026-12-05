@@ -6,8 +6,10 @@ Plan et décisions : `docs/taf/05_BADGES_DIPLOMES_PLAN.md` (dossier de travail).
 ## Écrans
 | Page | Rôles | Profils | Source des données |
 |---|---|---|---|
-| `/badges` | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Visiteurs (inscrits + vierges numérotés) | `GET /scientific/seminaristes` (édition courante), `GET /admin/co/participations?statut=validee`, `GET /scientific/formateurs`, `GET /visiteurs` |
-| `/certificats` (« Diplômes et certificats ») | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs | mêmes sources |
+| `/badges` | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Exposants, Visiteurs (inscrits + vierges numérotés) | `GET /scientific/seminaristes` (édition courante), `GET /admin/co/participations?statut=validee`, `GET /scientific/formateurs`, `GET /admin/stands?statut=validee`, `GET /visiteurs` |
+| `/certificats` (« Diplômes et certificats ») | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Exposants | mêmes sources |
+| `/formateurs` | super_admin, admin, scientifique | ajout, **import CSV / Excel** (aperçu puis confirmation, modèle téléchargeable), modification (titre, module, email) | `/scientific/formateurs*` |
+| `/stands` | super_admin, admin | réservations de stand : validation (numéros), refus (motif), accompagnants, badges supplémentaires (**super_admin**), export | `/admin/stands*` |
 | `/badges/anciens`, `/certificats/anciens` | super_admin, admin | anciens gabarits (dont attestations des donateurs) | inchangés, conservés pendant la recette |
 
 Chaque onglet : recherche, filtres (niveau, dortoir, commission, qualité), sélection, regroupement, **aperçu du PDF
@@ -20,6 +22,8 @@ ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : 
 - **Niveaux** : libellés du système, couleurs dérivées du logo (`lib/niveaux.ts`, partagé avec Attributions).
 - **QR** : matricule (séminaristes, Pépinière) ; `CO-{EDITION}-{6}` (identique à la référence de l'API),
   `FORM-…`, `VIS-{EDITION}-{n°}` (refusés par la PWA avec un message).
+- **Formateur** : titre devant les prénoms (« Dr Moussa »), tuile « Module », photo si enregistrée ; certificat « formateur du module « … » ».
+- **Exposant** (réservation validée) : 1 badge au nom du titulaire puis `nb_accompagnants` + `badges_supplementaires` badges « Exposant » sans nom, numérotés (`EXP-{EDITION}-{réf}-{n}`) ; logo posé **entier** sur fond blanc dans le cadre photo ; certificat de participation du titulaire.
 - **Visiteur** nominatif : numéro (ordre d'inscription), nom, prénoms ; vierge : numéro seul.
 - **Textes d'édition** : variables `NEXT_PUBLIC_EDITION_*` (`docs/ENVIRONMENTS.md`) ; génération refusée si une
   variable obligatoire manque ou si une édition archivée est consultée.
@@ -34,6 +38,6 @@ ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : 
 
 ## Code
 `lib/documents/` : `mise-en-page.ts` (dimensions, positions), `donnees.ts` (API → données), `badges.ts`,
-`diplomes.ts`, `dessin.ts` (jsPDF), `polices.ts`, `images.ts` (photos en JPEG recadré), `generer.ts` (navigateur).
+`diplomes.ts`, `dessin.ts` (jsPDF), `polices.ts`, `images.ts` (photos en JPEG recadré, logos entiers, cache par adresse), `sources.ts` (listes `{total, data}` complètes), `generer.ts` (navigateur). Règles des stands : `lib/stands.ts` (tests `tests/stands.test.mjs`).
 Fonds neutres : `public/documents/fonds/` (JPEG 300 dpi, générés par `moteur-fonds.js` du pack avec
 `neutre=1&verification=0`) ; polices : `public/documents/fonts/` (OFL). Tests : `tests/documents.test.mjs`.

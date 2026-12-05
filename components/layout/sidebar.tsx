@@ -23,6 +23,7 @@ import {
   PanelLeftOpen,
   Settings,
   Stethoscope,
+  Store,
   TrendingDown,
   TrendingUp,
   UserCheck,
@@ -55,6 +56,7 @@ export const NAV_ICONS: Record<IconName, LucideIcon> = {
   visitor: UserCheck,
   stethoscope: Stethoscope,
   census: ClipboardCheck,
+  store: Store,
 };
 
 interface SidebarProps {

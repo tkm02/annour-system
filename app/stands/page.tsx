@@ -1,0 +1,307 @@
+"use client"
+
+// Réservations de stand (lot 6) : demandes reçues par le formulaire public, validées (numéros de stand) ou refusées
+// (motif). Badges non nominatifs supplémentaires : super_admin seul (l'API refuse les autres rôles).
+import type React from "react"
+import { useCallback, useMemo, useState } from "react"
+import { Check, Download, Loader2, Store, X } from "lucide-react"
+import { toast } from "sonner"
+
+import { DataTable, type Column } from "@/components/common/data-table"
+import Field from "@/components/common/field"
+import { FilterBar } from "@/components/common/filter-bar"
+import { PageHeader } from "@/components/common/page-header"
+import { EmptyState, errorText } from "@/components/common/states"
+import { StatusBadge } from "@/components/common/status-badge"
+import DashboardLayout from "@/components/layout/dashboard-layout"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useListe } from "@/hooks/use-liste"
+import { standsApi, type ReservationStand } from "@/lib/api"
+import { telecharger } from "@/lib/documents/generer"
+import { toutesLesPages } from "@/lib/documents/sources"
+import { formatDate } from "@/lib/format"
+import { canManageAccess } from "@/lib/roles"
+import { analyserNumerosStand, BADGES_SUPPLEMENTAIRES_MAX, badgesPrevus, STATUTS_STAND, totauxStands, type StatutStand } from "@/lib/stands"
+import { countLabel, matchesSearch } from "@/lib/table"
+
+const TOUS = "tous"
+const chargerReservations = () => toutesLesPages((skip, limit) => standsApi.list({ skip, limit }))
+
+function Compteur({ libelle, valeur }: { libelle: string; valeur: React.ReactNode }) {
+  return (
+    <Card className="gap-1 py-4">
+      <CardContent className="px-4">
+        <p className="text-xs text-muted-foreground">{libelle}</p>
+        <p className="text-2xl font-semibold tabular-nums">{valeur}</p>
+      </CardContent>
+    </Card>
+  )
+}
+
+export default function StandsPage() {
+  const { user } = useAuth()
+  const superAdmin = canManageAccess(user?.role)
+  const liste = useListe(chargerReservations, "Impossible de charger les réservations de stand.")
+  const [modifiees, setModifiees] = useState<Record<string, ReservationStand>>({})
+  const [recherche, setRecherche] = useState("")
+  const requete = useDebouncedValue(recherche)
+  const [statut, setStatut] = useState<string>(TOUS)
+  const [domaine, setDomaine] = useState<string>(TOUS)
+  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [exportEnCours, setExportEnCours] = useState(false)
+
+  const reservations = useMemo(() => liste.donnees.map((r) => modifiees[r.id] ?? r), [liste.donnees, modifiees])
+  const mettreAJour = useCallback((r: ReservationStand) => setModifiees((m) => ({ ...m, [r.id]: r })), [])
+  const totaux = totauxStands(reservations)
+  const domaines = useMemo(() => [...new Set(reservations.map((r) => r.domaine))].sort((a, b) => a.localeCompare(b, "fr")), [reservations])
+  const filtrees = useMemo(() => reservations.filter((r) =>
+    (statut === TOUS || r.statut === statut) && (domaine === TOUS || r.domaine === domaine) &&
+    matchesSearch(requete, [r.reference, r.nom_prenoms, r.entreprise, r.telephone, r.stands_attribues.join(" ")])
+  ), [reservations, statut, domaine, requete])
+  const selection = reservations.find((r) => r.id === ouverte) ?? null
+
+  const exporter = async () => {
+    setExportEnCours(true)
+    try {
+      const { blob, filename } = await standsApi.exporter({ format: "xlsx" })
+      telecharger(blob, filename ?? "reservations-stands.xlsx")
+    } catch (e) {
+      toast.error(errorText(e, "Export impossible"))
+    } finally {
+      setExportEnCours(false)
+    }
+  }
+
+  const colonnes: Column<ReservationStand>[] = [
+    {
+      id: "exposant", header: "Exposant", sortValue: (r) => r.entreprise,
+      cell: (r) => (
+        <div className="min-w-0">
+          <div className="font-medium">{r.entreprise}</div>
+          <div className="text-sm text-muted-foreground">{r.nom_prenoms}</div>
+        </div>
+      ),
+    },
+    { id: "reference", header: "Référence", hideBelow: "lg", sortValue: (r) => r.reference, cell: (r) => <span className="font-mono text-xs">{r.reference}</span> },
+    { id: "domaine", header: "Domaine", hideBelow: "md", sortValue: (r) => r.domaine, cell: (r) => r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine },
+    {
+      id: "stands", header: "Stands", sortValue: (r) => r.stands_attribues.join(",") || "~",
+      cell: (r) => r.stands_attribues.length ? <span className="font-medium">{r.stands_attribues.join(", ")}</span> : <span className="text-muted-foreground">{r.nb_stands} demandé{r.nb_stands > 1 ? "s" : ""}</span>,
+    },
+    { id: "badges", header: "Badges", hideBelow: "sm", sortValue: (r) => badgesPrevus(r), cell: (r) => badgesPrevus(r) },
+    { id: "electricite", header: "Électricité", hideBelow: "lg", sortValue: (r) => (r.electricite ? 1 : 0), cell: (r) => (r.electricite ? "Oui" : "Non") },
+    { id: "statut", header: "Statut", sortValue: (r) => r.statut, cell: (r) => <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge> },
+    { id: "date", header: "Reçue le", hideBelow: "xl", sortValue: (r) => r.created_at, cell: (r) => formatDate(r.created_at) },
+    {
+      id: "actions", header: <span className="sr-only">Actions</span>, align: "right",
+      cell: (r) => <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Ouvrir</Button>,
+    },
+  ]
+
+  const filtresActifs = [
+    ...(statut !== TOUS ? [{ label: `Statut : ${STATUTS_STAND[statut as StatutStand].libelle}`, onRemove: () => setStatut(TOUS) }] : []),
+    ...(domaine !== TOUS ? [{ label: `Domaine : ${domaine}`, onRemove: () => setDomaine(TOUS) }] : []),
+  ]
+
+  return (
+    <DashboardLayout>
+      <PageHeader
+        title="Réservations de stand"
+        description="Demandes reçues par le formulaire du site : validation avec numéros de stand, ou refus motivé. Un email est envoyé à l'exposant quand il a donné son adresse."
+        actions={
+          <Button variant="outline" onClick={exporter} disabled={exportEnCours}>
+            {exportEnCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+            Exporter (Excel)
+          </Button>
+        }
+      />
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Compteur libelle="Demandes" valeur={totaux.demandes} />
+        <Compteur libelle="En attente" valeur={totaux.enAttente} />
+        <Compteur libelle="Validées" valeur={totaux.validees} />
+        <Compteur libelle="Stands attribués / demandés" valeur={`${totaux.standsAttribues} / ${totaux.standsDemandes}`} />
+      </div>
+      <FilterBar
+        search={recherche}
+        onSearchChange={setRecherche}
+        searchLabel="Rechercher une réservation"
+        searchPlaceholder="Exposant, entreprise, référence, téléphone ou stand…"
+        filters={
+          <>
+            <Select value={statut} onValueChange={setStatut}>
+              <SelectTrigger className="w-full bg-card sm:w-44" aria-label="Filtrer par statut"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les statuts</SelectItem>
+                {(Object.keys(STATUTS_STAND) as StatutStand[]).map((s) => <SelectItem key={s} value={s}>{STATUTS_STAND[s].libelle}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={domaine} onValueChange={setDomaine}>
+              <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Filtrer par domaine"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Tous les domaines</SelectItem>
+                {domaines.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
+        }
+        activeFilters={filtresActifs}
+        onReset={() => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS) }}
+        count={reservations.length ? countLabel(filtrees.length, reservations.length, "réservation", "réservations") : undefined}
+      />
+      <DataTable
+        caption="Réservations de stand"
+        columns={colonnes}
+        rows={filtrees}
+        getRowKey={(r) => r.id}
+        loading={liste.chargement}
+        error={liste.erreur}
+        onRetry={liste.recharger}
+        pageSize={25}
+        empty={<EmptyState icon={Store} title="Aucune réservation" message="Aucune demande de stand ne correspond, ou le formulaire n'a pas encore reçu de demande." />}
+      />
+      {selection && (
+        <FicheReservation key={selection.id} reservation={selection} superAdmin={superAdmin}
+          onFermer={() => setOuverte(null)} onMiseAJour={mettreAJour} />
+      )}
+    </DashboardLayout>
+  )
+}
+
+function Ligne({ libelle, children }: { libelle: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[9rem_1fr] gap-2 py-1 text-sm">
+      <dt className="text-muted-foreground">{libelle}</dt>
+      <dd className="min-w-0 break-words">{children}</dd>
+    </div>
+  )
+}
+
+/** Détail d'une réservation et décisions. */
+function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }: {
+  reservation: ReservationStand
+  superAdmin: boolean
+  onFermer: () => void
+  onMiseAJour: (r: ReservationStand) => void
+}) {
+  const [numeros, setNumeros] = useState(r.stands_attribues.join(", "))
+  const [motif, setMotif] = useState(r.motif_refus ?? "")
+  const [supplementaires, setSupplementaires] = useState(String(r.badges_supplementaires))
+  const [accompagnants, setAccompagnants] = useState(String(r.nb_accompagnants))
+  const [erreurs, setErreurs] = useState<Record<string, string>>({})
+  const [enCours, setEnCours] = useState<string | null>(null)
+
+  const agir = async (action: string, appel: () => Promise<ReservationStand>, succes: string) => {
+    setEnCours(action)
+    setErreurs({})
+    try {
+      onMiseAJour(await appel())
+      toast.success(succes)
+    } catch (e) {
+      setErreurs({ [action]: errorText(e, "Action impossible") })
+    } finally {
+      setEnCours(null)
+    }
+  }
+
+  const valider = () => {
+    const { numeros: liste, erreur } = analyserNumerosStand(numeros, r.nb_stands)
+    if (erreur) return setErreurs({ valider: erreur })
+    agir("valider", () => standsApi.valider(r.id, liste), r.email ? "Réservation validée, email envoyé" : "Réservation validée")
+  }
+  const refuser = () => {
+    if (motif.trim().length < 5) return setErreurs({ refuser: "Motif obligatoire (5 caractères au moins)." })
+    agir("refuser", () => standsApi.refuser(r.id, motif.trim()), r.email ? "Réservation refusée, email envoyé" : "Réservation refusée")
+  }
+  const corrigerAccompagnants = () => {
+    const n = Number(accompagnants)
+    if (!Number.isInteger(n) || n < 0 || n > 10) return setErreurs({ accompagnants: "Entre 0 et 10 personnes." })
+    agir("accompagnants", () => standsApi.corriger(r.id, { nb_accompagnants: n }), "Nombre d'accompagnants enregistré")
+  }
+  const enregistrerSupplementaires = () => {
+    const n = Number(supplementaires)
+    if (!Number.isInteger(n) || n < 0 || n > BADGES_SUPPLEMENTAIRES_MAX) {
+      return setErreurs({ supplementaires: `Entre 0 et ${BADGES_SUPPLEMENTAIRES_MAX} badges.` })
+    }
+    agir("supplementaires", () => standsApi.badgesSupplementaires(r.id, n), "Badges supplémentaires enregistrés")
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer() }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{r.entreprise}</DialogTitle>
+          <DialogDescription>
+            <span className="font-mono">{r.reference}</span> · reçue le {formatDate(r.created_at)} ·{" "}
+            <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge>
+          </DialogDescription>
+        </DialogHeader>
+
+        <dl>
+          <Ligne libelle="Titulaire">{r.nom_prenoms}</Ligne>
+          <Ligne libelle="Téléphone">{r.telephone}</Ligne>
+          <Ligne libelle="Email">{r.email || "—"}</Ligne>
+          <Ligne libelle="Domaine">{r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine}</Ligne>
+          <Ligne libelle="Stands demandés">{r.nb_stands}</Ligne>
+          <Ligne libelle="Électricité">{r.electricite ? "Oui" : "Non"}</Ligne>
+          <Ligne libelle="Description">{r.description}</Ligne>
+          <Ligne libelle="Logo">
+            {r.logo_url ? <a className="text-primary underline" href={r.logo_url} target="_blank" rel="noreferrer noopener">Voir le logo</a> : "Non fourni"}
+          </Ligne>
+          <Ligne libelle="Badges prévus">
+            {badgesPrevus(r)} (titulaire + {r.nb_accompagnants} accompagnant{r.nb_accompagnants > 1 ? "s" : ""}
+            {r.badges_supplementaires ? ` + ${r.badges_supplementaires} supplémentaire${r.badges_supplementaires > 1 ? "s" : ""}` : ""})
+          </Ligne>
+          {r.decision_par && <Ligne libelle="Décision">{r.decision_par}{r.decision_at ? `, le ${formatDate(r.decision_at)}` : ""}</Ligne>}
+          {r.motif_refus && <Ligne libelle="Motif du refus">{r.motif_refus}</Ligne>}
+        </dl>
+
+        <div className="space-y-4 border-t border-border pt-4">
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+            <Field id="stand-numeros" label={`Numéros de stand (${r.nb_stands} au plus)`} error={erreurs.valider} hint="Séparés par des virgules, ex. A12, A13">
+              {(p) => <Input {...p} value={numeros} onChange={(e) => setNumeros(e.target.value)} />}
+            </Field>
+            <Button onClick={valider} disabled={!!enCours}>
+              {enCours === "valider" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
+              {r.statut === "validee" ? "Modifier les stands" : "Valider"}
+            </Button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+            <Field id="stand-motif" label="Motif du refus" error={erreurs.refuser} hint="Communiqué à l'exposant par email s'il a donné son adresse">
+              {(p) => <Textarea {...p} rows={2} maxLength={300} value={motif} onChange={(e) => setMotif(e.target.value)} />}
+            </Field>
+            <Button variant="destructive" onClick={refuser} disabled={!!enCours}>
+              {enCours === "refuser" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <X aria-hidden="true" />}
+              Refuser
+            </Button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+            <Field id="stand-accompagnants" label="Personnes accompagnant le titulaire" error={erreurs.accompagnants}>
+              {(p) => <Input {...p} type="number" min={0} max={10} value={accompagnants} onChange={(e) => setAccompagnants(e.target.value)} />}
+            </Field>
+            <Button variant="outline" onClick={corrigerAccompagnants} disabled={!!enCours}>Enregistrer</Button>
+          </div>
+          {superAdmin && (
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field id="stand-supplementaires" label="Badges non nominatifs supplémentaires (super administrateur)" error={erreurs.supplementaires}
+                hint={`0 à ${BADGES_SUPPLEMENTAIRES_MAX}, en plus des accompagnants`}>
+                {(p) => <Input {...p} type="number" min={0} max={BADGES_SUPPLEMENTAIRES_MAX} value={supplementaires} onChange={(e) => setSupplementaires(e.target.value)} />}
+              </Field>
+              <Button variant="outline" onClick={enregistrerSupplementaires} disabled={!!enCours}>Enregistrer</Button>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onFermer}>Fermer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -11,6 +11,12 @@ export function urlPhotoOptimisee(url: string): string {
   return url.replace("/upload/", `/upload/f_jpg,q_85,c_fill,g_face,w_${PHOTO.largeur},h_${PHOTO.hauteur}/`)
 }
 
+/** URL Cloudinary d'un logo : JPEG sans recadrage (le logo est posé entier dans le cadre). */
+export function urlLogoOptimisee(url: string): string {
+  if (!/^https:\/\/res\.cloudinary\.com\//.test(url) || !url.includes("/upload/")) return url
+  return url.replace("/upload/", `/upload/f_jpg,q_90,c_limit,w_${PHOTO.largeur * 2},h_${PHOTO.hauteur * 2}/`)
+}
+
 /** Lit un fichier servi par le back-office en data URL. */
 export async function fichierEnDataUrl(url: string): Promise<string> {
   const reponse = await fetch(url)
@@ -24,8 +30,11 @@ export async function fichierEnDataUrl(url: string): Promise<string> {
   })
 }
 
-/** Photo en data URL JPEG recadrée « cover », ou null si elle ne peut pas être chargée. */
-export function photoEnJpeg(url: string): Promise<string | null> {
+/**
+ * Photo en data URL JPEG au format du cadre photo, ou null si elle ne peut pas être chargée.
+ * « cover » : recadrée (photo d'identité) ; « contain » : image entière sur fond blanc (logo).
+ */
+export function photoEnJpeg(url: string, mode: "cover" | "contain" = "cover"): Promise<string | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.crossOrigin = "anonymous"
@@ -36,7 +45,8 @@ export function photoEnJpeg(url: string): Promise<string | null> {
         canvas.height = PHOTO.hauteur
         const ctx = canvas.getContext("2d")
         if (!ctx || !image.naturalWidth) return resolve(null)
-        const k = Math.max(PHOTO.largeur / image.naturalWidth, PHOTO.hauteur / image.naturalHeight)
+        const ajuste = mode === "contain" ? Math.min : Math.max
+        const k = ajuste(PHOTO.largeur / image.naturalWidth, PHOTO.hauteur / image.naturalHeight)
         const l = image.naturalWidth * k
         const h = image.naturalHeight * k
         ctx.fillStyle = "#FFFFFF"
@@ -48,7 +58,7 @@ export function photoEnJpeg(url: string): Promise<string | null> {
       }
     }
     image.onerror = () => resolve(null)
-    image.src = urlPhotoOptimisee(url)
+    image.src = mode === "contain" ? urlLogoOptimisee(url) : urlPhotoOptimisee(url)
   })
 }
 
@@ -57,18 +67,22 @@ export function photoEnJpeg(url: string): Promise<string | null> {
  * Renvoie les photos par clé et les clés dont la photo existe mais n'a pas pu être lue.
  */
 export async function chargerPhotos(
-  liste: ReadonlyArray<{ cle: string; photoUrl?: string | null }>,
+  liste: ReadonlyArray<{ cle: string; photoUrl?: string | null; photoMode?: "cover" | "contain" }>,
   progression?: (faits: number, total: number) => void,
 ): Promise<{ photos: Map<string, string | null>; illisibles: string[] }> {
   const photos = new Map<string, string | null>()
   const illisibles: string[] = []
   const aCharger = liste.filter((p) => p.photoUrl)
+  // même image pour plusieurs badges (logo d'un stand) : un seul téléchargement
+  const cache = new Map<string, Promise<string | null>>()
   let suivant = 0
   let faits = 0
   const travailleur = async () => {
     while (suivant < aCharger.length) {
       const p = aCharger[suivant++]
-      const data = await photoEnJpeg(p.photoUrl as string)
+      const cle = `${p.photoMode ?? "cover"}|${p.photoUrl}`
+      if (!cache.has(cle)) cache.set(cle, photoEnJpeg(p.photoUrl as string, p.photoMode))
+      const data = await (cache.get(cle) as Promise<string | null>)
       photos.set(p.cle, data)
       if (!data) illisibles.push(p.cle)
       progression?.(++faits, aCharger.length)
