@@ -1,0 +1,79 @@
+// Chargement des images des badges dans le navigateur : fonds (JPEG statiques) et photos converties en JPEG
+// recadré (jsPDF ne lit pas le WebP ; une photo réduite garde le PDF léger). Une photo illisible donne `null`
+// (silhouette) et est signalée, sans bloquer la génération.
+
+/** Taille des photos intégrées (ratio du cadre photo 30,8 × 40,8 mm). */
+export const PHOTO = { largeur: 400, hauteur: 530 } as const
+
+/** URL Cloudinary transformée (JPEG, recadrage sur le visage) ; autre URL : inchangée. */
+export function urlPhotoOptimisee(url: string): string {
+  if (!/^https:\/\/res\.cloudinary\.com\//.test(url) || !url.includes("/upload/")) return url
+  return url.replace("/upload/", `/upload/f_jpg,q_85,c_fill,g_face,w_${PHOTO.largeur},h_${PHOTO.hauteur}/`)
+}
+
+/** Lit un fichier servi par le back-office en data URL. */
+export async function fichierEnDataUrl(url: string): Promise<string> {
+  const reponse = await fetch(url)
+  if (!reponse.ok) throw new Error(`Fichier introuvable : ${url} (${reponse.status})`)
+  const blob = await reponse.blob()
+  return new Promise((resolve, reject) => {
+    const lecteur = new FileReader()
+    lecteur.onload = () => resolve(String(lecteur.result))
+    lecteur.onerror = () => reject(lecteur.error)
+    lecteur.readAsDataURL(blob)
+  })
+}
+
+/** Photo en data URL JPEG recadrée « cover », ou null si elle ne peut pas être chargée. */
+export function photoEnJpeg(url: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.crossOrigin = "anonymous"
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas")
+        canvas.width = PHOTO.largeur
+        canvas.height = PHOTO.hauteur
+        const ctx = canvas.getContext("2d")
+        if (!ctx || !image.naturalWidth) return resolve(null)
+        const k = Math.max(PHOTO.largeur / image.naturalWidth, PHOTO.hauteur / image.naturalHeight)
+        const l = image.naturalWidth * k
+        const h = image.naturalHeight * k
+        ctx.fillStyle = "#FFFFFF"
+        ctx.fillRect(0, 0, PHOTO.largeur, PHOTO.hauteur)
+        ctx.drawImage(image, (PHOTO.largeur - l) / 2, (PHOTO.hauteur - h) / 2, l, h)
+        resolve(canvas.toDataURL("image/jpeg", 0.85))
+      } catch {
+        resolve(null) // image « contaminée » (CORS) ou erreur de dessin
+      }
+    }
+    image.onerror = () => resolve(null)
+    image.src = urlPhotoOptimisee(url)
+  })
+}
+
+/**
+ * Photos de plusieurs personnes (6 téléchargements en parallèle au plus).
+ * Renvoie les photos par clé et les clés dont la photo existe mais n'a pas pu être lue.
+ */
+export async function chargerPhotos(
+  liste: ReadonlyArray<{ cle: string; photoUrl?: string | null }>,
+  progression?: (faits: number, total: number) => void,
+): Promise<{ photos: Map<string, string | null>; illisibles: string[] }> {
+  const photos = new Map<string, string | null>()
+  const illisibles: string[] = []
+  const aCharger = liste.filter((p) => p.photoUrl)
+  let suivant = 0
+  let faits = 0
+  const travailleur = async () => {
+    while (suivant < aCharger.length) {
+      const p = aCharger[suivant++]
+      const data = await photoEnJpeg(p.photoUrl as string)
+      photos.set(p.cle, data)
+      if (!data) illisibles.push(p.cle)
+      progression?.(++faits, aCharger.length)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, aCharger.length) }, travailleur))
+  return { photos, illisibles }
+}

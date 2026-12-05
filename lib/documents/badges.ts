@@ -1,0 +1,209 @@
+// Badges 100 × 145 mm (gabarit v5) posés à 96 % sur une planche A4 de 4 badges, recto puis verso en miroir.
+// Le fond (JPEG 300 dpi, fond perdu compris) porte tout ce qui est constant ; jsPDF pose les données de la personne et
+// les textes de l'édition aux coordonnées de la maquette (moteur-fonds.js). Plan : § 3.4 et § 3.5.
+import { jsPDF } from "jspdf"
+
+import { centre, GRIS, largeur, ligneComposite, melange, photoCouverture, police, qr, silhouette } from "./dessin"
+import type { BadgeDonnees, Tuile } from "./donnees"
+import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
+import { enregistrerPolices, type PolicesChargees } from "./polices"
+import { PROFILS, type Profil } from "./profils"
+
+/** Textes de l'édition imprimés sur les badges (lib/edition.ts). */
+export interface TextesBadge {
+  version: string
+  annee: string
+  dates: string
+  ville: string
+  telAccueil: string
+  site: string
+}
+
+/** Fonds (data URL JPEG) par clé : profil (`sem`, `co`…) ou `vis-vierge` au recto. */
+export interface FondsBadges {
+  recto: Partial<Record<string, string>>
+  verso: Partial<Record<string, string>>
+}
+
+export const cleFondRecto = (b: Pick<BadgeDonnees, "profil" | "vierge">) => (b.vierge ? "vis-vierge" : b.profil)
+
+/** Fonds nécessaires à une liste : [face, clé][] sans doublon. */
+export function fondsNecessaires(liste: readonly BadgeDonnees[]): Array<["recto" | "verso", string]> {
+  const cles = new Set<string>()
+  for (const b of liste) {
+    cles.add(`recto:${cleFondRecto(b)}`)
+    cles.add(`verso:${b.profil}`)
+  }
+  return [...cles].map((c) => c.split(":") as ["recto" | "verso", string])
+}
+
+/** Convertisseurs gabarit → feuille. */
+function repere(c: Cadre) {
+  return { X: (v: number) => c.x + c.k * v, Y: (v: number) => c.y + c.k * v, T: (v: number) => v * c.k }
+}
+
+function poserFond(doc: jsPDF, fond: string, alias: string, c: Cadre): void {
+  const r = rectFondBadge(c)
+  doc.addImage(fond, "JPEG", r.x, r.y, r.largeur, r.hauteur, alias, "FAST")
+}
+
+function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number, t: Tuile): void {
+  const { X, Y, T } = repere(c)
+  doc.setLineWidth(T(0.45))
+  doc.setDrawColor(melange(p.c2, 0.24))
+  doc.setFillColor(melange(p.c2, 0.05))
+  doc.roundedRect(X(x), Y(y), T(l), T(16.5), T(3), T(3), "FD")
+  const cx = X(x + l / 2)
+  police(doc, "Jakarta", "bold", T(2.3), GRIS)
+  centre(doc, t.libelle.toUpperCase(), cx, Y(y + 4.1), { cs: T(0.28) })
+  if (t.couleur) {
+    police(doc, "Jakarta", "extrabold", T(3.4), "#FFFFFF")
+    let taille = T(3.4)
+    while (largeur(doc, t.valeur) + T(6) > T(l - 2) && taille > T(2.4)) {
+      taille -= T(0.1)
+      doc.setFontSize(taille * (1 / 0.352778))
+    }
+    const lp = largeur(doc, t.valeur) + T(6)
+    doc.setFillColor(t.couleur)
+    doc.roundedRect(cx - lp / 2, Y(y + 6.2), lp, T(5), T(2.5), T(2.5), "F")
+    centre(doc, t.valeur, cx, Y(y + 9.9))
+  } else {
+    const taille = t.valeur.length > 22 ? 3.4 : 4
+    police(doc, "Jakarta", "extrabold", T(taille), p.c2)
+    const lignes: string[] = doc.splitTextToSize(t.valeur, T(l - 4)).slice(0, 2)
+    lignes.forEach((ligne, i) =>
+      centre(doc, ligne, cx, Y(y + 9.4 + i * taille * 1.12 - (lignes.length - 1) * taille * 0.5), { maxL: T(l - 3), taille: T(taille) }),
+    )
+  }
+}
+
+/** Recto d'un badge ; `photo` = data URL JPEG ou null (silhouette). */
+export function dessinerRecto(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: string, photo: string | null, ed: TextesBadge): void {
+  const p = PROFILS[b.profil]
+  const { X, Y, T } = repere(c)
+  poserFond(doc, fond, `fond-r-${cleFondRecto(b)}`, c)
+  // en-tête de l'édition
+  police(doc, "Jakarta", "extrabold", T(5.9), "#FFFFFF")
+  centre(doc, `AN-NOUR ${ed.version}`, X(50.2), Y(14), { cs: T(0.35) })
+  police(doc, "Jakarta", "normal", T(2.6), "#FFFFFF")
+  centre(doc, [ed.dates, ed.ville].filter(Boolean).join(" · "), X(50), Y(18.2), { maxL: T(60), taille: T(2.6) })
+
+  if (b.profil !== "vis") {
+    if (photo) photoCouverture(doc, photo, `photo-${b.cle}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
+    else silhouette(doc, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
+    police(doc, "Jakarta", "extrabold", T(7.2), p.c1)
+    centre(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2) })
+    police(doc, "Jakarta", "semibold", T(5), "#3A4657")
+    centre(doc, b.prenoms, X(50), Y(83.6), { maxL: T(88), taille: T(5) })
+    const n = b.tuiles.length
+    if (n) {
+      const espace = 2.6
+      const l = (86 - espace * (n - 1)) / n
+      b.tuiles.forEach((t, i) => tuile(doc, p, c, 7 + i * (l + espace), 90, l, t))
+    }
+    police(doc, "Mono", "normal", T(3.4), GRIS)
+    centre(doc, b.identifiant, X(50), Y(116), { cs: T(0.2) })
+    return
+  }
+  // visiteur : grand numéro (vierge) ou numéro + nom
+  if (b.vierge) {
+    police(doc, "Jakarta", "extrabold", T(22), p.c2)
+    centre(doc, b.numero ?? "", X(50), Y(86))
+    police(doc, "Mono", "normal", T(3.2), GRIS)
+    centre(doc, b.identifiant, X(50), Y(115))
+    return
+  }
+  police(doc, "Jakarta", "extrabold", T(15), p.c2)
+  centre(doc, b.numero ?? "", X(50), Y(60))
+  police(doc, "Jakarta", "extrabold", T(7), p.c1)
+  centre(doc, b.nom.toUpperCase(), X(50), Y(78), { maxL: T(88), taille: T(7) })
+  police(doc, "Jakarta", "semibold", T(5), "#3A4657")
+  centre(doc, b.prenoms, X(50), Y(84.4), { maxL: T(88), taille: T(5) })
+  police(doc, "Mono", "normal", T(3.4), GRIS)
+  centre(doc, b.identifiant, X(50), Y(116), { cs: T(0.2) })
+}
+
+/** Verso : QR code, identifiant, textes de l'édition (téléphone de l'accueil, ville). */
+export function dessinerVerso(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: string, ed: TextesBadge): void {
+  const p = PROFILS[b.profil]
+  const { X, Y, T } = repere(c)
+  poserFond(doc, fond, `fond-v-${b.profil}`, c)
+  police(doc, "Jakarta", "extrabold", T(4.9), p.c1)
+  centre(doc, `AN-NOUR ${ed.version} · ${ed.annee}`, X(50.2), Y(14.2), { cs: T(0.3) })
+  qr(doc, b.identifiant, X(28.5), Y(32.5), T(43))
+  police(doc, "Mono", "normal", T(3.9), p.c1)
+  centre(doc, b.identifiant, X(50), Y(84.6), { cs: T(0.15) })
+  ligneComposite(doc, [
+    { texte: "Accueil / urgences organisation : ", famille: "Jakarta", style: "normal", taille: T(2.7), couleur: GRIS },
+    { texte: ed.telAccueil, famille: "Jakarta", style: "bold", taille: T(2.7), couleur: p.c1 },
+  ], X(50), Y(119.4), T(84))
+  police(doc, "Jakarta", "normal", T(2.7), GRIS)
+  centre(doc, `Lieu : ${[ed.ville, ed.site].filter(Boolean).join(" · ")}`, X(50), Y(123.1), { maxL: T(84), taille: T(2.7) })
+}
+
+function traitsDeCoupe(doc: jsPDF): void {
+  doc.setDrawColor("#777777")
+  doc.setLineWidth(0.15)
+  for (const [x1, y1, x2, y2] of reperesDeCoupe()) doc.line(x1, y1, x2, y2)
+}
+
+/** Page de séparation d'un groupe, suivie d'une page blanche pour garder l'alignement recto-verso. */
+function intercalaire(doc: jsPDF, titre: string, nombre: number): void {
+  police(doc, "Jakarta", "extrabold", 9, "#143264")
+  centre(doc, titre, PLANCHE.largeur / 2, 140, { maxL: 180, taille: 9 })
+  police(doc, "Jakarta", "normal", 4, GRIS)
+  centre(doc, `${nombre} badge${nombre > 1 ? "s" : ""} — impression recto-verso, bord long, taille réelle (100 %)`, PLANCHE.largeur / 2, 150)
+  doc.addPage()
+}
+
+export interface OptionsPlanches {
+  /** Photos (data URL JPEG) par clé de badge */
+  photos?: ReadonlyMap<string, string | null>
+  /** Page de séparation avant chaque groupe (la liste doit être triée par groupe) */
+  intercalaires?: boolean
+}
+
+/** PDF A4 portrait : 4 badges par page, page verso en miroir après chaque page recto. */
+export function planchesBadges(
+  liste: readonly BadgeDonnees[], fonds: FondsBadges, polices: PolicesChargees, ed: TextesBadge, options: OptionsPlanches = {},
+): jsPDF {
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true })
+  enregistrerPolices(doc, polices)
+  const lots: Array<[string | null, BadgeDonnees[]]> = []
+  for (const b of liste) {
+    const g = options.intercalaires ? b.groupe ?? "" : null
+    const dernier = lots[lots.length - 1]
+    if (dernier && dernier[0] === g) dernier[1].push(b)
+    else lots.push([g, [b]])
+  }
+  const cadres = cadresPlanche()
+  let premiere = true
+  const nouvellePage = () => {
+    if (!premiere) doc.addPage()
+    premiere = false
+  }
+  for (const [groupe, badges] of lots) {
+    if (groupe !== null) {
+      nouvellePage()
+      intercalaire(doc, groupe || "Sans groupe", badges.length)
+    }
+    for (let k = 0; k < badges.length; k += 4) {
+      const page = badges.slice(k, k + 4)
+      nouvellePage()
+      page.forEach((b, i) => {
+        const fond = fonds.recto[cleFondRecto(b)]
+        if (!fond) throw new Error(`Fond recto manquant : ${cleFondRecto(b)}`)
+        dessinerRecto(doc, b, cadres[i], fond, options.photos?.get(b.cle) ?? null, ed)
+      })
+      traitsDeCoupe(doc)
+      doc.addPage()
+      page.forEach((b, i) => {
+        const fond = fonds.verso[b.profil]
+        if (!fond) throw new Error(`Fond verso manquant : ${b.profil}`)
+        dessinerVerso(doc, b, cadreVerso(i), fond, ed)
+      })
+      traitsDeCoupe(doc)
+    }
+  }
+  return doc
+}
