@@ -17,7 +17,7 @@ import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
 import { formateursApi, recensementCoApi, scientificApi, standsApi, type Seminariste } from "@/lib/api"
 import {
-  codeEditionAnnee, diplomeExposant, diplomeFormateur, diplomeMembreCO, diplomeSeminariste, estPepiniere, identifiantCO,
+  codeEditionAnnee, diplomesExposant, diplomeFormateur, diplomeMembreCO, diplomeSeminariste, estPepiniere, identifiantCO,
   numerosStand,
   type DiplomeDonnees, type EditionTextes,
 } from "@/lib/documents/donnees"
@@ -120,9 +120,10 @@ export default function DiplomesPage() {
     criteres: { module: f.module ?? "" },
   })), [formateurs.donnees])
 
-  const lignesExposants = useMemo(() => stands.donnees.map((r) => ({
-    donnees: diplomeExposant(r, TEXTES), identifiant: r.reference, criteres: { stand: numerosStand(r) },
-  })), [stands.donnees])
+  // un certificat par exposant de l'offre (titulaire, puis second exposant du grand stand)
+  const lignesExposants = useMemo(() => stands.donnees.flatMap((r) => diplomesExposant(r, TEXTES).map((donnees, i) => ({
+    donnees, identifiant: i === 0 ? r.reference : `${r.reference}-E2`, criteres: { stand: numerosStand(r) },
+  }))), [stands.donnees])
 
   const commun = {
     type: "diplomes" as const, generer, blocage, notes: NOTES, options: <ChoixSignature />,

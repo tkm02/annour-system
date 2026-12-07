@@ -96,7 +96,9 @@ export interface ReservationStandSource {
   entreprise: string
   logo_url?: string | null
   stands_attribues: string[]
-  nb_accompagnants: number
+  sexe?: string | null
+  exposant2_nom_prenoms?: string | null
+  exposant2_sexe?: string | null
   badges_supplementaires: number
 }
 
@@ -197,8 +199,9 @@ const suffixeReference = (reference: string) => reference.split("-").pop() ?? re
 export const numerosStand = (r: Pick<ReservationStandSource, "stands_attribues">) => (r.stands_attribues ?? []).join(", ")
 
 /**
- * Badges d'une réservation validée : 1 badge nominatif (titulaire, logo) puis `nb_accompagnants` +
- * `badges_supplementaires` badges non nominatifs « Exposant », numérotés (décision du 2026-12-04).
+ * Badges d'une réservation validée : un badge nominatif par exposant de l'offre (titulaire, puis second exposant du
+ * grand stand ; logo de l'enseigne), puis `badges_supplementaires` badges non nominatifs « Exposant », numérotés
+ * (décisions du 2026-12-04 et du 2026-12-07).
  */
 export function badgesExposant(r: ReservationStandSource, edition: string): BadgeDonnees[] {
   const enseigne = propre(r.entreprise)
@@ -212,9 +215,11 @@ export function badgesExposant(r: ReservationStandSource, edition: string): Badg
     profil: "exp" as const, photoUrl: r.logo_url || null, photoMode: "contain" as const, tuiles,
     groupe: stands || "Sans stand", manques: [...(stands ? [] : ["stand"]), ...(r.logo_url ? [] : ["logo"])],
   }
-  const nombre = Math.max(0, r.nb_accompagnants || 0) + Math.max(0, r.badges_supplementaires || 0)
+  const nombre = Math.max(0, r.badges_supplementaires || 0)
+  const second = propre(r.exposant2_nom_prenoms)
   return [
     { ...commun, cle: `${r.id}-titulaire`, nom: propre(r.nom_prenoms), prenoms: "Titulaire du stand", identifiant: base },
+    ...(second ? [{ ...commun, cle: `${r.id}-exposant2`, nom: second, prenoms: "Exposant", identifiant: `${base}-E2` }] : []),
     ...Array.from({ length: nombre }, (_, i) => ({
       ...commun,
       cle: `${r.id}-${i + 1}`,
@@ -315,18 +320,19 @@ export function diplomeFormateur(f: FormateurSource, ed: EditionTextes): Diplome
   }
 }
 
-/** Certificat de participation du titulaire d'une réservation de stand validée. */
-export function diplomeExposant(r: ReservationStandSource, ed: EditionTextes): DiplomeDonnees {
+/**
+ * Certificats de participation d'une réservation de stand validée : un par exposant de l'offre (titulaire, puis second
+ * exposant du grand stand), décision du 2026-12-07.
+ */
+export function diplomesExposant(r: ReservationStandSource, ed: EditionTextes): DiplomeDonnees[] {
   const stands = numerosStand(r)
-  return {
-    cle: r.id,
-    profil: "exp",
-    sousTitre: "de participation",
-    nom: propre(r.nom_prenoms),
-    texte: `pour sa participation en qualité d’<b>exposant</b>, au stand <b>« ${propre(r.entreprise)} »</b>, lors du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Qu’Allah bénisse son commerce.`,
-    groupe: stands || "Sans stand",
-    manques: [],
-  }
+  const texte = `pour sa participation en qualité d’<b>exposant</b>, au stand <b>« ${propre(r.entreprise)} »</b>, lors du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Qu’Allah bénisse son commerce.`
+  const commun = { profil: "exp" as const, sousTitre: "de participation", texte, groupe: stands || "Sans stand", manques: [] }
+  const second = propre(r.exposant2_nom_prenoms)
+  return [
+    { ...commun, cle: r.id, nom: propre(r.nom_prenoms) },
+    ...(second ? [{ ...commun, cle: `${r.id}-exposant2`, nom: second }] : []),
+  ]
 }
 
 // ---------- Regroupement et fichiers ----------

@@ -131,20 +131,19 @@ test("badge formateur : titre devant les prénoms, module en tuile, photo facult
 
 const STAND = { id: "r1", reference: "STAND-ANNOUR26-ABC234", nom_prenoms: "Kone Awa", entreprise: "Délices Fictifs",
   logo_url: "https://res.cloudinary.com/x/image/upload/stands/logos/l.jpg", stands_attribues: ["A1", "A2"],
-  nb_accompagnants: 2, badges_supplementaires: 1 };
+  sexe: "F", exposant2_nom_prenoms: "Kone  Mariam", exposant2_sexe: "F", badges_supplementaires: 2 };
 
-test("badges exposant : titulaire + accompagnants + supplémentaires, logo entier, numérotés", () => {
+test("badges exposant : un nominatif par exposant de l'offre + supplémentaires, logo entier, numérotés", () => {
   const badges = D.badgesExposant(STAND, "ANNOUR26");
-  assert.equal(badges.length, 1 + 2 + 1);
+  assert.equal(badges.length, 2 + 2);
   assert.deepEqual(badges.map((b) => b.identifiant), [
-    "EXP-ANNOUR26-ABC234", "EXP-ANNOUR26-ABC234-01", "EXP-ANNOUR26-ABC234-02", "EXP-ANNOUR26-ABC234-03"]);
-  assert.equal(badges[0].nom, "Kone Awa");
-  assert.equal(badges[1].nom, "Délices Fictifs");
-  assert.equal(badges[3].prenoms, "Exposant · badge 3 / 3");
+    "EXP-ANNOUR26-ABC234", "EXP-ANNOUR26-ABC234-E2", "EXP-ANNOUR26-ABC234-01", "EXP-ANNOUR26-ABC234-02"]);
+  assert.deepEqual(badges.map((b) => b.nom), ["Kone Awa", "Kone Mariam", "Délices Fictifs", "Délices Fictifs"]);
+  assert.deepEqual(badges.map((b) => b.prenoms), ["Titulaire du stand", "Exposant", "Exposant · badge 1 / 2", "Exposant · badge 2 / 2"]);
   assert.ok(badges.every((b) => b.profil === "exp" && b.photoMode === "contain" && b.photoUrl === STAND.logo_url));
   assert.deepEqual(badges[0].tuiles, [{ libelle: "Stands", valeur: "A1, A2" }, { libelle: "Enseigne", valeur: "Délices Fictifs" }]);
   assert.equal(new Set(badges.map((b) => b.cle)).size, badges.length);
-  const seul = D.badgesExposant({ ...STAND, nb_accompagnants: 0, badges_supplementaires: 0, logo_url: null, stands_attribues: ["B3"] }, "ANNOUR26");
+  const seul = D.badgesExposant({ ...STAND, exposant2_nom_prenoms: null, badges_supplementaires: 0, logo_url: null, stands_attribues: ["B3"] }, "ANNOUR26");
   assert.equal(seul.length, 1);
   assert.deepEqual(seul[0].manques, ["logo"]);
   assert.equal(seul[0].tuiles[0].libelle, "Stand");
@@ -154,7 +153,11 @@ test("certificats formateur (module) et exposant (enseigne)", () => {
   const f = D.diplomeFormateur({ id: "f", nom: "Sanogo", prenoms: "Moussa", titre: "Dr", module: "Leadership" }, ED);
   assert.equal(f.nom, "Dr Moussa SANOGO");
   assert.match(f.texte, /formateur du module « Leadership »/);
-  const e = D.diplomeExposant(STAND, ED);
+  const diplomes = D.diplomesExposant(STAND, ED);
+  assert.deepEqual(diplomes.map((d) => d.nom), ["Kone Awa", "Kone Mariam"]);
+  assert.equal(new Set(diplomes.map((d) => d.cle)).size, 2);
+  assert.equal(D.diplomesExposant({ ...STAND, exposant2_nom_prenoms: "" }, ED).length, 1);
+  const e = diplomes[0];
   assert.equal(e.profil, "exp");
   assert.match(e.texte, /au stand <b>« Délices Fictifs »<\/b>/);
   assert.equal(e.groupe, "A1, A2");
