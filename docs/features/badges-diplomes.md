@@ -9,7 +9,7 @@ Plan et décisions : `docs/taf/05_BADGES_DIPLOMES_PLAN.md` (dossier de travail).
 | `/badges` | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Exposants, Visiteurs (inscrits + vierges numérotés) | `GET /scientific/seminaristes` (édition courante), `GET /admin/co/participations?statut=validee`, `GET /scientific/formateurs`, `GET /admin/stands?statut=validee`, `GET /visiteurs` |
 | `/certificats` (« Diplômes et certificats ») | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Exposants | mêmes sources |
 | `/formateurs` | super_admin, admin, scientifique | ajout, **import CSV / Excel** (aperçu puis confirmation, modèle téléchargeable), modification (titre, module, email) | `/scientific/formateurs*` |
-| `/stands` | super_admin, admin | réservations de stand : validation (numéros), refus (motif), accompagnants, badges supplémentaires (**super_admin**), export | `/admin/stands*` |
+| `/stands` | super_admin, admin | réservations de stand : offre et prix, exposants, règlement accepté, validation (un numéro), refus (motif), correction de l'offre, badges supplémentaires (**super_admin**), export | `/admin/stands*` |
 | `/badges/anciens`, `/certificats/anciens` | super_admin, admin | anciens gabarits (dont attestations des donateurs) | inchangés, conservés pendant la recette |
 
 Chaque onglet : recherche, filtres (niveau, dortoir, commission, qualité), sélection, regroupement, **aperçu du PDF
@@ -23,7 +23,7 @@ ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : 
 - **QR** : matricule (séminaristes, Pépinière) ; `CO-{EDITION}-{6}` (identique à la référence de l'API),
   `FORM-…`, `VIS-{EDITION}-{n°}` (refusés par la PWA avec un message).
 - **Formateur** : titre devant les prénoms (« Dr Moussa »), tuile « Module », photo si enregistrée ; certificat « formateur du module « … » ».
-- **Exposant** (réservation validée) : 1 badge au nom du titulaire puis `nb_accompagnants` + `badges_supplementaires` badges « Exposant » sans nom, numérotés (`EXP-{EDITION}-{réf}-{n}`) ; logo posé **entier** sur fond blanc dans le cadre photo ; certificat de participation du titulaire.
+- **Exposant** (réservation validée, offres du 2026-12-07) : un badge nominatif par exposant de l'offre — titulaire (`EXP-{EDITION}-{réf}`), puis second exposant du grand stand (`…-E2`) — et `badges_supplementaires` badges « Exposant » sans nom, numérotés (`…-{n}`) ; logo posé **entier** sur fond blanc dans le cadre photo ; un certificat de participation par exposant de l'offre.
 - **Visiteur** nominatif : numéro (ordre d'inscription), nom, prénoms ; vierge : numéro seul.
 - **Textes d'édition** : variables `NEXT_PUBLIC_EDITION_*` (`docs/ENVIRONMENTS.md`) ; génération refusée si une
   variable obligatoire manque ou si une édition archivée est consultée.

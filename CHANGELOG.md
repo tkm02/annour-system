@@ -4,6 +4,14 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
+- Page **Stands** : colonne et filtre « Offre » (Petit stand / Grand stand, prix), un numéro de stand par réservation,
+  compteur « Montant des demandes validées » ; fiche avec l'offre, les exposants (nom et sexe), la date d'acceptation
+  du règlement ; correction de l'offre et du second exposant (prix recalculé par l'API) à la place des accompagnants.
+- Badges et certificats des exposants : un badge nominatif et un certificat par exposant de l'offre (le second
+  exposant du grand stand a les siens), puis les badges supplémentaires non nominatifs.
+- **Incompatible avec l'API actuelle** : déployer d'abord l'API (Backend, branche `feature/stands-offres`).
+
 ### Ajouté — formateurs et réservations de stand (lot 6 suite, 2026-12-04)
 - Formateurs : **import CSV / Excel** (aperçu des lignes valides, erreurs et doublons, puis confirmation), modèle de
   fichier, modification (titre, module, email), titre et module à la création. Adresses `/scientific/formateurs/{id}`.
