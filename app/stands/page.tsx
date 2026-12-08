@@ -1,7 +1,8 @@
 "use client"
 
-// Réservations de stand (lot 6) : demandes reçues par le formulaire public, validées (numéros de stand) ou refusées
-// (motif). Badges non nominatifs supplémentaires : super_admin seul (l'API refuse les autres rôles).
+// Réservations de stand (lot 6) : demandes reçues par le formulaire public, validées (numéro de stand) ou refusées
+// (motif). Offres à prix fixe (petit / grand stand, décisions du 2026-12-07) : exposants nommés, règlement accepté.
+// Badges non nominatifs supplémentaires : super_admin seul (l'API refuse les autres rôles).
 import type React from "react"
 import { useCallback, useMemo, useState } from "react"
 import { Check, Download, Loader2, Store, X } from "lucide-react"
@@ -28,7 +29,10 @@ import { telecharger } from "@/lib/documents/generer"
 import { toutesLesPages } from "@/lib/documents/sources"
 import { formatDate } from "@/lib/format"
 import { canManageAccess } from "@/lib/roles"
-import { analyserNumerosStand, BADGES_SUPPLEMENTAIRES_MAX, badgesPrevus, STATUTS_STAND, totauxStands, type StatutStand } from "@/lib/stands"
+import {
+  analyserNumerosStand, BADGES_SUPPLEMENTAIRES_MAX, badgesPrevus, exposantsDe, formaterPrix, LIBELLES_SEXE, libelleExposant,
+  libelleOffre, NUMEROS_PAR_RESERVATION, OFFRES_STAND, STATUTS_STAND, totauxStands, type CodeOffre, type Sexe, type StatutStand,
+} from "@/lib/stands"
 import { countLabel, matchesSearch } from "@/lib/table"
 
 const TOUS = "tous"
@@ -54,6 +58,7 @@ export default function StandsPage() {
   const requete = useDebouncedValue(recherche)
   const [statut, setStatut] = useState<string>(TOUS)
   const [domaine, setDomaine] = useState<string>(TOUS)
+  const [offre, setOffre] = useState<string>(TOUS)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const [exportEnCours, setExportEnCours] = useState(false)
 
@@ -63,8 +68,9 @@ export default function StandsPage() {
   const domaines = useMemo(() => [...new Set(reservations.map((r) => r.domaine))].sort((a, b) => a.localeCompare(b, "fr")), [reservations])
   const filtrees = useMemo(() => reservations.filter((r) =>
     (statut === TOUS || r.statut === statut) && (domaine === TOUS || r.domaine === domaine) &&
-    matchesSearch(requete, [r.reference, r.nom_prenoms, r.entreprise, r.telephone, r.stands_attribues.join(" ")])
-  ), [reservations, statut, domaine, requete])
+    (offre === TOUS || r.offre === offre) &&
+    matchesSearch(requete, [r.reference, r.nom_prenoms, r.exposant2_nom_prenoms ?? "", r.entreprise, r.telephone, r.stands_attribues.join(" ")])
+  ), [reservations, statut, domaine, offre, requete])
   const selection = reservations.find((r) => r.id === ouverte) ?? null
 
   const exporter = async () => {
@@ -90,10 +96,19 @@ export default function StandsPage() {
       ),
     },
     { id: "reference", header: "Référence", hideBelow: "lg", sortValue: (r) => r.reference, cell: (r) => <span className="font-mono text-xs">{r.reference}</span> },
+    {
+      id: "offre", header: "Offre", sortValue: (r) => r.prix ?? 0,
+      cell: (r) => (
+        <div className="min-w-0">
+          <div>{libelleOffre(r.offre)}</div>
+          <div className="text-sm text-muted-foreground tabular-nums">{formaterPrix(r.prix)}</div>
+        </div>
+      ),
+    },
     { id: "domaine", header: "Domaine", hideBelow: "md", sortValue: (r) => r.domaine, cell: (r) => r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine },
     {
-      id: "stands", header: "Stands", sortValue: (r) => r.stands_attribues.join(",") || "~",
-      cell: (r) => r.stands_attribues.length ? <span className="font-medium">{r.stands_attribues.join(", ")}</span> : <span className="text-muted-foreground">{r.nb_stands} demandé{r.nb_stands > 1 ? "s" : ""}</span>,
+      id: "stands", header: "Stand", sortValue: (r) => r.stands_attribues.join(",") || "~",
+      cell: (r) => r.stands_attribues.length ? <span className="font-medium">{r.stands_attribues.join(", ")}</span> : <span className="text-muted-foreground">À attribuer</span>,
     },
     { id: "badges", header: "Badges", hideBelow: "sm", sortValue: (r) => badgesPrevus(r), cell: (r) => badgesPrevus(r) },
     { id: "electricite", header: "Électricité", hideBelow: "lg", sortValue: (r) => (r.electricite ? 1 : 0), cell: (r) => (r.electricite ? "Oui" : "Non") },
@@ -108,13 +123,14 @@ export default function StandsPage() {
   const filtresActifs = [
     ...(statut !== TOUS ? [{ label: `Statut : ${STATUTS_STAND[statut as StatutStand].libelle}`, onRemove: () => setStatut(TOUS) }] : []),
     ...(domaine !== TOUS ? [{ label: `Domaine : ${domaine}`, onRemove: () => setDomaine(TOUS) }] : []),
+    ...(offre !== TOUS ? [{ label: `Offre : ${libelleOffre(offre)}`, onRemove: () => setOffre(TOUS) }] : []),
   ]
 
   return (
     <DashboardLayout>
       <PageHeader
         title="Réservations de stand"
-        description="Demandes reçues par le formulaire du site : validation avec numéros de stand, ou refus motivé. Un email est envoyé à l'exposant quand il a donné son adresse."
+        description="Demandes reçues par le formulaire du site : validation avec un numéro de stand, ou refus motivé. Un email est envoyé à l'exposant quand il a donné son adresse ; le paiement se fait après validation."
         actions={
           <Button variant="outline" onClick={exporter} disabled={exportEnCours}>
             {exportEnCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
@@ -126,7 +142,7 @@ export default function StandsPage() {
         <Compteur libelle="Demandes" valeur={totaux.demandes} />
         <Compteur libelle="En attente" valeur={totaux.enAttente} />
         <Compteur libelle="Validées" valeur={totaux.validees} />
-        <Compteur libelle="Stands attribués / demandés" valeur={`${totaux.standsAttribues} / ${totaux.standsDemandes}`} />
+        <Compteur libelle="Montant des demandes validées" valeur={formaterPrix(totaux.montantValide)} />
       </div>
       <FilterBar
         search={recherche}
@@ -142,6 +158,13 @@ export default function StandsPage() {
                 {(Object.keys(STATUTS_STAND) as StatutStand[]).map((s) => <SelectItem key={s} value={s}>{STATUTS_STAND[s].libelle}</SelectItem>)}
               </SelectContent>
             </Select>
+            <Select value={offre} onValueChange={setOffre}>
+              <SelectTrigger className="w-full bg-card sm:w-40" aria-label="Filtrer par offre"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TOUS}>Toutes les offres</SelectItem>
+                {(Object.keys(OFFRES_STAND) as CodeOffre[]).map((o) => <SelectItem key={o} value={o}>{OFFRES_STAND[o].libelle}</SelectItem>)}
+              </SelectContent>
+            </Select>
             <Select value={domaine} onValueChange={setDomaine}>
               <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Filtrer par domaine"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -152,7 +175,7 @@ export default function StandsPage() {
           </>
         }
         activeFilters={filtresActifs}
-        onReset={() => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS) }}
+        onReset={() => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS); setOffre(TOUS) }}
         count={reservations.length ? countLabel(filtrees.length, reservations.length, "réservation", "réservations") : undefined}
       />
       <DataTable
@@ -193,7 +216,9 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
   const [numeros, setNumeros] = useState(r.stands_attribues.join(", "))
   const [motif, setMotif] = useState(r.motif_refus ?? "")
   const [supplementaires, setSupplementaires] = useState(String(r.badges_supplementaires))
-  const [accompagnants, setAccompagnants] = useState(String(r.nb_accompagnants))
+  const [offre, setOffre] = useState<string>(r.offre ?? "")
+  const [second, setSecond] = useState(r.exposant2_nom_prenoms ?? "")
+  const [sexeSecond, setSexeSecond] = useState<string>(r.exposant2_sexe ?? "")
   const [erreurs, setErreurs] = useState<Record<string, string>>({})
   const [enCours, setEnCours] = useState<string | null>(null)
 
@@ -211,7 +236,7 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
   }
 
   const valider = () => {
-    const { numeros: liste, erreur } = analyserNumerosStand(numeros, r.nb_stands)
+    const { numeros: liste, erreur } = analyserNumerosStand(numeros, NUMEROS_PAR_RESERVATION)
     if (erreur) return setErreurs({ valider: erreur })
     agir("valider", () => standsApi.valider(r.id, liste), r.email ? "Réservation validée, email envoyé" : "Réservation validée")
   }
@@ -219,10 +244,16 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
     if (motif.trim().length < 5) return setErreurs({ refuser: "Motif obligatoire (5 caractères au moins)." })
     agir("refuser", () => standsApi.refuser(r.id, motif.trim()), r.email ? "Réservation refusée, email envoyé" : "Réservation refusée")
   }
-  const corrigerAccompagnants = () => {
-    const n = Number(accompagnants)
-    if (!Number.isInteger(n) || n < 0 || n > 10) return setErreurs({ accompagnants: "Entre 0 et 10 personnes." })
-    agir("accompagnants", () => standsApi.corriger(r.id, { nb_accompagnants: n }), "Nombre d'accompagnants enregistré")
+  const grand = offre === "grand"
+  const corrigerOffre = () => {
+    if (!(offre in OFFRES_STAND)) return setErreurs({ offre: "Choisissez une offre." })
+    if (grand && (second.trim().length < 2 || !sexeSecond)) {
+      return setErreurs({ offre: "Grand stand : indiquez le nom, les prénoms et le sexe du second exposant." })
+    }
+    const donnees = grand
+      ? { offre: offre as CodeOffre, exposant2_nom_prenoms: second.trim(), exposant2_sexe: sexeSecond as Sexe }
+      : { offre: offre as CodeOffre }
+    agir("offre", () => standsApi.corriger(r.id, donnees), "Offre et exposants enregistrés")
   }
   const enregistrerSupplementaires = () => {
     const n = Number(supplementaires)
@@ -244,18 +275,23 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
         </DialogHeader>
 
         <dl>
-          <Ligne libelle="Titulaire">{r.nom_prenoms}</Ligne>
+          <Ligne libelle="Offre">{libelleOffre(r.offre)} · {formaterPrix(r.prix)}</Ligne>
+          {exposantsDe(r).map((e, i) => (
+            <Ligne key={e.titulaire ? "titulaire" : "second"} libelle={e.titulaire ? "Titulaire" : `Exposant ${i + 1}`}>
+              {libelleExposant(e)}
+            </Ligne>
+          ))}
           <Ligne libelle="Téléphone">{r.telephone}</Ligne>
           <Ligne libelle="Email">{r.email || "—"}</Ligne>
           <Ligne libelle="Domaine">{r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine}</Ligne>
-          <Ligne libelle="Stands demandés">{r.nb_stands}</Ligne>
           <Ligne libelle="Électricité">{r.electricite ? "Oui" : "Non"}</Ligne>
           <Ligne libelle="Description">{r.description}</Ligne>
           <Ligne libelle="Logo">
             {r.logo_url ? <a className="text-primary underline" href={r.logo_url} target="_blank" rel="noreferrer noopener">Voir le logo</a> : "Non fourni"}
           </Ligne>
+          <Ligne libelle="Règlement">{r.reglement_at ? `Accepté le ${formatDate(r.reglement_at)}` : "Non renseigné"}</Ligne>
           <Ligne libelle="Badges prévus">
-            {badgesPrevus(r)} (titulaire + {r.nb_accompagnants} accompagnant{r.nb_accompagnants > 1 ? "s" : ""}
+            {badgesPrevus(r)} ({exposantsDe(r).length} exposant{exposantsDe(r).length > 1 ? "s" : ""}
             {r.badges_supplementaires ? ` + ${r.badges_supplementaires} supplémentaire${r.badges_supplementaires > 1 ? "s" : ""}` : ""})
           </Ligne>
           {r.decision_par && <Ligne libelle="Décision">{r.decision_par}{r.decision_at ? `, le ${formatDate(r.decision_at)}` : ""}</Ligne>}
@@ -264,12 +300,12 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
 
         <div className="space-y-4 border-t border-border pt-4">
           <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-            <Field id="stand-numeros" label={`Numéros de stand (${r.nb_stands} au plus)`} error={erreurs.valider} hint="Séparés par des virgules, ex. A12, A13">
+            <Field id="stand-numeros" label="Numéro de stand" error={erreurs.valider} hint="Une offre = un stand, ex. A12">
               {(p) => <Input {...p} value={numeros} onChange={(e) => setNumeros(e.target.value)} />}
             </Field>
             <Button onClick={valider} disabled={!!enCours}>
               {enCours === "valider" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
-              {r.statut === "validee" ? "Modifier les stands" : "Valider"}
+              {r.statut === "validee" ? "Modifier le stand" : "Valider"}
             </Button>
           </div>
           <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -281,16 +317,47 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
               Refuser
             </Button>
           </div>
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
-            <Field id="stand-accompagnants" label="Personnes accompagnant le titulaire" error={erreurs.accompagnants}>
-              {(p) => <Input {...p} type="number" min={0} max={10} value={accompagnants} onChange={(e) => setAccompagnants(e.target.value)} />}
-            </Field>
-            <Button variant="outline" onClick={corrigerAccompagnants} disabled={!!enCours}>Enregistrer</Button>
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Corriger l&apos;offre (le prix est recalculé par l&apos;API)</legend>
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+              <Field id="stand-offre" label="Offre" error={erreurs.offre}
+                hint={grand ? "Le grand stand compte un second exposant." : "Passer au petit stand retire le second exposant."}>
+                {(p) => (
+                  <Select value={offre} onValueChange={setOffre}>
+                    <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} aria-invalid={p["aria-invalid"]} className="w-full"><SelectValue placeholder="Choisir…" /></SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(OFFRES_STAND) as CodeOffre[]).map((o) => <SelectItem key={o} value={o}>{OFFRES_STAND[o].libelle}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )}
+              </Field>
+              <Button variant="outline" onClick={corrigerOffre} disabled={!!enCours}>
+                {enCours === "offre" && <Loader2 className="animate-spin" aria-hidden="true" />}
+                Enregistrer
+              </Button>
+            </div>
+            {grand && (
+              <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+                <Field id="stand-second" label="Second exposant (nom et prénoms)">
+                  {(p) => <Input {...p} maxLength={120} value={second} onChange={(e) => setSecond(e.target.value)} />}
+                </Field>
+                <Field id="stand-second-sexe" label="Sexe">
+                  {(p) => (
+                    <Select value={sexeSecond} onValueChange={setSexeSecond}>
+                      <SelectTrigger id={p.id} className="w-full"><SelectValue placeholder="Choisir…" /></SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(LIBELLES_SEXE) as Sexe[]).map((x) => <SelectItem key={x} value={x}>{LIBELLES_SEXE[x]}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </Field>
+              </div>
+            )}
+          </fieldset>
           {superAdmin && (
             <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
               <Field id="stand-supplementaires" label="Badges non nominatifs supplémentaires (super administrateur)" error={erreurs.supplementaires}
-                hint={`0 à ${BADGES_SUPPLEMENTAIRES_MAX}, en plus des accompagnants`}>
+                hint={`0 à ${BADGES_SUPPLEMENTAIRES_MAX}, en plus des exposants de l'offre (gérant en plus, exception)`}>
                 {(p) => <Input {...p} type="number" min={0} max={BADGES_SUPPLEMENTAIRES_MAX} value={supplementaires} onChange={(e) => setSupplementaires(e.target.value)} />}
               </Field>
               <Button variant="outline" onClick={enregistrerSupplementaires} disabled={!!enCours}>Enregistrer</Button>

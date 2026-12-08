@@ -1299,10 +1299,16 @@ export interface ReservationStand {
   domaine_precision: string | null;
   telephone: string;
   email: string | null;
-  nb_stands: number;
-  nb_accompagnants: number;
+  /** Offre (décisions du 2026-12-07) ; null pour une demande de test antérieure aux offres */
+  offre: "petit" | "grand" | null;
+  prix: number | null;
+  sexe: "M" | "F" | null;
+  exposant2_nom_prenoms: string | null;
+  exposant2_sexe: "M" | "F" | null;
   description: string;
   electricite: boolean;
+  reglement_version: string | null;
+  reglement_at: string | null;
   logo_url: string | null;
   statut: StatutReservationStand;
   stands_attribues: string[];
@@ -1333,7 +1339,8 @@ export const standsApi = {
       method: "POST",
       body: JSON.stringify({ motif }),
     }),
-  corriger: (id: string, data: Partial<Pick<ReservationStand, "nom_prenoms" | "entreprise" | "telephone" | "email" | "nb_accompagnants" | "electricite">>) =>
+  /** Changer d'offre recalcule le prix ; le grand stand exige un second exposant complet (422 sinon) */
+  corriger: (id: string, data: Partial<Pick<ReservationStand, "offre" | "nom_prenoms" | "sexe" | "exposant2_nom_prenoms" | "exposant2_sexe" | "entreprise" | "telephone" | "email" | "electricite">>) =>
     apiRequest<ReservationStand>(`/admin/stands/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
   /** super_admin seul (l'API refuse les autres rôles) */
   badgesSupplementaires: (id: string, nombre: number) =>

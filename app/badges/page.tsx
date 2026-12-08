@@ -99,10 +99,13 @@ export default function BadgesPage() {
     return { donnees, identifiant: donnees.identifiant, criteres: { module: f.module ?? "" } }
   }), [formateurs.donnees, edition])
 
-  // exposants : badge du titulaire puis badges non nominatifs (accompagnants + supplémentaires)
+  // exposants : badge du titulaire, du second exposant (grand stand), puis badges non nominatifs supplémentaires
   const lignesExposants = useMemo(() => stands.donnees.flatMap((r) => badgesExposant(r, edition).map((donnees, i) => ({
     donnees, identifiant: donnees.identifiant,
-    criteres: { stand: numerosStand(r), type: i === 0 ? "Titulaire" : "Non nominatif" },
+    criteres: {
+      stand: numerosStand(r),
+      type: i === 0 ? "Titulaire" : donnees.cle.endsWith("-exposant2") ? "Second exposant" : "Non nominatif",
+    },
   }))), [stands.donnees, edition])
 
   // numéros des visiteurs nominatifs : ordre d'inscription (001, 002…)
@@ -157,7 +160,7 @@ export default function BadgesPage() {
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
-            description="Réservations de stand validées : un badge au nom du titulaire (avec le logo) puis un badge « Exposant » par accompagnant et par badge supplémentaire."
+            description="Réservations de stand validées : un badge au nom de chaque exposant de l'offre (titulaire, puis second exposant du grand stand, avec le logo) et un badge « Exposant » par badge supplémentaire."
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
             criteres={CRITERES_EXPOSANTS} />
         </TabsContent>
