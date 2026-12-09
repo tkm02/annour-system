@@ -89,7 +89,7 @@
 /*
  * Mode sombre (ADR 0003) : appliqué par next-themes (classe .dark sur <html>), suit le système par défaut.
  * Fond bleu nuit dérivé de la marque ; le primaire devient un bleu de marque éclairci porté par un texte sombre.
- * Tous les rôles de :root sont redéfinis (contrôlé par tests/theme-tokens.test.mjs). Contrastes : ADR 0003.
+ * Tous les rôles de :root sont redéfinis (contrôlé par tests/theme.test.mjs). Contrastes : ADR 0003.
  */
 .dark {
   color-scheme: dark;
