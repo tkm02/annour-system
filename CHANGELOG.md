@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — thème clair et sombre (2026-12-09, ADR 0003)
+- Le back-office suit le thème du système (clair ou sombre) dès le premier chargement, sans flash.
+- Sélecteur **Clair / Sombre / Système** dans l'en-tête et sur les écrans de connexion ; choix gardé dans le
+  navigateur (`annour-theme`), sans modification de l'API.
+- Palette sombre dérivée de la marque, contrastes AA calculés ; logo sur pastille blanche en mode sombre ; les
+  notifications suivent le thème. Aperçus d'impression et PDF inchangés.
+- Contrastes du mode sombre corrigés : texte noir sur les aperçus blancs des anciens modèles de badges et de
+  certificats (1,2:1 → lisible), anneau de focus des champs en erreur et des boutons destructifs à 70 % (≈ 2:1 → 3,5:1).
+
 ### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
 - Page **Stands** : colonne et filtre « Offre » (Petit stand / Grand stand, prix), un numéro de stand par réservation,
   compteur « Montant des demandes validées » ; fiche avec l'offre, les exposants (nom et sexe), la date d'acceptation

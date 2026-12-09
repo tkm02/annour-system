@@ -9,6 +9,8 @@
  * Le vert de marque ne porte jamais de texte (1,83:1 sur blanc) : décor, indicateurs, logo.
  */
 :root {
+  color-scheme: light;
+
   /* Jetons de marque */
   --an-blue-50: #eef5fa;
   --an-blue-100: #d6e6f2;
@@ -84,40 +86,68 @@
   --sidebar-ring: var(--an-blue-700);
 }
 
-/* Mode sombre hors périmètre (ADR 0002) : bloc conservé, jamais activé. */
+/*
+ * Mode sombre (ADR 0003) : appliqué par next-themes (classe .dark sur <html>), suit le système par défaut.
+ * Fond bleu nuit dérivé de la marque ; le primaire devient un bleu de marque éclairci porté par un texte sombre.
+ * Tous les rôles de :root sont redéfinis (contrôlé par tests/theme-tokens.test.mjs). Contrastes : ADR 0003.
+ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.75 0.15 120); /* Keep An-Nour green in dark mode */
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.3 0.1 240); /* Keep An-Nour blue in dark mode */
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.75 0.15 120);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --chart-1: oklch(0.75 0.15 120);
-  --chart-2: oklch(0.3 0.1 240);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.75 0.15 120);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.3 0.1 240);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  color-scheme: dark;
+
+  --background: #0b1621;
+  --foreground: #e6ebf0;
+  --card: #122130;
+  --card-foreground: #e6ebf0;
+  --popover: #122130;
+  --popover-foreground: #e6ebf0;
+  --primary: #6cb4e8;
+  --primary-hover: #93c8ee;
+  --primary-foreground: #0b1621;
+  --secondary: #6cb4e8;
+  --secondary-foreground: #0b1621;
+  --muted: #1a2c3d;
+  --muted-foreground: #aab6c2;
+  --subtle-foreground: #8e9aa7;
+  --accent: #173550;
+  --accent-foreground: #cde5f6;
+  --brand: var(--an-green-500); /* le vert de marque reste lisible sur fond sombre (8,90:1) */
+  --brand-foreground: #0b1621;
+  --brand-soft: #222c0a;
+  --brand-strong: #c5e36a;
+  --destructive: #f87171;
+  --destructive-foreground: #1c0a0a;
+  --destructive-soft: #3a1517;
+  --destructive-strong: #fca5a5;
+  --success: #4ade80;
+  --success-foreground: #0b1621;
+  --success-soft: #0f2e1d;
+  --success-strong: #86efac;
+  --warning: #fbbf24;
+  --warning-foreground: #0b1621;
+  --warning-soft: #33260a;
+  --warning-strong: #fcd34d;
+  --info: #38bdf8;
+  --info-foreground: #0b1621;
+  --info-soft: #0c2a3d;
+  --info-strong: #7dd3fc;
+  --border: #26394b;
+  --input: #647789;
+  --ring: #6cb4e8;
+  /* Graphiques : même ordre qu'en clair, tous >= 6:1 sur carte sombre */
+  --chart-1: #6cb4e8;
+  --chart-2: #aacd06;
+  --chart-3: #f59e0b;
+  --chart-4: #2dd4bf;
+  --chart-5: #a78bfa;
+  --chart-6: #94a3b8;
+  --sidebar: #0f1c29;
+  --sidebar-foreground: #aab6c2;
+  --sidebar-primary: #6cb4e8;
+  --sidebar-primary-foreground: #0b1621;
+  --sidebar-accent: #173550;
+  --sidebar-accent-foreground: #cde5f6;
+  --sidebar-border: #26394b;
+  --sidebar-ring: #6cb4e8;
 }
 
 @theme inline {

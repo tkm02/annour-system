@@ -14,7 +14,7 @@ export default function InscriptionPage() {
     <main className="min-h-screen bg-background px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-3xl space-y-6">
         <header className="text-center space-y-3">
-          <Image src={logoAnnour} alt="" className="mx-auto h-auto w-full max-w-[160px] sm:max-w-[200px]" sizes="200px"
+          <Image src={logoAnnour} alt="" className="mx-auto h-auto w-full max-w-[160px] dark:rounded-xl dark:bg-white dark:p-3 sm:max-w-[200px]" sizes="200px"
             priority />
           <div className="mx-auto h-1 w-16 rounded-full bg-brand" aria-hidden="true" />
           <h1 className="text-2xl font-semibold text-foreground">Séminaire An-Nour</h1>
