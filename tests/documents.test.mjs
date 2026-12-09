@@ -287,6 +287,27 @@ const fondsBadges = (liste) => {
   return f;
 };
 
+test("badges : sexe transmis pour la silhouette (séminariste, CO, exposants), formateur masculin, neutre sinon", () => {
+  assert.equal(D.badgeSeminariste({ ...SEM, sexe: "F" }).sexe, "F");
+  assert.equal(D.badgeSeminariste(PEP).sexe, null);
+  assert.equal(D.badgeMembreCO({ id: "c1", nom: "Traoré", prenoms: "Issa", sexe: "M", commission: "Accueil" }, "ANNOUR26").sexe, "M");
+  assert.equal(D.badgeMembreCO({ id: "c2", nom: "Koné", prenoms: "Awa", commission: "Accueil" }, "ANNOUR26").sexe, null);
+  assert.equal(D.badgeFormateur({ id: "f1", nom: "Sanogo", prenoms: "Moussa" }, "ANNOUR26").sexe, "M");
+  const exposants = D.badgesExposant({ ...STAND, sexe: "M", exposant2_sexe: "F", badges_supplementaires: 1 }, "ANNOUR26");
+  assert.deepEqual(exposants.map((b) => b.sexe ?? null), ["M", "F", null]);
+});
+
+test("planches : badges sans photo d'un homme, d'une femme, d'un formateur et sans sexe se dessinent", () => {
+  const liste = [
+    D.badgeSeminariste({ ...SEM, matricule: "M-H", sexe: "M", photo_url: null }),
+    D.badgeSeminariste({ ...SEM, matricule: "M-F", sexe: "F", photo_url: null }),
+    D.badgeFormateur({ id: "f2", nom: "Fictif", prenoms: "Formateur", module: "Gestion" }, "ANNOUR26"),
+    ...D.badgesExposant({ ...STAND, logo_url: null, exposant2_nom_prenoms: null, badges_supplementaires: 1 }, "ANNOUR26"),
+  ];
+  const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
+  assert.equal(doc.getNumberOfPages(), 4);
+});
+
 test("les fonds neutres et les polices servis par le back-office sont présents", () => {
   for (const p of ["sem", "pep", "co", "for", "exp", "vis"]) {
     for (const face of ["recto", "verso"]) assert.ok(fs.existsSync(new URL(`fonds/badge_${p}_${face}.jpg`, R)), `${p} ${face}`);
