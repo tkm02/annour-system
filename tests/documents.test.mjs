@@ -336,3 +336,35 @@ test("diplômes : un par page ; texte de plus de 4 lignes refusé et signalé", 
   assert.equal(doc.getNumberOfPages(), 2);
   assert.deepEqual(refuses.map((d) => d.cle), ["long"]);
 });
+
+// ---------- Couleurs des profils (charte du logo, décision D3) ----------
+
+const { PROFILS } = await import("../lib/documents/profils.ts");
+
+function contraste(a, b) {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+test("charte : séminariste au vert du logo, CO au bleu du logo", () => {
+  assert.equal(PROFILS.sem.acc, "#AACD06");
+  assert.equal(PROFILS.co.c2, "#004576");
+  const sources = fs.readdirSync(new URL("../lib/documents/", import.meta.url))
+    .map((f) => fs.readFileSync(new URL(`../lib/documents/${f}`, import.meta.url), "utf8")).join("\n");
+  assert.doesNotMatch(sources, /#A6C33C|#143264/i, "anciennes couleurs encore présentes");
+});
+
+test("charte : textes des profils lisibles sur blanc (≥ 4,5:1)", () => {
+  for (const [code, p] of Object.entries(PROFILS)) {
+    assert.ok(contraste(p.c1, "#FFFFFF") >= 4.5, `${code}.c1`);
+    assert.ok(contraste(p.c2, "#FFFFFF") >= 4.5, `${code}.c2`);
+  }
+});
+
+test("charte : mot du pied de badge lisible sur son bandeau (grand texte gras, ≥ 3:1)", () => {
+  // Encres du mot de pied : copie de `ink` dans le générateur des fonds (moteur-fonds.js, hors dépôt).
+  const ENCRE = { sem: "#1F3A0E", co: "#FFFFFF", for: "#2B0A12", vis: "#3B1702", pep: "#2E1065", exp: "#083344" };
+  for (const [code, p] of Object.entries(PROFILS)) {
+    assert.ok(contraste(ENCRE[code], p.acc) >= 3, `${code} : ${contraste(ENCRE[code], p.acc).toFixed(2)}`);
+  }
+});
