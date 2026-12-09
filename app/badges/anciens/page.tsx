@@ -1431,7 +1431,7 @@ export default function BadgeGenerationPage() {
   // ✅ BADGE RECTO React (Preview)
  // ✅ BADGE RECTO React - Design identique au PDF
 const BadgeRecto = ({ seminariste }: { seminariste: Seminariste }) => (
-  <div className="relative w-[400px] h-[630px] bg-white rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
+  <div className="relative w-[400px] h-[630px] bg-white text-black rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
     {/* ✅ Watermark logo en arrière-plan */}
     <div className="absolute inset-0 flex items-center justify-center opacity-[0.08] pointer-events-none">
       <img
@@ -1550,7 +1550,7 @@ const BadgeRecto = ({ seminariste }: { seminariste: Seminariste }) => (
 
 // ✅ BADGE VERSO React - Design identique au PDF
 const BadgeVerso = ({ seminariste }: { seminariste: Seminariste }) => (
-  <div className="relative w-[400px] h-[630px] bg-white rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
+  <div className="relative w-[400px] h-[630px] bg-white text-black rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
     {/* ✅ Watermark logo en arrière-plan */}
     <div className="absolute inset-0 flex items-center justify-center opacity-[0.08] pointer-events-none">
       <img
@@ -1625,7 +1625,7 @@ const BadgeVerso = ({ seminariste }: { seminariste: Seminariste }) => (
 
 // ✅ BADGE CO RECTO React (Preview)
 const BadgeCORecto = ({ membre }: { membre: MembreCO }) => (
-  <div className="relative w-[400px] h-[630px] bg-white rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
+  <div className="relative w-[400px] h-[630px] bg-white text-black rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
     {/* Watermark logo */}
     <div className="absolute inset-0 flex items-center justify-center opacity-[0.08] pointer-events-none">
       <img src={logoAnnour.src} alt="Watermark" className="w-[80%] h-auto object-contain" />
@@ -1693,7 +1693,7 @@ const BadgeCORecto = ({ membre }: { membre: MembreCO }) => (
 
 // ✅ BADGE CO VERSO React (Preview)
 const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string }) => (
-  <div className="relative w-[400px] h-[630px] bg-white rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
+  <div className="relative w-[400px] h-[630px] bg-white text-black rounded-lg shadow-2xl border-4 border-[#A6C33C] overflow-hidden">
     {/* Watermark logo */}
     <div className="absolute inset-0 flex items-center justify-center opacity-[0.08] pointer-events-none">
       <img src={logoAnnour.src} alt="Watermark" className="w-[80%] h-auto object-contain" />
@@ -2155,7 +2155,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
               <PreviewPanel title="Aperçu du badge" verso={showVersoCustom} onToggleVerso={() => setShowVersoCustom(!showVersoCustom)}
                 emptyIcon={CreditCard} emptyMessage="Sélectionnez un badge pour afficher son aperçu.">
                 {selectedCustom.length > 0 ? (
-                    <div className="w-[280px] h-[390px] bg-white rounded-lg shadow-xl border-4 border-[#A6C33C] p-4 flex flex-col items-center relative overflow-hidden">
+                    <div className="w-[280px] h-[390px] bg-white text-black rounded-lg shadow-xl border-4 border-[#A6C33C] p-4 flex flex-col items-center relative overflow-hidden">
                       {/* Watermark */}
                       <div className="absolute inset-0 flex items-center justify-center opacity-[0.08] pointer-events-none">
                         <img src={logoAnnour.src} alt="Watermark" className="w-[80%] h-auto object-contain" />
