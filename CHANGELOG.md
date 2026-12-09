@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — couleurs du logo sur les badges et diplômes (2026-12-09)
+- Séminariste : accent **vert An-Nour #AACD06** (était #A6C33C). Comité d'organisation : **bleu An-Nour #004576**
+  (foncé #003A63, était #143264), accent #3B82F6 conservé. Page de séparation des planches au bleu du logo.
+- Fonds régénérés : `badge_sem_recto/verso`, `badge_co_recto/verso`, `diplome_co` (les autres sont inchangés).
+- Tests : contraste des textes de chaque profil sur blanc (≥ 4,5:1) et du mot de pied de badge sur son bandeau
+  (grand texte gras, ≥ 3:1 ; CO blanc sur #3B82F6 ≈ 3,7:1).
+
 ### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
 - Page **Stands** : colonne et filtre « Offre » (Petit stand / Grand stand, prix), un numéro de stand par réservation,
   compteur « Montant des demandes validées » ; fiche avec l'offre, les exposants (nom et sexe), la date d'acceptation
