@@ -898,9 +898,10 @@ export const authApi = {
 // ✅ USERS API
 export const usersApi = {
   // Le serveur pagine par skip/limit et renvoie le total dans X-Total-Count
-  getUsers: async (page = 1, limit = 100, filters: { role?: string; is_active?: boolean } = {}) => {
+  // `q` : chaque mot dans l'identifiant, l'email, le nom ou le prénom, sur tous les comptes (100 caractères au plus)
+  getUsers: async (page = 1, limit = 100, filters: { role?: string; is_active?: boolean; q?: string } = {}) => {
     return apiRequestWithTotal<User>(
-      `/admin/users${toQuery({ skip: (page - 1) * limit, limit, role: filters.role, is_active: filters.is_active })}`
+      `/admin/users${toQuery({ skip: (page - 1) * limit, limit, role: filters.role, is_active: filters.is_active, q: filters.q })}`
     );
   },
 
