@@ -1322,7 +1322,9 @@ export interface ReservationStand {
 export interface FiltresStands {
   statut?: StatutReservationStand;
   domaine?: string;
+  /** Chaque mot dans les exposants, l'enseigne, le téléphone, la référence ou le numéro de stand */
   q?: string;
+  offre?: "petit" | "grand";
 }
 
 export const standsApi = {
