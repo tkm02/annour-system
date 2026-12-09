@@ -1,16 +1,17 @@
 // Tests de lib/recensement-co.ts : filtres et export, libellés, silhouettes, motif de rejet, formulaire de correction,
 // comparaison des cas à vérifier. Données fictives uniquement.
+import "./helpers/resolution-ts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import {
+const {
   ALL, FILTRES_VIDES, buildExportParams, buildFilterParams, buildListParams, champsIdentiques, correctionApiErrors,
   diffCorrection, exportFilename, formFromDetail, formatDateNaissance, hasActiveFilters, motifCorrespondanceLabel,
   normaliserTelephone, qualiteLabel, sexeLabel, silhouetteFor, statutLabel, toDateInput, typeLabel, validateCorrection,
   validateMotif, changementsFusion, comparerCandidat, correctionModifiee, nombreFiltresActifs, pageRecalee,
   premierChampEnErreur, santeEffacee, qualitesPourCommission, ariaSort, buildSortParams, filtresActifsDetail,
   triEffectif, triSuivant, photoErreur, PHOTO_ACCEPT,
-} from "../lib/recensement-co.ts";
+} = await import("../lib/recensement-co.ts");
 
 const detail = (over = {}) => ({
   id: "p1", personne_id: "pers1", nom: "FICTIF", prenoms: "Awa Test", sexe: "F",
