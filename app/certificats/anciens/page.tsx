@@ -429,7 +429,7 @@ export default function CertificatePage() {
 
   // React Preview Participation (NOUVEAU CADRE)
   const CertificateParticipationPreview = ({ data }: { data: Seminariste }) => (
-    <div className="relative w-full aspect-[297/210] bg-white pointer-events-none select-none overflow-hidden shadow-2xl border">
+    <div className="relative w-full aspect-[297/210] bg-white text-black pointer-events-none select-none overflow-hidden shadow-2xl border">
       {/* Accent bar top */}
       <div className="absolute top-0 left-0 right-0 h-2 bg-[#A6C33C]" />
 
@@ -904,7 +904,7 @@ export default function CertificatePage() {
 
     if (isDonateur) {
         return (
-            <div className="relative w-full aspect-[297/210] bg-white text-center shadow-xl overflow-hidden border">
+            <div className="relative w-full aspect-[297/210] bg-white text-black text-center shadow-xl overflow-hidden border">
                 {/* BG Image Donateur */}
                 <div className="absolute inset-0">
                     <img src={certBgDonateur.src} className="w-full h-full object-cover" alt="" />
@@ -969,7 +969,7 @@ export default function CertificatePage() {
 
     // Default Design (Comité / Formateur)
     return (
-     <div className="relative w-full aspect-[297/210] bg-white text-center shadow-xl overflow-hidden border">
+     <div className="relative w-full aspect-[297/210] bg-white text-black text-center shadow-xl overflow-hidden border">
         {/* Accent bar top */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-[#A6C33C]" />
         {/* ... (Existing Default Design) ... */}
