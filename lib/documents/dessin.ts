@@ -2,6 +2,8 @@
 import type { jsPDF } from "jspdf"
 import QRCode from "qrcode"
 
+import { CADRE, PALETTE_IMPRESSION, segmentsChemin, SILHOUETTES, type Silhouette } from "../silhouettes"
+
 /** mm → points typographiques */
 export const PT = 1 / 0.352778
 export const GRIS = "#5B6678"
@@ -104,17 +106,45 @@ export function photoCouverture(doc: jsPDF, data: string, alias: string, x: numb
   doc.restoreGraphicsState()
 }
 
-/** Silhouette neutre à la place d'une photo absente. */
-export function silhouette(doc: jsPDF, x: number, y: number, l: number, h: number, r: number): void {
+/**
+ * Silhouette (homme, femme voilée, neutre) à la place d'une photo absente : géométrie commune avec l'écran
+ * (lib/silhouettes.ts), recadrée « cover » dans le rectangle arrondi, couleurs d'impression fixes (jamais le thème).
+ */
+export function silhouette(doc: jsPDF, kind: Silhouette, x: number, y: number, l: number, h: number, r: number): void {
+  const P = PALETTE_IMPRESSION
+  const k = Math.max(l / CADRE.largeur, h / CADRE.hauteur)
+  const ox = x + (l - CADRE.largeur * k) / 2
+  const oy = y + (h - CADRE.hauteur * k) / 2
   doc.saveGraphicsState()
-  doc.setFillColor("#E3E8EF")
+  doc.setFillColor(P.fond)
   doc.roundedRect(x, y, l, h, r, r, "F")
   doc.roundedRect(x, y, l, h, r, r, null)
   doc.clip()
   doc.discardPath()
-  doc.setFillColor("#B6C1D1")
-  doc.circle(x + l / 2, y + h * 0.38, l * 0.23, "F")
-  doc.ellipse(x + l / 2, y + h * 1.02, l * 0.43, h * 0.36, "F")
+  doc.setDrawColor(P.fond)
+  for (const forme of SILHOUETTES[kind]) {
+    const remplissage = forme.ton === "aucun" ? null : P[forme.ton]
+    if (remplissage) doc.setFillColor(remplissage)
+    if (forme.lisere) {
+      doc.setLineWidth(forme.lisere * k)
+      doc.setLineCap(forme.arrondi ? "round" : "butt")
+    }
+    const style = remplissage ? (forme.lisere ? "FD" : "F") : "S"
+    const g = forme.geometrie
+    if (g.type === "cercle") doc.circle(ox + g.cx * k, oy + g.cy * k, g.r * k, style)
+    else if (g.type === "ellipse") doc.ellipse(ox + g.cx * k, oy + g.cy * k, g.rx * k, g.ry * k, style)
+    else {
+      for (const s of segmentsChemin(g.d)) {
+        if (s.op === "M") doc.moveTo(ox + s.x * k, oy + s.y * k)
+        else if (s.op === "L") doc.lineTo(ox + s.x * k, oy + s.y * k)
+        else if (s.op === "C") doc.curveTo(ox + s.x1 * k, oy + s.y1 * k, ox + s.x2 * k, oy + s.y2 * k, ox + s.x * k, oy + s.y * k)
+        else doc.close()
+      }
+      if (style === "FD") doc.fillStroke()
+      else if (style === "F") doc.fill()
+      else doc.stroke()
+    }
+  }
   doc.restoreGraphicsState()
 }
 

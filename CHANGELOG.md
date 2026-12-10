@@ -4,6 +4,17 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — silhouettes selon le sexe pour les photos absentes (2026-12-09)
+- Composant commun `PersonPhoto` : photo d'identité, sinon silhouette homme / femme voilée / neutre selon le sexe ;
+  la silhouette remplace aussi une photo qui ne se charge pas (fiche Santé et aperçu du bulletin : plus d'image
+  cassée ni d'icône générique). Recensement CO inchangé à l'écran (`CoPhoto` devient un alias).
+- Badges PDF : silhouette selon le sexe à la place du pictogramme neutre, couleurs d'impression plus contrastées
+  (#5B6678 sur #E3E8EF, 4,7:1 au lieu de 1,5:1). Sexe transmis pour les séminaristes, la Pépinière, le CO et les
+  exposants (titulaire, second exposant ; badges non nominatifs neutres) ; formateurs : silhouette masculine (sexe
+  non enregistré, décision du 2026-12-09). Bulletin PDF : silhouette à la place du texte « Photo ».
+- Géométrie unique écran / PDF dans `lib/silhouettes.ts` ; sexe lu de façon tolérante (M/F, Homme/Femme,
+  Masculin/Féminin…). Tests : `tests/silhouettes.test.mjs`, `tests/documents.test.mjs`.
+
 ### Ajouté — thème clair et sombre (2026-12-09, ADR 0003)
 - Le back-office suit le thème du système (clair ou sombre) dès le premier chargement, sans flash.
 - Sélecteur **Clair / Sombre / Système** dans l'en-tête et sur les écrans de connexion ; choix gardé dans le
