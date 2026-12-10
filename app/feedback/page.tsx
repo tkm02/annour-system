@@ -7,6 +7,7 @@ import { Eye, MessageSquare, Star, ThumbsDown, ThumbsUp, Trash2, Users } from "l
 import { toast } from "sonner"
 
 import ConfirmDialog from "@/components/common/confirm-dialog"
+import Pager from "@/components/common/pager"
 import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar"
 import { PageHeader } from "@/components/common/page-header"
@@ -124,14 +125,18 @@ export default function FeedbackPage() {
   }
 
   const filteredOut = filterSexe !== "all" || filterRecommande !== "all"
+  // Tout changement de filtre revient à la première page (sinon page vide au-delà du nouveau total)
+  const changerSexe = (valeur: string) => { setFilterSexe(valeur); setPage(1) }
+  const changerRecommande = (valeur: string) => { setFilterRecommande(valeur); setPage(1) }
   const resetFilters = () => {
     setFilterSexe("all")
     setFilterRecommande("all")
+    setPage(1)
   }
   const activeFilters: ActiveFilter[] = [
-    ...(filterSexe !== "all" ? [{ label: `Sexe : ${SEXE_LABELS[filterSexe]}`, onRemove: () => setFilterSexe("all") }] : []),
+    ...(filterSexe !== "all" ? [{ label: `Sexe : ${SEXE_LABELS[filterSexe]}`, onRemove: () => changerSexe("all") }] : []),
     ...(filterRecommande !== "all"
-      ? [{ label: `Recommande : ${RECOMMANDE_LABELS[filterRecommande]}`, onRemove: () => setFilterRecommande("all") }]
+      ? [{ label: `Recommande : ${RECOMMANDE_LABELS[filterRecommande]}`, onRemove: () => changerRecommande("all") }]
       : []),
   ]
 
@@ -210,7 +215,7 @@ export default function FeedbackPage() {
         <FilterBar
           filters={
             <>
-              <Select value={filterSexe} onValueChange={setFilterSexe}>
+              <Select value={filterSexe} onValueChange={changerSexe}>
                 <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par sexe">
                   <SelectValue placeholder="Sexe" />
                 </SelectTrigger>
@@ -220,7 +225,7 @@ export default function FeedbackPage() {
                   <SelectItem value="F">Féminin</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={filterRecommande} onValueChange={setFilterRecommande}>
+              <Select value={filterRecommande} onValueChange={changerRecommande}>
                 <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Filtrer par recommandation">
                   <SelectValue placeholder="Recommandation" />
                 </SelectTrigger>
@@ -234,7 +239,7 @@ export default function FeedbackPage() {
           }
           activeFilters={activeFilters}
           onReset={resetFilters}
-          count={!loading && !loadingList && !listError ? countLabel(feedbacks.length, total, "avis", "avis") : undefined}
+          count={!loading && !loadingList && !listError ? countLabel(total, total, "avis", "avis") : undefined}
         />
 
         {/* Légende */}
@@ -287,6 +292,9 @@ export default function FeedbackPage() {
               </div>
             )}
           />
+        )}
+        {!loading && !listError && total > 0 && (
+          <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loadingList} />
         )}
       </div>
 

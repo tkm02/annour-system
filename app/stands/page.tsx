@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useListe } from "@/hooks/use-liste"
-import { standsApi, type ReservationStand } from "@/lib/api"
+import { standsApi, type ReservationStand, type StatutReservationStand } from "@/lib/api"
 import { telecharger } from "@/lib/documents/generer"
 import { toutesLesPages } from "@/lib/documents/sources"
 import { formatDate } from "@/lib/format"
@@ -76,7 +76,14 @@ export default function StandsPage() {
   const exporter = async () => {
     setExportEnCours(true)
     try {
-      const { blob, filename } = await standsApi.exporter({ format: "xlsx" })
+      // Export fidèle aux filtres affichés (mêmes critères côté API)
+      const { blob, filename } = await standsApi.exporter({
+        format: "xlsx",
+        ...(statut !== TOUS ? { statut: statut as StatutReservationStand } : {}),
+        ...(domaine !== TOUS ? { domaine } : {}),
+        ...(offre === "petit" || offre === "grand" ? { offre } : {}),
+        ...(requete.trim() ? { q: requete.trim().slice(0, 100) } : {}),
+      })
       telecharger(blob, filename ?? "reservations-stands.xlsx")
     } catch (e) {
       toast.error(errorText(e, "Export impossible"))

@@ -1,12 +1,13 @@
 // Filtrage de la liste des séminaristes (écran /seminaristes), extrait du composant sans changer son comportement.
 // Testé par tests/seminaristes.test.mjs. Opère sur les lignes déjà chargées : rien n'est envoyé ni stocké.
 import type { Seminariste } from "./api"
+import { matchesSearch } from "./table"
 
 /** Valeur « aucun filtre » de chaque liste déroulante. */
 export const TOUS = "tous"
 
 export interface SeminaristeFilters {
-  /** Texte libre : nom + prénom ou matricule (sous-chaîne, insensible à la casse) */
+  /** Texte libre : chaque mot dans le nom, le prénom ou le matricule (casse, accents et ordre ignorés, comme Notes) */
   search: string
   genre: string
   niveau: string
@@ -43,9 +44,8 @@ export function matchesSeminaristeFilters(
   filters: SeminaristeFilters,
   matchesReinscription: ReinscriptionMatcher,
 ): boolean {
-  const searchTerm = filters.search.toLowerCase()
-  const fullName = `${seminarist.nom} ${seminarist.prenom}`.toLowerCase()
-  const matchesSearch = fullName.includes(searchTerm) || seminarist.matricule.toLowerCase().includes(searchTerm)
+  // Recherche commune aux listes (lib/table.ts), alignée sur Notes, Bulletins et Attributions (correctif du 2026-12-09)
+  const matchesRecherche = matchesSearch(filters.search, [seminarist.nom, seminarist.prenom, seminarist.matricule])
 
   const matchesGenre = filters.genre === TOUS || seminarist.sexe === filters.genre
   const matchesDortoir =
@@ -54,7 +54,7 @@ export function matchesSeminaristeFilters(
   const matchesPaiement = filters.paiement === TOUS || seminarist.payment_status === filters.paiement
   const matchesReinscriptionFiltre = matchesReinscription(seminarist, filters.reinscription)
 
-  return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscriptionFiltre
+  return matchesRecherche && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscriptionFiltre
 }
 
 /** Lignes satisfaisant tous les filtres, dans l'ordre d'origine. */

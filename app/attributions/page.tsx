@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { scientificApi, type Seminariste, type TestScore } from "@/lib/api"
 import { countLabel, matchesSearch } from "@/lib/table"
-import { NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
+import { correspondNiveauFiltre, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 
 type GroupCounts = {
   "Secondaire A - Rabioul Awal": number
@@ -113,8 +113,7 @@ export default function TestEntreePage() {
   const filteredSeminaristes = useMemo(
     () =>
       list.filter((sem) => {
-        const niveauValue = selectedNiveau === "none" ? "" : selectedNiveau
-        const matchesNiveau = selectedNiveau === "all" || sem.niveau === niveauValue
+        const matchesNiveau = correspondNiveauFiltre(sem.niveau, selectedNiveau)
         return matchesSearch(query, [sem.nom, sem.prenom, sem.matricule]) && matchesNiveau
       }),
     [list, query, selectedNiveau]
