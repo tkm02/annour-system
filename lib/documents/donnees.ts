@@ -23,6 +23,8 @@ export interface BadgeDonnees {
   photoUrl?: string | null
   /** « contain » : image entière sur fond blanc (logo d'exposant) ; « cover » par défaut (photo d'identité) */
   photoMode?: "cover" | "contain"
+  /** Sexe enregistré (« M », « F ») : silhouette dessinée si la photo manque (lib/silhouettes.ts) ; absent = neutre */
+  sexe?: string | null
   tuiles: Tuile[]
   /** Visiteurs : numéro imprimé en grand */
   numero?: string
@@ -65,6 +67,7 @@ export interface SeminaristeSource {
   dortoir?: string | null
   dortoir_code?: string | null
   photo_url?: string | null
+  sexe?: string | null
 }
 
 export interface MembreCOSource {
@@ -72,6 +75,7 @@ export interface MembreCOSource {
   nom: string
   prenoms: string
   photo_url?: string | null
+  sexe?: string | null
   commission?: string | null
   qualite?: string | null
 }
@@ -145,6 +149,7 @@ export function badgeSeminariste(s: SeminaristeSource): BadgeDonnees {
     prenoms: propre(s.prenom),
     identifiant: s.matricule,
     photoUrl: s.photo_url || null,
+    sexe: s.sexe ?? null,
     tuiles,
     groupe: pep ? dortoir || "Sans dortoir" : niveau?.libelle ?? "Non classé",
     manques,
@@ -170,13 +175,17 @@ export function badgeMembreCO(p: MembreCOSource, edition: string): BadgeDonnees 
     prenoms: propre(p.prenoms),
     identifiant: identifiantCO(p.id, edition),
     photoUrl: p.photo_url || null,
+    sexe: p.sexe ?? null,
     tuiles,
     groupe: commission || "Sans commission",
     manques,
   }
 }
 
-/** Badge formateur : titre devant les prénoms (« Dr Moussa »), module enseigné, photo facultative. */
+/**
+ * Badge formateur : titre devant les prénoms (« Dr Moussa »), module enseigné, photo facultative. Le sexe n'est pas
+ * enregistré pour les formateurs : silhouette masculine si la photo manque (décision du 2026-12-09).
+ */
 export function badgeFormateur(f: FormateurSource, edition: string): BadgeDonnees {
   const moduleEnseigne = propre(f.module)
   return {
@@ -186,6 +195,7 @@ export function badgeFormateur(f: FormateurSource, edition: string): BadgeDonnee
     prenoms: [propre(f.titre), propre(f.prenoms ?? f.prenom)].filter(Boolean).join(" "),
     identifiant: `FORM-${edition}-${suffixe(f.id)}`,
     photoUrl: f.photo_url || null,
+    sexe: "M",
     tuiles: moduleEnseigne ? [{ libelle: "Module", valeur: moduleEnseigne }] : [],
     groupe: moduleEnseigne || "Sans module",
     manques: moduleEnseigne ? [] : ["module"],
@@ -201,7 +211,8 @@ export const numerosStand = (r: Pick<ReservationStandSource, "stands_attribues">
 /**
  * Badges d'une réservation validée : un badge nominatif par exposant de l'offre (titulaire, puis second exposant du
  * grand stand ; logo de l'enseigne), puis `badges_supplementaires` badges non nominatifs « Exposant », numérotés
- * (décisions du 2026-12-04 et du 2026-12-07).
+ * (décisions du 2026-12-04 et du 2026-12-07). Sans logo : silhouette selon le sexe de l'exposant, neutre pour les
+ * badges non nominatifs (décision du 2026-12-09).
  */
 export function badgesExposant(r: ReservationStandSource, edition: string): BadgeDonnees[] {
   const enseigne = propre(r.entreprise)
@@ -218,8 +229,8 @@ export function badgesExposant(r: ReservationStandSource, edition: string): Badg
   const nombre = Math.max(0, r.badges_supplementaires || 0)
   const second = propre(r.exposant2_nom_prenoms)
   return [
-    { ...commun, cle: `${r.id}-titulaire`, nom: propre(r.nom_prenoms), prenoms: "Titulaire du stand", identifiant: base },
-    ...(second ? [{ ...commun, cle: `${r.id}-exposant2`, nom: second, prenoms: "Exposant", identifiant: `${base}-E2` }] : []),
+    { ...commun, cle: `${r.id}-titulaire`, nom: propre(r.nom_prenoms), prenoms: "Titulaire du stand", identifiant: base, sexe: r.sexe ?? null },
+    ...(second ? [{ ...commun, cle: `${r.id}-exposant2`, nom: second, prenoms: "Exposant", identifiant: `${base}-E2`, sexe: r.exposant2_sexe ?? null }] : []),
     ...Array.from({ length: nombre }, (_, i) => ({
       ...commun,
       cle: `${r.id}-${i + 1}`,

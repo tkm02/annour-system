@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
 import Field from "@/components/common/field"
-import IdPhotoPlaceholder from "@/components/common/id-photo-placeholder"
+import PersonPhoto from "@/components/common/person-photo"
 import AddConsultationModal from "@/components/health/add-consultation-modal"
 import ConsultationModal from "@/components/health/consultation-modal"
 import { Button } from "@/components/ui/button"
@@ -153,14 +153,7 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
         {error ? <ErrorState message={error} onRetry={loadFiche} /> : !fiche || !p || !infos ? <LoadingState /> : (
           <div className="space-y-6">
             <section className="flex flex-col sm:flex-row gap-4">
-              {p.photo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.photo_url} alt={`Photo de ${p.nom_prenoms}`} className="w-24 h-28 shrink-0 object-cover rounded-md border border-border" />
-              ) : (
-                <div className="w-24 h-28 shrink-0 overflow-hidden rounded-md border border-border">
-                  <IdPhotoPlaceholder sexe={p.sexe} />
-                </div>
-              )}
+              <PersonPhoto url={p.photo_url} sexe={p.sexe} name={p.nom_prenoms} className="h-28 w-24 border-border" />
               <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm flex-1">
                 <div><dt className="text-muted-foreground">Sexe</dt><dd>{p.sexe === "F" ? "Féminin" : "Masculin"}</dd></div>
                 <div>
