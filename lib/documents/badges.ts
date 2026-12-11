@@ -3,6 +3,7 @@
 // les textes de l'édition aux coordonnées de la maquette (moteur-fonds.js). Plan : § 3.4 et § 3.5.
 import { jsPDF } from "jspdf"
 
+import { silhouetteFor } from "../silhouettes"
 import { centre, GRIS, largeur, ligneComposite, melange, photoCouverture, police, qr, silhouette } from "./dessin"
 import type { BadgeDonnees, Tuile } from "./donnees"
 import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
@@ -91,7 +92,7 @@ export function dessinerRecto(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
   if (b.profil !== "vis") {
     // alias par adresse : une image partagée (logo d'un stand) n'est intégrée qu'une fois dans le PDF
     if (photo) photoCouverture(doc, photo, `photo-${b.photoUrl || b.cle}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
-    else silhouette(doc, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
+    else silhouette(doc, silhouetteFor(b.sexe), X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     police(doc, "Jakarta", "extrabold", T(7.2), p.c1)
     centre(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2) })
     police(doc, "Jakarta", "semibold", T(5), "#3A4657")
