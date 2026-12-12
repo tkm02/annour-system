@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const { NIVEAUX_SEMINAIRE, niveauSeminaire } = await import("../lib/niveaux.ts");
+const { NIVEAUX_SEMINAIRE, niveauSeminaire, correspondNiveauFiltre } = await import("../lib/niveaux.ts");
 const { variablesDocumentsManquantes } = await import("../lib/edition.ts");
 const D = await import("../lib/documents/donnees.ts");
 const M = await import("../lib/documents/mise-en-page.ts");
@@ -27,6 +27,14 @@ test("niveaux : les 6 valeurs enregistrées par l'API et leurs libellés courts"
   }
   assert.equal(niveauSeminaire("Secondaire B - Rabioul Thani").libelle, "Secondaire B");
   assert.equal(niveauSeminaire("  Supérieur - Djoumada Oula "), NIVEAUX_SEMINAIRE[1]);
+});
+
+test("filtre Niveau : « Non classé » = niveau null, absent ou vide (l'API renvoie null)", () => {
+  for (const v of [null, undefined, "", "  "]) assert.equal(correspondNiveauFiltre(v, "none"), true, String(v));
+  assert.equal(correspondNiveauFiltre(NIVEAUX_SEMINAIRE[0].valeur, "none"), false);
+  assert.equal(correspondNiveauFiltre(NIVEAUX_SEMINAIRE[0].valeur, NIVEAUX_SEMINAIRE[0].valeur), true);
+  assert.equal(correspondNiveauFiltre(null, NIVEAUX_SEMINAIRE[0].valeur), false);
+  for (const v of [null, "", NIVEAUX_SEMINAIRE[2].valeur]) assert.equal(correspondNiveauFiltre(v, "all"), true);
 });
 
 test("niveaux : valeur absente ou inconnue → undefined (pas de pastille)", () => {

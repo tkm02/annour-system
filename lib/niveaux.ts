@@ -29,3 +29,13 @@ export function niveauSeminaire(valeur: string | null | undefined): NiveauSemina
     (n) => v === n.valeur || v === n.libelle || v.startsWith(`${n.libelle} `) || v.startsWith(`${n.libelle}-`),
   )
 }
+
+/**
+ * Filtre « Niveau » des listes : "all" = tous ; "none" = non classé (niveau absent, `null` pour l'API, ou vide) ;
+ * sinon égalité avec la valeur enregistrée.
+ */
+export function correspondNiveauFiltre(niveau: string | null | undefined, filtre: string): boolean {
+  if (filtre === "all") return true
+  if (filtre === "none") return !niveau?.trim()
+  return niveau === filtre
+}

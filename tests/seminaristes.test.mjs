@@ -1,13 +1,15 @@
 // Tests de lib/seminaristes.ts : caractérisation du filtrage de l'écran /seminaristes (avant extraction du composant).
 // Données fictives uniquement.
+import "./helpers/resolution-ts.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { matchesReinscriptionFilter } from "../lib/reinscription.ts";
-import {
+import { matchesSearch } from "../lib/table.ts";
+const {
   EMPTY_SEMINARISTE_FILTERS, TOUS, filterSeminaristes, hasActiveSeminaristeFilters, matchesSeminaristeFilters,
   seminaristeFilterOptions,
-} from "../lib/seminaristes.ts";
+} = await import("../lib/seminaristes.ts");
 
 const LIGNES = [
   { matricule: "FICT26-D01-001", nom: "Kouadio", prenom: "Awa", sexe: "F", niveau_academique: "Licence 1",
@@ -26,13 +28,11 @@ const f = (partial) => ({ ...EMPTY_SEMINARISTE_FILTERS, ...partial });
 const matricules = (partial) =>
   filterSeminaristes(LIGNES, f(partial), matchesReinscriptionFilter).map((s) => s.matricule);
 
-// Copie conforme du filtre de components/seminaristes/seminaristes-table.tsx avant extraction (oracle de non-régression)
+// Copie conforme du filtre de components/seminaristes/seminaristes-table.tsx avant extraction (oracle de non-régression),
+// sauf la recherche : remplacée le 2026-12-09 par la recherche commune des listes (`matchesSearch`, lib/table.ts)
 function ancienFiltre(seminaristes, { searchTerm, selectedGenre, selectedDortoir, selectedNiveau, selectedPaiement, selectedReinscription }) {
   return seminaristes.filter((seminarist) => {
-    const fullName = `${seminarist.nom} ${seminarist.prenom}`.toLowerCase();
-    const matchesSearch =
-      fullName.includes(searchTerm.toLowerCase()) ||
-      seminarist.matricule.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesRecherche = matchesSearch(searchTerm, [seminarist.nom, seminarist.prenom, seminarist.matricule]);
     const matchesGenre = selectedGenre === "tous" || seminarist.sexe === selectedGenre;
     const matchesDortoir =
       selectedDortoir === "tous" ||
@@ -40,7 +40,7 @@ function ancienFiltre(seminaristes, { searchTerm, selectedGenre, selectedDortoir
     const matchesNiveau = selectedNiveau === "tous" || seminarist.niveau_academique === selectedNiveau;
     const matchesPaiement = selectedPaiement === "tous" || seminarist.payment_status === selectedPaiement;
     const matchesReinscription = matchesReinscriptionFilter(seminarist, selectedReinscription);
-    return matchesSearch && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscription;
+    return matchesRecherche && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscription;
   });
 }
 
@@ -50,15 +50,17 @@ test("sans filtre : toutes les lignes, dans l'ordre d'origine", () => {
   assert.equal(hasActiveSeminaristeFilters(EMPTY_SEMINARISTE_FILTERS), false);
 });
 
-test("recherche : « nom prénom » ou matricule, sous-chaîne insensible à la casse", () => {
+test("recherche : chaque mot dans le nom, le prénom ou le matricule ; casse, accents et ordre ignorés", () => {
   assert.deepEqual(matricules({ search: "KOUA" }), ["FICT26-D01-001"]);
   assert.deepEqual(matricules({ search: "traoré mou" }), ["FICT26-D02-002"]);
   assert.deepEqual(matricules({ search: "d02" }), ["FICT26-D02-002", "FICT26-D02-003"]);
   assert.deepEqual(matricules({ search: "FICT26-D03-005" }), ["fict26-d03-005"]);
-  // Comportement conservé : ordre « prénom nom », accents et espaces non normalisés
-  assert.deepEqual(matricules({ search: "awa kouadio" }), []);
-  assert.deepEqual(matricules({ search: "traore" }), []);
-  assert.deepEqual(matricules({ search: " bamba" }), []);
+  // Nouveau comportement (2026-12-09), identique à Notes, Bulletins et Attributions
+  assert.deepEqual(matricules({ search: "awa kouadio" }), ["FICT26-D01-001"]);
+  assert.deepEqual(matricules({ search: "traore" }), ["FICT26-D02-002"]);
+  assert.deepEqual(matricules({ search: " bamba" }), ["FICT26-D02-003"]);
+  assert.deepEqual(matricules({ search: "kone ibrahim" }), ["fict26-d03-005"]);
+  assert.deepEqual(matricules({ search: "awa traore" }), []);
   assert.equal(hasActiveSeminaristeFilters(f({ search: " " })), true);
 });
 

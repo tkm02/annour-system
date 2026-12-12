@@ -27,6 +27,7 @@ import {
   LIBELLES_STATUT, actionLien, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
 } from "@/lib/comptes"
 import { normalizeRole, roleLabel } from "@/lib/roles"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { countLabel } from "@/lib/table"
 
 const CreateAccessModal = dynamic(() => import("@/components/access/create-access-modal"), { ssr: false })
@@ -52,6 +53,8 @@ function nomComplet(nom: string, prenom: string) {
 function ComptesListe({ rechargement }: { rechargement: number }) {
   const { user: courant } = useAuth()
   const [recherche, setRecherche] = useState("")
+  // Recherche côté serveur sur tous les comptes (et non plus la seule page affichée)
+  const terme = useDebouncedValue(recherche.trim(), 350).slice(0, 100)
   const [users, setUsers] = useState<User[] | null>(null)
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -66,7 +69,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
 
   const charger = useCallback(async () => {
     try {
-      const { data, total: nombre } = await usersApi.getUsers(page, LIMIT)
+      const { data, total: nombre } = await usersApi.getUsers(page, LIMIT, { q: terme || undefined })
       setErreur(null)
       setUsers(data)
       setTotal(nombre)
@@ -74,7 +77,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
       setErreur(errorText(err, "Erreur lors du chargement des comptes"))
       setUsers([])
     }
-  }, [page])
+  }, [page, terme])
 
   useEffect(() => { charger() }, [charger, rechargement])
 
@@ -153,9 +156,8 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
     window.URL.revokeObjectURL(url)
   }
 
-  const terme = recherche.trim().toLowerCase()
-  const affiches = (users ?? []).filter((u) => !terme || [u.username, u.email, u.nom, u.prenom, roleLabel(u.role)]
-    .some((v) => (v ?? "").toLowerCase().includes(terme)))
+  const affiches = users ?? []
+  const chercher = (valeur: string) => { setRecherche(valeur); setPage(1) }
   const relance = aRelancer ? actionLien(aRelancer) : null
 
   const badgeRole = (u: User) => (
@@ -223,13 +225,11 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
       <CardContent className="pt-6">
         <FilterBar
           search={recherche}
-          onSearchChange={setRecherche}
+          onSearchChange={chercher}
           searchLabel="Rechercher un compte"
-          searchPlaceholder="Rechercher sur cette page (nom, email, rôle…)"
-          onReset={() => setRecherche("")}
-          count={users && !erreur && users.length > 0
-            ? `${countLabel(affiches.length, users.length, "compte", "comptes")} sur cette page`
-            : undefined}
+          searchPlaceholder="Rechercher un compte (nom, identifiant, email)"
+          onReset={() => chercher("")}
+          count={users && !erreur ? countLabel(total, total, "compte", "comptes") : undefined}
           actions={(
             <Button variant="outline" className="gap-2" onClick={exporter} disabled={!users || users.length === 0}>
               <Download className="h-4 w-4" aria-hidden="true" />Exporter la page (CSV)
@@ -250,7 +250,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
               icon={Users}
               title={terme ? "Aucun résultat" : "Aucun compte"}
               message={terme ? "Aucun compte ne correspond à votre recherche." : "Aucun compte enregistré."}
-              action={terme ? <Button variant="outline" onClick={() => setRecherche("")}>Effacer la recherche</Button> : undefined}
+              action={terme ? <Button variant="outline" onClick={() => chercher("")}>Effacer la recherche</Button> : undefined}
             />
           }
           renderCard={(u) => (
