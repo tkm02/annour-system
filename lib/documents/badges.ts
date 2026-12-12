@@ -151,7 +151,7 @@ function traitsDeCoupe(doc: jsPDF): void {
 
 /** Page de séparation d'un groupe, suivie d'une page blanche pour garder l'alignement recto-verso. */
 function intercalaire(doc: jsPDF, titre: string, nombre: number): void {
-  police(doc, "Jakarta", "extrabold", 9, "#143264")
+  police(doc, "Jakarta", "extrabold", 9, "#004576")
   centre(doc, titre, PLANCHE.largeur / 2, 140, { maxL: 180, taille: 9 })
   police(doc, "Jakarta", "normal", 4, GRIS)
   centre(doc, `${nombre} badge${nombre > 1 ? "s" : ""} — impression recto-verso, bord long, taille réelle (100 %)`, PLANCHE.largeur / 2, 150)
