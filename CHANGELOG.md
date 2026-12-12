@@ -4,6 +4,17 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Corrigé — filtres des listes, lot 1 (2026-12-09, à déployer avec l'API)
+- **Attributions** : le filtre « Non classé » trouve les séminaristes sans niveau (l'API renvoie `null`, pas `""`).
+- **Avis** : pagination (au-delà des 50 plus récents), compteur du total, retour à la page 1 quand un filtre change.
+- **Stands** : l'export Excel suit les filtres affichés (statut, domaine, offre, recherche).
+- **Gérer les accès** : la recherche porte sur tous les comptes (côté serveur), et non plus sur la seule page affichée ;
+  elle ne cherche plus dans le libellé du rôle.
+- **Séminaristes** : recherche identique à Notes, Bulletins et Attributions (chaque mot, casse, accents et ordre
+  ignorés).
+- **Confidentialité** : colonne, filtre et puce « Paiement » réservés à admin et super_admin (l'API n'envoie plus le
+  statut de paiement aux profils scientifique et santé).
+
 ### Ajouté — silhouettes selon le sexe pour les photos absentes (2026-12-09)
 - Composant commun `PersonPhoto` : photo d'identité, sinon silhouette homme / femme voilée / neutre selon le sexe ;
   la silhouette remplace aussi une photo qui ne se charge pas (fiche Santé et aperçu du bulletin : plus d'image
