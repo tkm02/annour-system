@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, ChevronDown, Download, Eye, FileSpreadsheet, Filter, Loader2,
+  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, ChevronDown, Download, Eye, FileSpreadsheet, FileText, Filter, Loader2,
   RotateCcw, Search, SlidersHorizontal, X,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -31,6 +31,7 @@ import {
   type ChampFiltre, type ColonneTri, type ExportFormat, type FiltresCO, type SensTri, type TriCO,
 } from "@/lib/recensement-co"
 import { ActionConfirm } from "./co-decision-dialogs"
+import CoExportPdfDialog from "./co-export-pdf-dialog"
 import { CoPhoto, StatutBadge, apiErrorMessage } from "./co-shared"
 
 const SEARCH_DELAY_MS = 350
@@ -105,12 +106,12 @@ function EnTeteColonne({ label, colonne, tri, onTri, filtre, className }: {
   const Icone = sort === "ascending" ? ArrowUp : sort === "descending" ? ArrowDown : ArrowUpDown
   return (
     <TableHead aria-sort={sort} className={className}>
-      <div className="flex items-center gap-0.5">
+      <div className="flex min-w-0 items-center gap-0.5">
         <button type="button" onClick={() => onTri(colonne)}
-          className={cn("-ml-2 inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary",
+          className={cn("-ml-2 inline-flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-left hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary",
             sort !== "none" && "text-foreground")}>
           {label}
-          <Icone className={cn("h-3.5 w-3.5", sort === "none" && "opacity-40")} aria-hidden="true" />
+          <Icone className={cn("h-3.5 w-3.5 shrink-0", sort === "none" && "opacity-40")} aria-hidden="true" />
           <span className="sr-only">
             {sort === "ascending" ? " : trier en ordre décroissant" : sort === "descending" ? " : revenir à l'ordre par défaut" : " : trier"}
           </span>
@@ -159,6 +160,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
   const [validant, setValidant] = useState<Set<string>>(() => new Set())
   const [confirmLot, setConfirmLot] = useState(false)
   const [lotEnCours, setLotEnCours] = useState(false)
+  const [pdfOuvert, setPdfOuvert] = useState(false)
 
   // Anti-rebond de la recherche : la requête part après une pause de frappe
   useEffect(() => {
@@ -359,6 +361,9 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
             {exporting === "xlsx" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
             Exporter en Excel
           </Button>
+          <Button variant="outline" size="sm" className="gap-2" disabled={!!exporting} onClick={() => setPdfOuvert(true)}>
+            <FileText className="h-4 w-4" aria-hidden="true" /> Exporter en PDF
+          </Button>
         </div>
       </div>
 
@@ -429,9 +434,11 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
               </ul>
             )}
           </div>
-          {/* Écran large : tableau, en-têtes conservés même sans résultat pour changer de filtre */}
+          {/* Écran large : tableau, en-têtes conservés même sans résultat pour changer de filtre. Largeurs fixes
+              (table-fixed) : les colonnes ne bougent plus d'une page, d'un tri ou d'un filtre à l'autre ; un texte
+              long passe à la ligne dans sa colonne. */}
           <div className="hidden overflow-x-auto md:block">
-            <Table>
+            <Table className="min-w-[62rem] table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">
@@ -440,14 +447,18 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                         aria-label="Sélectionner les fiches soumises de cette page" />
                     )}
                   </TableHead>
-                  <TableHead className="w-14"><span className="sr-only">Photo</span></TableHead>
+                  <TableHead className="w-[4.5rem]"><span className="sr-only">Photo</span></TableHead>
                   <EnTeteColonne label="Nom et prénoms" colonne="nom" tri={tri} onTri={trierPar} filtre={filtresColonnes.sexe} />
-                  <EnTeteColonne label="Commission" colonne="commission" tri={tri} onTri={trierPar} filtre={filtresColonnes.commission} />
-                  <EnTeteColonne label="Qualité" colonne="qualite" tri={tri} onTri={trierPar} filtre={filtresColonnes.qualite} />
-                  <TableHead className="hidden lg:table-cell">Téléphone</TableHead>
-                  <EnTeteColonne label="Ancien / nouveau" colonne="type" tri={tri} onTri={trierPar} filtre={filtresColonnes.type} />
-                  <EnTeteColonne label="Statut" colonne="statut" tri={tri} onTri={trierPar} filtre={filtresColonnes.statut} />
-                  <TableHead><span className="sr-only">Actions</span></TableHead>
+                  <EnTeteColonne label="Commission" colonne="commission" tri={tri} onTri={trierPar} filtre={filtresColonnes.commission}
+                    className="w-[10.5rem]" />
+                  <EnTeteColonne label="Qualité" colonne="qualite" tri={tri} onTri={trierPar} filtre={filtresColonnes.qualite}
+                    className="w-36" />
+                  <TableHead className="hidden w-36 2xl:table-cell">Téléphone</TableHead>
+                  <EnTeteColonne label="Ancien / nouveau" colonne="type" tri={tri} onTri={trierPar} filtre={filtresColonnes.type}
+                    className="w-36" />
+                  <EnTeteColonne label="Statut" colonne="statut" tri={tri} onTri={trierPar} filtre={filtresColonnes.statut}
+                    className="w-[8.5rem]" />
+                  <TableHead className="w-[12.5rem]"><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -464,13 +475,13 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                       )}
                     </TableCell>
                     <TableCell><CoPhoto url={p.photo_url} sexe={p.sexe} name={`${p.nom} ${p.prenoms}`} inList /></TableCell>
-                    <TableCell className="font-medium">{p.nom} {p.prenoms}</TableCell>
-                    <TableCell>{p.commission}</TableCell>
-                    <TableCell>{qualiteLabel(p.qualite)}</TableCell>
-                    <TableCell className="hidden lg:table-cell">{p.telephone ?? "—"}</TableCell>
+                    <TableCell className="break-words font-medium">{p.nom} {p.prenoms}</TableCell>
+                    <TableCell className="break-words">{p.commission}</TableCell>
+                    <TableCell className="break-words">{qualiteLabel(p.qualite)}</TableCell>
+                    <TableCell className="hidden break-words 2xl:table-cell">{p.telephone ?? "—"}</TableCell>
                     <TableCell>{typeLabel(p.type)}</TableCell>
                     <TableCell><StatutBadge statut={p.statut_fiche} /></TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="px-2 text-right">
                       <div className="flex justify-end gap-2">
                         {validableSansOuvrir(p.statut_fiche) && (
                           <BoutonValider fiche={p} busy={validant.has(p.id)} disabled={lotEnCours} onValider={validerUne} />
@@ -488,6 +499,12 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
         </div>
       )}
       {data && total > 0 && <Pager page={page} limit={PAGE_SIZE} total={total} onPageChange={setPage} disabled={loading} />}
+
+      {/* Monté à l'ouverture : la commission proposée est celle du filtre courant */}
+      {pdfOuvert && (
+        <CoExportPdfDialog open onOpenChange={setPdfOuvert} commissions={commissionOptions.map(([c]) => c)}
+          filtres={{ ...filtres, q: search.trim() }} edition={edition} />
+      )}
 
       <ActionConfirm open={confirmLot} busy={lotEnCours} onCancel={() => setConfirmLot(false)} onConfirm={validerLot}
         title={`Valider ${nbSelection} fiche${nbSelection > 1 ? "s" : ""} ?`}
