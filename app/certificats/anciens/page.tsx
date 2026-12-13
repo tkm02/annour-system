@@ -395,7 +395,7 @@ export default function CertificatePage() {
     
     // Ligne 3
     drawCenteredLineSegments([
-        { text: "au " },
+        { text: "à " },
         { text: EDITION.lieu, bold: true },
         { text: "." }
     ], bodyY + 16);
@@ -499,7 +499,7 @@ export default function CertificatePage() {
         {/* Body */}
         <div className="text-center mt-6 px-8 max-w-[88%]">
           <p className="text-[13px] leading-relaxed font-medium text-gray-900">
-            Pour sa participation effective à la <span className="font-bold">{EDITION.libelle}</span> du séminaire de formation islamique et managériale AN NOUR qui s&apos;est tenu du <span className="font-bold">{EDITION.dates}</span> au <span className="font-bold">{EDITION.lieu}</span> .
+            Pour sa participation effective à la <span className="font-bold">{EDITION.libelle}</span> du séminaire de formation islamique et managériale AN NOUR qui s&apos;est tenu du <span className="font-bold">{EDITION.dates}</span> à <span className="font-bold">{EDITION.lieu}</span> .
           </p>
         </div>
 
@@ -529,7 +529,7 @@ export default function CertificatePage() {
       { text: "Séminaire de Formation Islamique et Managériale (An-Nour)", bold: true },
       { text: ", organisé du " },
       { text: EDITION.dates, bold: true },
-      { text: " au " },
+      { text: " à " },
       { text: EDITION.lieu, bold: true },
     ];
 
@@ -690,9 +690,9 @@ export default function CertificatePage() {
             { text: EDITION.dates, bold: true }
         ], bodyY + spacing);
 
-        // "au Lycée Moderne de Cocody, témoignage de son engagement constant au service du"
+        // "à <lieu>, témoignage de son engagement constant au service du"
         drawRichLine([
-             { text: "au " },
+             { text: "à " },
              { text: EDITION.lieu, bold: true },
              { text: ", témoignage de son engagement constant au service du" }
         ], bodyY + spacing * 2);
@@ -836,7 +836,7 @@ export default function CertificatePage() {
              drawRichLine([
                  { text: "organisé du " },
                  { text: EDITION.dates, bold: true },
-                 { text: " au " },
+                 { text: " à " },
                  { text: EDITION.lieu, bold: true },
                  { text: ", en reconnaissance de son" } 
              ], bodyY + spacing * 2);
@@ -860,9 +860,9 @@ export default function CertificatePage() {
                  { text: EDITION.dates, bold: true }
              ], bodyY + spacing * 2);
 
-             // "au Lycée Moderne de Cocody. Témoignage de son esprit d'équipe, de sa rigueur et"
+             // "à <lieu>. Témoignage de son esprit d'équipe, de sa rigueur et"
              drawRichLine([
-                 { text: "au " },
+                 { text: "à " },
                  { text: EDITION.lieu, bold: true },
                  { text: ". Témoignage de son esprit d'équipe, de sa rigueur et" }
              ], bodyY + spacing * 3);

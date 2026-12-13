@@ -51,7 +51,7 @@ par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Base
 | Composants métier | `components/<domaine>/` (access, dashboard, finance, health, scientific, seminaristes, layout) |
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
-| Données de l'édition | `lib/edition.ts` (variables `NEXT_PUBLIC_EDITION_*`) |
+| Données de l'édition | `lib/edition.ts` (objet `EDITION`, source unique, sans variable d'environnement) |
 | Thème, couleurs | `app/globals.css` (tokens) |
 | Tests | `tests/*.test.mjs` |
 | CI | `.github/workflows/ci.yml` |

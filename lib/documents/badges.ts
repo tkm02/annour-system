@@ -4,7 +4,7 @@
 import { jsPDF } from "jspdf"
 
 import { silhouetteFor } from "../silhouettes"
-import { centre, GRIS, largeur, ligneComposite, melange, photoCouverture, police, qr, silhouette } from "./dessin"
+import { centre, GRIS, largeur, melange, photoCouverture, police, qr, silhouette } from "./dessin"
 import type { BadgeDonnees, Tuile } from "./donnees"
 import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
 import { enregistrerPolices, type PolicesChargees } from "./polices"
@@ -135,12 +135,14 @@ export function dessinerVerso(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
   qr(doc, b.identifiant, X(28.5), Y(32.5), T(43))
   police(doc, "Mono", "normal", T(3.9), p.c1)
   centre(doc, b.identifiant, X(50), Y(84.6), { cs: T(0.15) })
-  ligneComposite(doc, [
-    { texte: "Accueil / urgences organisation : ", famille: "Jakarta", style: "normal", taille: T(2.7), couleur: GRIS },
-    { texte: ed.telAccueil, famille: "Jakarta", style: "bold", taille: T(2.7), couleur: p.c1 },
-  ], X(50), Y(119.4), T(84))
-  police(doc, "Jakarta", "normal", T(2.7), GRIS)
-  centre(doc, `Lieu : ${[ed.ville, ed.site].filter(Boolean).join(" · ")}`, X(50), Y(123.1), { maxL: T(84), taille: T(2.7) })
+  // Trois lignes entre le séparateur pointillé du fond (y ≈ 115,5) et la frise du pied (y ≈ 126,2) : libellé, puis
+  // téléphone(s) de l'accueil sur leur propre ligne (2026 : trois numéros, ≈ 77 mm en gras), puis lieu.
+  police(doc, "Jakarta", "normal", T(2.5), GRIS)
+  centre(doc, "Accueil / urgences organisation :", X(50), Y(118.5), { maxL: T(84), taille: T(2.5) })
+  police(doc, "Jakarta", "bold", T(2.7), p.c1)
+  centre(doc, ed.telAccueil, X(50), Y(121.6), { maxL: T(84), taille: T(2.7) })
+  police(doc, "Jakarta", "normal", T(2.5), GRIS)
+  centre(doc, `Lieu : ${[ed.ville, ed.site].filter(Boolean).join(" · ")}`, X(50), Y(124.6), { maxL: T(84), taille: T(2.5) })
 }
 
 function traitsDeCoupe(doc: jsPDF): void {
