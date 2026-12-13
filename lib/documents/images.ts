@@ -7,10 +7,13 @@ import { AVATARS, PALETTE_IMPRESSION, type Silhouette } from "../silhouettes"
 /** Taille des photos intégrées (ratio du cadre photo 30,8 × 40,8 mm). */
 export const PHOTO = { largeur: 400, hauteur: 530 } as const
 
+/** Taille (px) d'une photo intégrée. */
+export type TaillePhoto = { readonly largeur: number; readonly hauteur: number }
+
 /** URL Cloudinary transformée (JPEG, recadrage sur le visage) ; autre URL : inchangée. */
-export function urlPhotoOptimisee(url: string): string {
+export function urlPhotoOptimisee(url: string, taille: TaillePhoto = PHOTO): string {
   if (!/^https:\/\/res\.cloudinary\.com\//.test(url) || !url.includes("/upload/")) return url
-  return url.replace("/upload/", `/upload/f_jpg,q_85,c_fill,g_face,w_${PHOTO.largeur},h_${PHOTO.hauteur}/`)
+  return url.replace("/upload/", `/upload/f_jpg,q_85,c_fill,g_face,w_${taille.largeur},h_${taille.hauteur}/`)
 }
 
 /** URL Cloudinary d'un logo : JPEG sans recadrage (le logo est posé entier dans le cadre). */
@@ -35,43 +38,46 @@ export async function fichierEnDataUrl(url: string): Promise<string> {
 /**
  * Photo en data URL JPEG au format du cadre photo, ou null si elle ne peut pas être chargée.
  * « cover » : recadrée (photo d'identité) ; « contain » : image entière sur fond blanc (logo).
- * `fond` : couleur posée sous une image transparente (blanc par défaut).
+ * `fond` : couleur posée sous une image transparente (blanc par défaut) ; `taille` : photo réduite (vignette d'une liste).
  */
-export function photoEnJpeg(url: string, mode: "cover" | "contain" = "cover", fond = "#FFFFFF"): Promise<string | null> {
+export function photoEnJpeg(
+  url: string, mode: "cover" | "contain" = "cover", fond = "#FFFFFF", taille: TaillePhoto = PHOTO,
+): Promise<string | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.crossOrigin = "anonymous"
     image.onload = () => {
       try {
         const canvas = document.createElement("canvas")
-        canvas.width = PHOTO.largeur
-        canvas.height = PHOTO.hauteur
+        canvas.width = taille.largeur
+        canvas.height = taille.hauteur
         const ctx = canvas.getContext("2d")
         if (!ctx || !image.naturalWidth) return resolve(null)
         const ajuste = mode === "contain" ? Math.min : Math.max
-        const k = ajuste(PHOTO.largeur / image.naturalWidth, PHOTO.hauteur / image.naturalHeight)
+        const k = ajuste(taille.largeur / image.naturalWidth, taille.hauteur / image.naturalHeight)
         const l = image.naturalWidth * k
         const h = image.naturalHeight * k
         ctx.fillStyle = fond
-        ctx.fillRect(0, 0, PHOTO.largeur, PHOTO.hauteur)
-        ctx.drawImage(image, (PHOTO.largeur - l) / 2, (PHOTO.hauteur - h) / 2, l, h)
+        ctx.fillRect(0, 0, taille.largeur, taille.hauteur)
+        ctx.drawImage(image, (taille.largeur - l) / 2, (taille.hauteur - h) / 2, l, h)
         resolve(canvas.toDataURL("image/jpeg", 0.85))
       } catch {
         resolve(null) // image « contaminée » (CORS) ou erreur de dessin
       }
     }
     image.onerror = () => resolve(null)
-    image.src = mode === "contain" ? urlLogoOptimisee(url) : urlPhotoOptimisee(url)
+    image.src = mode === "contain" ? urlLogoOptimisee(url) : urlPhotoOptimisee(url, taille)
   })
 }
 
 /**
- * Photos de plusieurs personnes (6 téléchargements en parallèle au plus).
+ * Photos de plusieurs personnes (6 téléchargements en parallèle au plus), à la taille `taille` (badges par défaut).
  * Renvoie les photos par clé et les clés dont la photo existe mais n'a pas pu être lue.
  */
 export async function chargerPhotos(
   liste: ReadonlyArray<{ cle: string; photoUrl?: string | null; photoMode?: "cover" | "contain" }>,
   progression?: (faits: number, total: number) => void,
+  taille: TaillePhoto = PHOTO,
 ): Promise<{ photos: Map<string, string | null>; illisibles: string[] }> {
   const photos = new Map<string, string | null>()
   const illisibles: string[] = []
@@ -84,7 +90,7 @@ export async function chargerPhotos(
     while (suivant < aCharger.length) {
       const p = aCharger[suivant++]
       const cle = `${p.photoMode ?? "cover"}|${p.photoUrl}`
-      if (!cache.has(cle)) cache.set(cle, photoEnJpeg(p.photoUrl as string, p.photoMode))
+      if (!cache.has(cle)) cache.set(cle, photoEnJpeg(p.photoUrl as string, p.photoMode, "#FFFFFF", taille))
       const data = await (cache.get(cle) as Promise<string | null>)
       photos.set(p.cle, data)
       if (!data) illisibles.push(p.cle)

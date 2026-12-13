@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, ChevronDown, Download, Eye, FileSpreadsheet, Filter, Loader2,
+  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, ChevronDown, Download, Eye, FileSpreadsheet, FileText, Filter, Loader2,
   RotateCcw, Search, SlidersHorizontal, X,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -31,6 +31,7 @@ import {
   type ChampFiltre, type ColonneTri, type ExportFormat, type FiltresCO, type SensTri, type TriCO,
 } from "@/lib/recensement-co"
 import { ActionConfirm } from "./co-decision-dialogs"
+import CoExportPdfDialog from "./co-export-pdf-dialog"
 import { CoPhoto, StatutBadge, apiErrorMessage } from "./co-shared"
 
 const SEARCH_DELAY_MS = 350
@@ -159,6 +160,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
   const [validant, setValidant] = useState<Set<string>>(() => new Set())
   const [confirmLot, setConfirmLot] = useState(false)
   const [lotEnCours, setLotEnCours] = useState(false)
+  const [pdfOuvert, setPdfOuvert] = useState(false)
 
   // Anti-rebond de la recherche : la requête part après une pause de frappe
   useEffect(() => {
@@ -359,6 +361,9 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
             {exporting === "xlsx" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />}
             Exporter en Excel
           </Button>
+          <Button variant="outline" size="sm" className="gap-2" disabled={!!exporting} onClick={() => setPdfOuvert(true)}>
+            <FileText className="h-4 w-4" aria-hidden="true" /> Exporter en PDF
+          </Button>
         </div>
       </div>
 
@@ -494,6 +499,12 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
         </div>
       )}
       {data && total > 0 && <Pager page={page} limit={PAGE_SIZE} total={total} onPageChange={setPage} disabled={loading} />}
+
+      {/* Monté à l'ouverture : la commission proposée est celle du filtre courant */}
+      {pdfOuvert && (
+        <CoExportPdfDialog open onOpenChange={setPdfOuvert} commissions={commissionOptions.map(([c]) => c)}
+          filtres={{ ...filtres, q: search.trim() }} edition={edition} />
+      )}
 
       <ActionConfirm open={confirmLot} busy={lotEnCours} onCancel={() => setConfirmLot(false)} onConfirm={validerLot}
         title={`Valider ${nbSelection} fiche${nbSelection > 1 ? "s" : ""} ?`}
