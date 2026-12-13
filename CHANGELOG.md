@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — export PDF des fiches CO journalisé par l'API (2026-12-13)
+- L'export PDF lit ses données par la route dédiée `GET /admin/co/export/fiches` (un seul appel, sans pagination) au
+  lieu de la liste paginée : l'API journalise chaque extraction (`action=exporter format=pdf`), comme les exports
+  CSV et Excel. « Un fichier par commission » = une seule extraction, donc une seule ligne d'audit.
+- Nécessite le Backend avec `GET /admin/co/export/fiches` : **déployer le Backend d'abord**.
+- Test : route, filtres transmis et jeton (`api-modules.test.mjs`).
+
 ### Ajouté — export PDF des fiches du recensement CO (2026-12-13)
 - **Fiches** : bouton **« Exporter en PDF »** (à côté de CSV et Excel). Fenêtre de choix : une commission (un PDF),
   ou toutes les commissions, soit en **un seul document classé par commission** (récapitulatif des effectifs et page

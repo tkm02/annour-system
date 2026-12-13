@@ -1218,6 +1218,12 @@ export const recensementCoApi = {
     ),
   /** Export CSV / Excel authentifié (sans données médicales) ; paramètres : buildExportParams */
   export: (params: QueryParams) => apiBlob(`/admin/co/export${toQuery(params)}`),
+  /**
+   * Données de l'export PDF : toutes les fiches filtrées, sans pagination ni données médicales ; l'extraction est
+   * journalisée par l'API (`action=exporter format=pdf`). Paramètres : buildFilterParams.
+   */
+  exportFiches: (params: QueryParams) =>
+    apiRequest<{ total: number; data: ParticipationCOListe[] }>(`/admin/co/export/fiches${toQuery(params)}`),
 };
 
 // ✅ ADMINISTRATION : export, sessions
