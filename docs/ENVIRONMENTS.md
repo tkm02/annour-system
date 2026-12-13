@@ -13,15 +13,19 @@ tout appel avec un message « Configuration incomplète » ; hors production (`n
 `http://localhost:8000/api/v1` est utilisée. Le build lui-même n'échoue pas (CI sans variable).
 
 ## 2. Variables (référence : `.env.example`)
-`NEXT_PUBLIC_API_URL` (URL de l'API avec `/api/v1`, sans slash final) ; `NEXT_PUBLIC_EDITION_*` (données de
-l'édition, facultatives, valeurs par défaut dans `lib/edition.ts`). Toutes publiques.
+`NEXT_PUBLIC_API_URL` (URL de l'API avec `/api/v1`, sans slash final). Publique.
 
-**Badges et diplômes** (lot 6) : `NEXT_PUBLIC_EDITION_TEL_ACCUEIL` (badges) et `NEXT_PUBLIC_EDITION_THEME`,
-`_THEME_SOUS_TITRE` (facultative), `_ORGANISATION`, `_SIGNATAIRE_NOM`, `_SIGNATAIRE_TITRE` (diplômes) n'ont **aucune
-valeur par défaut** : tant qu'une variable obligatoire manque, les pages Badges et Diplômes refusent de générer et
-nomment la variable. Elles sont intégrées au build : **redéployer** après toute modification sur Vercel, et les mettre
-à jour à chaque nouvelle édition (avec `VERSION`, `ANNEE`, `DATES`, `VILLE`, `DATE_CLOTURE`). La signature scannée
-n'est jamais une variable `NEXT_PUBLIC_*` (elle serait téléchargeable par tous).
+**Données de l'édition** : ce ne sont **pas** des variables d'environnement (variables `NEXT_PUBLIC_EDITION_*`
+supprimées le 2026-12-13). Elles sont toutes regroupées dans l'objet `EDITION` de `lib/edition.ts` : numéro, version,
+année (qui donne aussi le code de l'édition courante, ex. `ANNOUR26`), dates, lieu, ville, contacts, année des
+bulletins, et les textes des badges et diplômes (thème, organisation, signataire, téléphone de l'accueil). Nouvelle
+édition : modifier ce seul fichier, commit, PR, redéploiement. Les variables `NEXT_PUBLIC_EDITION_*` encore présentes
+sur Vercel sont ignorées et peuvent être supprimées.
+
+**Badges et diplômes** (lot 6) : `telAccueil` (badges) et `theme`, `organisation`, `signataireNom`,
+`signataireTitre` (diplômes) sont obligatoires : tant que l'un est vide (`""`), les pages Badges et Diplômes refusent
+de générer et nomment le champ (aucun texte provisoire imprimé). `themeSousTitre` est facultatif. La signature
+scannée n'est jamais stockée dans le code du back-office (elle serait téléchargeable par tous).
 
 ## 3. Cible
 | Environnement | Utilisation | Données | À mettre en place |

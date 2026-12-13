@@ -1,5 +1,6 @@
 // Tests de l'édition consultée (lib/api.ts, correctif du 2026-11-29) : ?edition= ajouté aux seules lectures
 // concernées, seulement pour le super_admin ayant choisi une archive ; l'API reste seule juge (403 sinon).
+import "./helpers/resolution-ts.mjs";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 

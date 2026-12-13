@@ -4,6 +4,14 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — données de l'édition sans variables d'environnement (2026-12-13)
+- Les 18 variables `NEXT_PUBLIC_EDITION_*` sont supprimées : toutes les données de l'édition sont regroupées dans
+  l'objet `EDITION` de `lib/edition.ts`, seul fichier à modifier pour une nouvelle édition (commit + redéploiement).
+  `lib/api.ts` lit l'année de l'édition courante dans ce même objet.
+- Textes 2026 des diplômes renseignés : thème, sous-titre, organisation (*à confirmer*), signataire (nom et titre).
+  Un champ obligatoire laissé vide bloque toujours badges ou diplômes, avec un message qui le nomme.
+- Plus aucune variable d'édition à créer sur Vercel ; celles déjà créées sont ignorées.
+
 ### Modifié — recherche commune, filtres lot 2 (2026-12-12)
 - **Scientifique › tableau des notes** : recherche identique aux autres listes (chaque mot dans le nom, le prénom ou
   le matricule ; casse, accents et ordre des mots ignorés), via `lib/notes.ts` (testé par `tests/notes.test.mjs`).

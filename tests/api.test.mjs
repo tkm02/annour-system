@@ -1,4 +1,5 @@
 // Tests de lib/api.ts (transmission du token, gestion de session) — lancés avec `npm test`
+import "./helpers/resolution-ts.mjs";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 

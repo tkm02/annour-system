@@ -1,4 +1,5 @@
 // TAF lot 3 : règles de mot de passe, jeton des liens, client comptesApi et erreurs structurées de l'API
+import "./helpers/resolution-ts.mjs";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
