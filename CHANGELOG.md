@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — recherche commune, filtres lot 2 (2026-12-12)
+- **Scientifique › tableau des notes** : recherche identique aux autres listes (chaque mot dans le nom, le prénom ou
+  le matricule ; casse, accents et ordre des mots ignorés), via `lib/notes.ts` (testé par `tests/notes.test.mjs`).
+- Avec l'API du même lot, Santé, Inscriptions, Paiements, Sorties, Consultations et Visiteurs trouvent aussi
+  « Nom Prénom » dans les deux ordres. Aucun autre changement d'écran ; déploiement dans n'importe quel ordre.
+
 ### Modifié — couleurs du logo sur les badges et diplômes (2026-12-09)
 - Séminariste : accent **vert An-Nour #AACD06** (était #A6C33C). Comité d'organisation : **bleu An-Nour #004576**
   (foncé #003A63, était #143264), accent #3B82F6 conservé. Page de séparation des planches au bleu du logo.
