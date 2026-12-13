@@ -1,19 +1,20 @@
 import type { SVGAttributes } from "react"
 
-import { CADRE, PALETTE_IMPRESSION, SILHOUETTE_LABELS, SILHOUETTES, silhouetteFor, type Forme, type Silhouette } from "@/lib/silhouettes"
+import { AVATARS, CADRE, PALETTE_IMPRESSION, SILHOUETTE_LABELS, SILHOUETTES, silhouetteFor, type Forme, type Silhouette } from "@/lib/silhouettes"
 import { cn } from "@/lib/utils"
 
 /**
- * Silhouette de photo d'identité (format 4:5) affichée quand aucune photo n'est fournie :
- * homme (M), femme voilée en jilbab (F) ou neutre (sexe inconnu). Dessin original, géométrie commune avec les PDF
- * (`lib/silhouettes.ts`). Ton « theme » : couleurs du thème, contraste ≥ 3:1 en clair comme en sombre. Ton « print » :
- * couleurs d'impression fixes, pour les aperçus « papier » qui restent clairs en mode sombre.
+ * Photo d'identité par défaut (format 4:5) affichée quand aucune photo n'est fournie : avatar gris d'homme (M) ou
+ * de femme voilée en jilbab (F), images de `public/avatars` communes avec les PDF ; silhouette neutre dessinée si le
+ * sexe est inconnu (`lib/silhouettes.ts`). L'avatar garde toujours son fond clair, comme une photo, en clair comme en
+ * sombre. Silhouette neutre, ton « theme » : couleurs du thème, contraste ≥ 3:1 en clair comme en sombre ; ton
+ * « print » : couleurs d'impression fixes, pour les aperçus « papier » qui restent clairs en mode sombre.
  */
 export default function IdPhotoPlaceholder({ sexe, variant, label, decorative, tone = "theme", className }: {
   sexe?: string | null
   /** Force une silhouette (sinon déduite de `sexe`) */
   variant?: Silhouette
-  /** Libellé accessible (par défaut : type de silhouette + « photo non fournie ») */
+  /** Libellé accessible (par défaut : type d'avatar ou de silhouette + « photo non fournie ») */
   label?: string
   /** Masquée aux lecteurs d'écran (ex. pendant le chargement de la vraie photo) */
   decorative?: boolean
@@ -21,9 +22,21 @@ export default function IdPhotoPlaceholder({ sexe, variant, label, decorative, t
   className?: string
 }) {
   const kind = variant ?? silhouetteFor(sexe)
+  const nom = label ?? SILHOUETTE_LABELS[kind]
+  const avatar = AVATARS[kind]
+  if (avatar) {
+    return (
+      <span {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": nom })}
+        style={{ backgroundColor: PALETTE_IMPRESSION.fond }} className={cn("block h-full w-full overflow-hidden", className)}>
+        {/* image locale de 600 px, déjà optimisée : next/image n'apporterait rien ici */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={avatar} alt="" draggable={false} className="h-full w-full object-cover" />
+      </span>
+    )
+  }
   const a11y = decorative
     ? { "aria-hidden": true as const, focusable: "false" as const }
-    : { role: "img", "aria-label": label ?? SILHOUETTE_LABELS[kind] }
+    : { role: "img", "aria-label": nom }
   const print = tone === "print"
   return (
     <svg viewBox={`0 0 ${CADRE.largeur} ${CADRE.hauteur}`} {...a11y} preserveAspectRatio="xMidYMid slice"

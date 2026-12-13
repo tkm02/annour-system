@@ -329,26 +329,55 @@ test("planches : badges sans photo d'un homme, d'une femme, d'un formateur et sa
   assert.equal(doc.getNumberOfPages(), 4);
 });
 
-test("badge sans photo : silhouette selon le sexe, en bleu An-Nour (palette des badges), jamais en gris", async () => {
+test("badge sans photo : avatar gris selon le sexe (intégré une fois), silhouette grise si sexe inconnu ou avatar absent", async () => {
   const { jsPDF } = await import("jspdf");
   const { enregistrerPolices } = await import("../lib/documents/polices.ts");
   const { dessinerRecto } = await import("../lib/documents/badges.ts");
-  const { PALETTE_BADGE, PALETTE_IMPRESSION } = await import("../lib/silhouettes.ts");
-  const traces = new Set();
-  for (const sexe of ["M", "F", null]) {
+  const { PALETTE_IMPRESSION } = await import("../lib/silhouettes.ts");
+  // images fictives : n'importe quel JPEG fait l'affaire, seul l'alias compte
+  const avatars = { homme: fond, femme: fond };
+  const recto = (sexe, options) => {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     enregistrerPolices(doc, polices);
     const couleurs = new Set();
-    const original = doc.setFillColor.bind(doc);
-    doc.setFillColor = (c, ...rest) => { couleurs.add(String(c).toUpperCase()); return original(c, ...rest); };
+    const alias = [];
+    const fill = doc.setFillColor.bind(doc);
+    doc.setFillColor = (c, ...rest) => { couleurs.add(String(c).toUpperCase()); return fill(c, ...rest); };
+    const add = doc.addImage.bind(doc);
+    doc.addImage = (...args) => { alias.push(args[6]); return add(...args); };
     const b = D.badgeSeminariste({ ...SEM, sexe, photo_url: null });
-    dessinerRecto(doc, b, M.cadresPlanche()[0], fond, null, TEXTES_BADGE);
-    assert.ok(couleurs.has(PALETTE_BADGE.fond), `${sexe} : fond bleu clair absent`);
-    assert.ok(couleurs.has(PALETTE_BADGE.figure) || couleurs.has(PALETTE_BADGE.attenue), `${sexe} : figure bleue absente`);
-    for (const c of Object.values(PALETTE_IMPRESSION)) assert.ok(!couleurs.has(c), `${sexe} : couleur grise ${c}`);
-    traces.add(doc.internal.pages[1].join("\n"));
+    dessinerRecto(doc, b, M.cadresPlanche()[0], fond, null, TEXTES_BADGE, options);
+    return { couleurs, alias };
+  };
+  const gris = (couleurs) => couleurs.has(PALETTE_IMPRESSION.fond)
+    && (couleurs.has(PALETTE_IMPRESSION.figure) || couleurs.has(PALETTE_IMPRESSION.attenue));
+  for (const [sexe, kind] of [["M", "homme"], ["F", "femme"]]) {
+    const { couleurs, alias } = recto(sexe, avatars);
+    assert.ok(alias.includes(`avatar-${kind}`), `${sexe} : avatar ${kind} absent`);
+    assert.ok(!gris(couleurs), `${sexe} : silhouette dessinée en plus de l'avatar`);
+    // avatar non chargé : secours dessiné en gris
+    const secours = recto(sexe, {});
+    assert.ok(!secours.alias.some((a) => String(a).startsWith("avatar-")), `${sexe} : avatar sans image`);
+    assert.ok(gris(secours.couleurs), `${sexe} : silhouette grise de secours absente`);
   }
-  assert.equal(traces.size, 3, "homme, femme et neutre dessinés différemment");
+  const neutre = recto(null, avatars);
+  assert.ok(!neutre.alias.some((a) => String(a).startsWith("avatar-")), "sexe inconnu : pas d'avatar");
+  assert.ok(gris(neutre.couleurs), "sexe inconnu : silhouette neutre grise");
+  for (const c of ["#004576", "#DCE8F2"]) assert.ok(!neutre.couleurs.has(c), `bleu ${c} encore utilisé`);
+});
+
+test("planches : un avatar par sexe intégré une seule fois, la photo réelle reste prioritaire", () => {
+  const liste = [
+    D.badgeSeminariste({ ...SEM, matricule: "A-1", sexe: "F", photo_url: null }),
+    D.badgeSeminariste({ ...SEM, matricule: "A-2", sexe: "F", photo_url: null }),
+    D.badgeSeminariste({ ...SEM, matricule: "A-3", sexe: "M", photo_url: "https://exemple.invalid/p.jpg" }),
+  ];
+  const photos = new Map([[liste[2].cle, fond]]);
+  const pdf = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE, { photos, avatars: { homme: fond, femme: fond } });
+  const sortie = pdf.output();
+  const images = sortie.match(/\/Subtype \/Image/g) ?? [];
+  // fond recto + fond verso + photo réelle + avatar femme (une fois), pas d'avatar homme (photo réelle)
+  assert.equal(images.length, 4, `${images.length} images intégrées`);
 });
 
 test("les fonds neutres et les polices servis par le back-office sont présents", () => {
