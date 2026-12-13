@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { scientificApi, type Note, type UpdateNote } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { TOUTES_EVALUATIONS, filtrerNotes } from "@/lib/notes";
 
 const PAGE_SIZE = 20;
 
@@ -43,7 +44,7 @@ export default function NotesTable() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedLibelle, setSelectedLibelle] = useState("toutes");
+  const [selectedLibelle, setSelectedLibelle] = useState(TOUTES_EVALUATIONS);
   const [page, setPage] = useState(1);
 
   const [editingNote, setEditingNote] = useState<Note | null>(null);
@@ -72,15 +73,10 @@ export default function NotesTable() {
     [notes]
   );
 
-  const filteredNotes = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    return notes.filter((note) => {
-      const fullName = `${note.nom_seminariste ?? ""} ${note.prenom_seminariste ?? ""}`.toLowerCase();
-      const matchesSearch = !term || fullName.includes(term) || note.matricule.toLowerCase().includes(term);
-      const matchesLibelle = selectedLibelle === "toutes" || note.libelle === selectedLibelle;
-      return matchesSearch && matchesLibelle;
-    });
-  }, [notes, searchTerm, selectedLibelle]);
+  const filteredNotes = useMemo(
+    () => filtrerNotes(notes, searchTerm, selectedLibelle),
+    [notes, searchTerm, selectedLibelle]
+  );
 
   const pageNotes = filteredNotes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -130,7 +126,7 @@ export default function NotesTable() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="toutes">Toutes les évaluations</SelectItem>
+                <SelectItem value={TOUTES_EVALUATIONS}>Toutes les évaluations</SelectItem>
                 {libelles.map((l) => <SelectItem key={l} value={l}>{libelleLabel(l)}</SelectItem>)}
               </SelectContent>
             </Select>
