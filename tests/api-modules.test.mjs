@@ -210,6 +210,15 @@ test("recensement CO : routes /admin/co/*, méthodes, corps, X-Total-Count et ex
   assert.equal(path(0), "/admin/co/correspondances?statut=ouverte&skip=20&limit=20");
   assert.equal(cas.total, 41);
 
+  // Export PDF : route dédiée, journalisée par l'API, filtres transmis, authentifiée
+  calls.length = 0;
+  responder = () => json({ total: 1, data: [{ id: "p1" }] });
+  const pdf = await api.recensementCoApi.exportFiches({ commission: "Santé", statut: "validee" });
+  assert.equal(path(0), "/admin/co/export/fiches?commission=Sant%C3%A9&statut=validee");
+  assert.equal(calls[0].method, "GET");
+  assert.equal(calls[0].headers.authorization, "Bearer tok-fictif");
+  assert.equal(pdf.total, 1);
+
   calls.length = 0;
   responder = () => new Response("csv", { status: 200, headers: { "Content-Disposition": 'attachment; filename="membres_co_ANNOUR26.csv"' } });
   const fichier = await api.recensementCoApi.export({ format: "csv", sexe: "F" });
