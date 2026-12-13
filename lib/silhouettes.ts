@@ -92,12 +92,21 @@ export function melangeSur(couleur: string, fond: string, pct: number): string {
 const FOND_IMPRESSION = "#E3E8EF"
 const FIGURE_IMPRESSION = "#5B6678"
 
-export const PALETTE_IMPRESSION = {
-  fond: FOND_IMPRESSION,
-  figure: FIGURE_IMPRESSION,
-  attenue: melangeSur(FIGURE_IMPRESSION, FOND_IMPRESSION, 0.8),
-  visage: melangeSur(FIGURE_IMPRESSION, FOND_IMPRESSION, 0.2),
-} as const
+export type PaletteSilhouette = { readonly fond: string; readonly figure: string; readonly attenue: string; readonly visage: string }
+
+/** Palette déclinée d'une figure posée sur un fond : figure atténuée (cheveux, corps neutre) et visage. */
+const palette = (figure: string, fond: string): PaletteSilhouette => ({
+  fond,
+  figure,
+  attenue: melangeSur(figure, fond, 0.8),
+  visage: melangeSur(figure, fond, 0.2),
+})
+
+/** Gris : écrans en version imprimable, bulletins. */
+export const PALETTE_IMPRESSION = palette(FIGURE_IMPRESSION, FOND_IMPRESSION)
+
+/** Bleu An-Nour (#004576, charte D3) sur bleu clair : photo par défaut des badges (décision du 2026-12-13). */
+export const PALETTE_BADGE = palette("#004576", "#DCE8F2")
 
 // ---------- Chemins SVG → segments absolus (pour jsPDF) ----------
 

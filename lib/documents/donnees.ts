@@ -32,7 +32,10 @@ export interface BadgeDonnees {
   vierge?: boolean
   /** Groupe d'impression (niveau, dortoir, commission…) */
   groupe?: string
-  /** Informations manquantes (affichées avant génération) */
+  /**
+   * Informations manquantes (colonne « À compléter » avant génération). Une photo absente n'en fait pas partie :
+   * la silhouette bleue selon le sexe est la photo par défaut des badges (décision du 2026-12-13).
+   */
   manques: string[]
 }
 
@@ -141,7 +144,6 @@ export function badgeSeminariste(s: SeminaristeSource): BadgeDonnees {
   }
   if (dortoir) tuiles.push({ libelle: "Dortoir", valeur: dortoir })
   else manques.push("dortoir")
-  if (!s.photo_url) manques.push("photo")
   return {
     cle: s.matricule,
     profil: pep ? "pep" : "sem",
@@ -167,7 +169,6 @@ export function badgeMembreCO(p: MembreCOSource, edition: string): BadgeDonnees 
   if (commission) tuiles.push({ libelle: "Commission", valeur: commission })
   else manques.push("commission")
   if (qualite) tuiles.push({ libelle: "Qualité", valeur: qualite })
-  if (!p.photo_url) manques.push("photo")
   return {
     cle: p.id,
     profil: "co",

@@ -68,6 +68,17 @@ test("couleurs d'impression : figure, figure atténuée et voile/visage lisibles
   assert.equal(S.melangeSur("#000000", "#FFFFFF", 0.5), "#808080");
 });
 
+test("couleurs des badges : bleu An-Nour #004576 sur bleu clair, mêmes contrastes que l'impression", () => {
+  const P = S.PALETTE_BADGE;
+  for (const c of Object.values(P)) assert.match(c, /^#[0-9A-F]{6}$/);
+  assert.equal(P.figure, "#004576");
+  assert.ok(contraste(P.figure, P.fond) >= 4.5, "figure / fond");
+  assert.ok(contraste(P.attenue, P.fond) >= 3, "figure atténuée / fond");
+  assert.ok(contraste(P.figure, P.visage) >= 3, "voile / visage");
+  const [r, , b] = [1, 3, 5].map((i) => parseInt(P.fond.slice(i, i + 2), 16));
+  assert.ok(b > r, "fond bleuté");
+});
+
 test("composant écran : géométrie lue depuis lib/silhouettes.ts, aucune couleur en dur", () => {
   const source = fs.readFileSync(new URL("../components/common/id-photo-placeholder.tsx", import.meta.url), "utf8");
   assert.ok(source.includes("SILHOUETTES[kind]"));

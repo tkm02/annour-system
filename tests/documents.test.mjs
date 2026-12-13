@@ -111,7 +111,7 @@ test("badge : données absentes → aucune valeur inventée, manques signalés, 
   assert.equal(b.nom, "");
   assert.equal(b.prenoms, "");
   assert.deepEqual(b.tuiles, []);
-  assert.deepEqual(b.manques, ["niveau", "dortoir", "photo"]);
+  assert.deepEqual(b.manques, ["niveau", "dortoir"], "photo absente : silhouette, pas une donnée à compléter");
   for (const valeur of ["0555990076", "Salwa", "Universitaire", "Bingerville"]) {
     assert.ok(!JSON.stringify(b).includes(valeur), valeur);
   }
@@ -122,7 +122,7 @@ test("badge membre du CO : identifiant identique à la référence de l'API, qua
     qualite: "responsable_adjoint", photo_url: null }, "ANNOUR26");
   assert.equal(b.identifiant, "CO-ANNOUR26-293A4B");
   assert.deepEqual(b.tuiles, [{ libelle: "Commission", valeur: "Logistique" }, { libelle: "Qualité", valeur: "Responsable adjoint" }]);
-  assert.deepEqual(b.manques, ["photo"]);
+  assert.deepEqual(b.manques, [], "photo absente : silhouette, pas une donnée à compléter");
   const sansQualite = D.badgeMembreCO({ id: "a", nom: "X", prenoms: "Y", commission: "Superviseur", qualite: null }, "ANNOUR26");
   assert.deepEqual(sansQualite.tuiles, [{ libelle: "Commission", valeur: "Superviseur" }]);
 });
@@ -327,6 +327,28 @@ test("planches : badges sans photo d'un homme, d'une femme, d'un formateur et sa
   ];
   const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
   assert.equal(doc.getNumberOfPages(), 4);
+});
+
+test("badge sans photo : silhouette selon le sexe, en bleu An-Nour (palette des badges), jamais en gris", async () => {
+  const { jsPDF } = await import("jspdf");
+  const { enregistrerPolices } = await import("../lib/documents/polices.ts");
+  const { dessinerRecto } = await import("../lib/documents/badges.ts");
+  const { PALETTE_BADGE, PALETTE_IMPRESSION } = await import("../lib/silhouettes.ts");
+  const traces = new Set();
+  for (const sexe of ["M", "F", null]) {
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    enregistrerPolices(doc, polices);
+    const couleurs = new Set();
+    const original = doc.setFillColor.bind(doc);
+    doc.setFillColor = (c, ...rest) => { couleurs.add(String(c).toUpperCase()); return original(c, ...rest); };
+    const b = D.badgeSeminariste({ ...SEM, sexe, photo_url: null });
+    dessinerRecto(doc, b, M.cadresPlanche()[0], fond, null, TEXTES_BADGE);
+    assert.ok(couleurs.has(PALETTE_BADGE.fond), `${sexe} : fond bleu clair absent`);
+    assert.ok(couleurs.has(PALETTE_BADGE.figure) || couleurs.has(PALETTE_BADGE.attenue), `${sexe} : figure bleue absente`);
+    for (const c of Object.values(PALETTE_IMPRESSION)) assert.ok(!couleurs.has(c), `${sexe} : couleur grise ${c}`);
+    traces.add(doc.internal.pages[1].join("\n"));
+  }
+  assert.equal(traces.size, 3, "homme, femme et neutre dessinés différemment");
 });
 
 test("les fonds neutres et les polices servis par le back-office sont présents", () => {
