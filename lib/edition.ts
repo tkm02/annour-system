@@ -19,10 +19,10 @@ const VALEURS = {
   /** Date de clôture (signature des certificats), ex. « 25 décembre 2025 » */
   dateCloture: "29 décembre 2026",
   /**
-   * Lieu, précédé de « au » sur les certificats (« … du 23 au 29 décembre 2026 au <lieu> ») : nom de
-   * l'établissement, ex. « Lycée Moderne de Cocody ». 2026 : à Bingerville, établissement À CONFIRMER.
+   * Lieu (ville ou commune), précédé de « à » sur les anciens certificats (« … du 23 au 29 décembre 2026 à <lieu> »)
+   * et suivi de « , Abidjan » sur la fiche d'inscription.
    */
-  lieu: "Lycée Moderne de Cocody",
+  lieu: "Bingerville",
   /** Ville de signature, ex. « Cocody » */
   ville: "Bingerville",
   /** Accueil, ex. « Samedi 20 décembre à partir de 14h00 » */

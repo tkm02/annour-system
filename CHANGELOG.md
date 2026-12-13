@@ -13,6 +13,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
 - **Verso des badges** : trois numéros de l'accueil renseignés ; le libellé « Accueil / urgences organisation : » passe sur sa propre ligne, au-dessus des
   numéros (trois numéros ≈ 80 mm en gras ne tenaient pas à côté) ; libellé et lieu en 2,5 mm, numéros en 2,7 mm, les
   trois lignes entre le séparateur pointillé et la frise du pied. Test : les numéros tiennent sur la ligne (≤ 84 mm).
+- Lieu 2026 : **Bingerville** (était « Lycée Moderne de Cocody »). Les anciens gabarits de certificats écrivent
+  désormais « … à <lieu> » (ville) au lieu de « … au <lieu> » (établissement).
 - Plus aucune variable d'édition à créer sur Vercel ; celles déjà créées sont ignorées.
 
 ### Modifié — recherche commune, filtres lot 2 (2026-12-12)
