@@ -14,7 +14,9 @@ Plan et décisions : `docs/taf/05_BADGES_DIPLOMES_PLAN.md` (dossier de travail).
 
 Chaque onglet : recherche, filtres (niveau, dortoir, commission, qualité), sélection, regroupement, **aperçu du PDF
 réel** du premier élément sélectionné, téléchargement de la sélection ou d'une seule personne (bouton « PDF » de la
-ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : rien n'est inventé.
+ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : rien n'est inventé. Une photo absente n'est
+pas une donnée à compléter : le badge porte une silhouette bleue selon le sexe (homme, femme voilée, neutre si le sexe
+est inconnu ; formateurs : homme), palette `PALETTE_BADGE` de `lib/silhouettes.ts`.
 
 ## Règles
 - **Pépinière** = séminaristes des dortoirs `PEPINIERE-G` / `PEPINIERE-F` : dortoir seul, pas de niveau, diplôme sans

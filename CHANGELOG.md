@@ -4,6 +4,14 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — photo par défaut des badges (2026-12-13)
+- **Badges** : sans photo, la silhouette selon le sexe (homme, femme voilée, neutre si le sexe est inconnu ;
+  formateurs : homme) est dessinée en **bleu An-Nour #004576 sur bleu clair** (était gris). Écrans et bulletins
+  gardent la silhouette grise.
+- Une photo absente n'est plus une donnée « À compléter » (séminaristes, comité) : plus d'avertissement « fiches
+  incomplètes » pour ce seul motif. Niveau, dortoir et commission manquants restent signalés.
+- Tests : palette des badges (contrastes), silhouette bleue sur le recto pour M, F et sexe inconnu.
+
 ### Modifié — données de l'édition sans variables d'environnement (2026-12-13)
 - Les 18 variables `NEXT_PUBLIC_EDITION_*` sont supprimées : toutes les données de l'édition sont regroupées dans
   l'objet `EDITION` de `lib/edition.ts`, seul fichier à modifier pour une nouvelle édition (commit + redéploiement).
