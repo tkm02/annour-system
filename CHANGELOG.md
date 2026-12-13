@@ -4,6 +4,85 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — recherche commune, filtres lot 2 (2026-12-12)
+- **Scientifique › tableau des notes** : recherche identique aux autres listes (chaque mot dans le nom, le prénom ou
+  le matricule ; casse, accents et ordre des mots ignorés), via `lib/notes.ts` (testé par `tests/notes.test.mjs`).
+- Avec l'API du même lot, Santé, Inscriptions, Paiements, Sorties, Consultations et Visiteurs trouvent aussi
+  « Nom Prénom » dans les deux ordres. Aucun autre changement d'écran ; déploiement dans n'importe quel ordre.
+
+### Modifié — couleurs du logo sur les badges et diplômes (2026-12-09)
+- Séminariste : accent **vert An-Nour #AACD06** (était #A6C33C). Comité d'organisation : **bleu An-Nour #004576**
+  (foncé #003A63, était #143264), accent #3B82F6 conservé. Page de séparation des planches au bleu du logo.
+- Fonds régénérés : `badge_sem_recto/verso`, `badge_co_recto/verso`, `diplome_co` (les autres sont inchangés).
+- Tests : contraste des textes de chaque profil sur blanc (≥ 4,5:1) et du mot de pied de badge sur son bandeau
+  (grand texte gras, ≥ 3:1 ; CO blanc sur #3B82F6 ≈ 3,7:1).
+
+### Corrigé — filtres des listes, lot 1 (2026-12-09, à déployer avec l'API)
+- **Attributions** : le filtre « Non classé » trouve les séminaristes sans niveau (l'API renvoie `null`, pas `""`).
+- **Avis** : pagination (au-delà des 50 plus récents), compteur du total, retour à la page 1 quand un filtre change.
+- **Stands** : l'export Excel suit les filtres affichés (statut, domaine, offre, recherche).
+- **Gérer les accès** : la recherche porte sur tous les comptes (côté serveur), et non plus sur la seule page affichée ;
+  elle ne cherche plus dans le libellé du rôle.
+- **Séminaristes** : recherche identique à Notes, Bulletins et Attributions (chaque mot, casse, accents et ordre
+  ignorés).
+- **Confidentialité** : colonne, filtre et puce « Paiement » réservés à admin et super_admin (l'API n'envoie plus le
+  statut de paiement aux profils scientifique et santé).
+
+### Ajouté — silhouettes selon le sexe pour les photos absentes (2026-12-09)
+- Composant commun `PersonPhoto` : photo d'identité, sinon silhouette homme / femme voilée / neutre selon le sexe ;
+  la silhouette remplace aussi une photo qui ne se charge pas (fiche Santé et aperçu du bulletin : plus d'image
+  cassée ni d'icône générique). Recensement CO inchangé à l'écran (`CoPhoto` devient un alias).
+- Badges PDF : silhouette selon le sexe à la place du pictogramme neutre, couleurs d'impression plus contrastées
+  (#5B6678 sur #E3E8EF, 4,7:1 au lieu de 1,5:1). Sexe transmis pour les séminaristes, la Pépinière, le CO et les
+  exposants (titulaire, second exposant ; badges non nominatifs neutres) ; formateurs : silhouette masculine (sexe
+  non enregistré, décision du 2026-12-09). Bulletin PDF : silhouette à la place du texte « Photo ».
+- Géométrie unique écran / PDF dans `lib/silhouettes.ts` ; sexe lu de façon tolérante (M/F, Homme/Femme,
+  Masculin/Féminin…). Tests : `tests/silhouettes.test.mjs`, `tests/documents.test.mjs`.
+
+### Ajouté — thème clair et sombre (2026-12-09, ADR 0003)
+- Le back-office suit le thème du système (clair ou sombre) dès le premier chargement, sans flash.
+- Sélecteur **Clair / Sombre / Système** dans l'en-tête et sur les écrans de connexion ; choix gardé dans le
+  navigateur (`annour-theme`), sans modification de l'API.
+- Palette sombre dérivée de la marque, contrastes AA calculés ; logo sur pastille blanche en mode sombre ; les
+  notifications suivent le thème. Aperçus d'impression et PDF inchangés.
+- Contrastes du mode sombre corrigés : texte noir sur les aperçus blancs des anciens modèles de badges et de
+  certificats (1,2:1 → lisible), anneau de focus des champs en erreur et des boutons destructifs à 70 % (≈ 2:1 → 3,5:1).
+
+### Modifié — stands : offres, exposants et règlement (2026-12-07, à déployer après l'API)
+- Page **Stands** : colonne et filtre « Offre » (Petit stand / Grand stand, prix), un numéro de stand par réservation,
+  compteur « Montant des demandes validées » ; fiche avec l'offre, les exposants (nom et sexe), la date d'acceptation
+  du règlement ; correction de l'offre et du second exposant (prix recalculé par l'API) à la place des accompagnants.
+- Badges et certificats des exposants : un badge nominatif et un certificat par exposant de l'offre (le second
+  exposant du grand stand a les siens), puis les badges supplémentaires non nominatifs.
+- **Incompatible avec l'API actuelle** : déployer d'abord l'API (Backend, branche `feature/stands-offres`).
+
+### Ajouté — formateurs et réservations de stand (lot 6 suite, 2026-12-04)
+- Formateurs : **import CSV / Excel** (aperçu des lignes valides, erreurs et doublons, puis confirmation), modèle de
+  fichier, modification (titre, module, email), titre et module à la création. Adresses `/scientific/formateurs/{id}`.
+- Page **Stands** (menu Accueil, admin et super_admin) : compteurs, filtres, fiche de réservation, validation avec
+  numéros de stand, refus motivé, accompagnants, badges supplémentaires (super_admin seul), export Excel.
+- Badges et diplômes : onglet **Exposants** (badge du titulaire avec logo + badges non nominatifs ; certificat de
+  participation) ; formateurs avec titre et module ; regroupement par module ou par stand.
+- **Nécessite le Backend** de la branche `feature/formateurs-stands` (déployer l'API d'abord).
+
+### Corrigé
+- Badges et diplômes : les onglets Comité et Visiteurs chargent toutes les fiches (`/admin/co/participations` et
+  `/visiteurs` renvoient `{ total, data }`) ; guillemets d'un nom d'enseigne ou de module liés au texte.
+
+### Ajouté — badges et diplômes par profil, design v5 (lot 6, 2026-12-04)
+- `/badges` : Séminaristes, Pépinière, Comité (fiches CO **validées** de l'édition, et non plus l'archive 2025),
+  Formateurs, Visiteurs (inscrits numérotés + série de badges vierges). Planches A4 de 4 badges, verso en miroir,
+  marges et fond perdu pour l'imprimante de bureau, aperçu du PDF réel, regroupement par niveau / dortoir /
+  commission, PDF d'une seule personne.
+- `/certificats` (« Diplômes et certificats ») : diplômes Séminariste et Pépinière, certificats Comité et Formateurs,
+  A4 paysage, thème de l'édition sur deux lignes, signature manuscrite (ligne vide).
+- Plus aucune valeur inventée sur les badges (téléphone, dortoir, niveau, commune) : fiches incomplètes signalées.
+- Niveaux du séminaire centralisés (`lib/niveaux.ts`, couleurs dérivées du logo), réutilisés par Attributions.
+- Nouvelles variables `NEXT_PUBLIC_EDITION_THEME`, `_THEME_SOUS_TITRE`, `_ORGANISATION`, `_SIGNATAIRE_NOM`,
+  `_SIGNATAIRE_TITRE`, `_TEL_ACCUEIL` **sans valeur par défaut** (génération refusée si absentes).
+- Anciennes pages conservées sous `/badges/anciens` et `/certificats/anciens` pendant la recette.
+- Fonds neutres (`public/documents/fonds/`) et 9 polices OFL (`public/documents/fonts/`) ; aucune dépendance ajoutée.
+
 ### Modifié — refonte UI : Séminaristes, Finance, Santé, Accès, Connexion (étapes 8, 10 à 14, 2026-12-02)
 - Mêmes composants que les écrans déjà refondus (`PageHeader`, `FilterBar`, `DataTable`, `StatCard`, `StatusBadge`,
   `ConfirmDialog`), jetons de couleur seulement, vue cartes sous 768 px ; **aucun appel d'API ajouté ni modifié**.

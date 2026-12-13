@@ -1,15 +1,11 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
 import { AlertTriangle, CheckCircle2, Clock, XCircle, type LucideIcon } from "lucide-react"
 
-import IdPhotoPlaceholder from "@/components/common/id-photo-placeholder"
 import { StatusBadge, type StatusTone } from "@/components/common/status-badge"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ApiError } from "@/lib/api"
-import { PHOTO_NON_FOURNIE, statutLabel } from "@/lib/recensement-co"
-import { cn } from "@/lib/utils"
+import { statutLabel } from "@/lib/recensement-co"
 
 // Statuts : ton sémantique + icône + libellé (jamais la couleur seule), via le badge commun
 const STATUT_STYLES: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
@@ -28,29 +24,8 @@ export function StatutBadge({ statut, className }: { statut: string | null | und
   )
 }
 
-/**
- * Photo d'identité (4:5) ou silhouette. Dans les listes (`inList`), la photo est décorative (`alt=""`, le nom est
- * déjà lu) et la silhouette annoncée « Photo non fournie » ; dans le détail, libellés complets. Pendant le
- * chargement d'une vraie photo, la silhouette est masquée aux lecteurs d'écran.
- */
-export function CoPhoto({ url, sexe, name, inList, className }: {
-  url: string | null | undefined
-  sexe: string | null | undefined
-  name: string
-  inList?: boolean
-  className?: string
-}) {
-  const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle")
-  const enAttente = !!url && status !== "error"
-  return (
-    <Avatar className={cn("h-12 w-[38px] rounded-md border", className)}>
-      {url && <AvatarImage src={url} alt={inList ? "" : `Photo de ${name}`} className="object-cover" onLoadingStatusChange={setStatus} />}
-      <AvatarFallback className="rounded-md p-0" delayMs={url ? 300 : 0}>
-        <IdPhotoPlaceholder sexe={sexe} decorative={enAttente} label={inList ? PHOTO_NON_FOURNIE : undefined} />
-      </AvatarFallback>
-    </Avatar>
-  )
-}
+/** Photo d'identité ou silhouette selon le sexe : composant commun du back-office. */
+export { default as CoPhoto } from "@/components/common/person-photo"
 
 /** Ligne « libellé : valeur » d'une fiche (liste de définitions). */
 export function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {

@@ -27,6 +27,9 @@ import { Bulletin, Note, scientificApi, Seminariste } from "@/lib/api";
 import logoAnnour from "@/public/ANNOUR.png";
 import AEEMCI from "@/public/Logo_AEEMCI.jpeg";
 import jsPDF from "jspdf";
+import PersonPhoto from "@/components/common/person-photo";
+import { silhouette } from "@/lib/documents/dessin";
+import { silhouetteFor } from "@/lib/silhouettes";
 import {
   FileText,
   Printer,
@@ -301,6 +304,13 @@ export default function BulletinGenerationPage() {
     pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2, "F");
     pdf.setDrawColor(0, 128, 128);
     pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2);
+    // Photo absente ou illisible : silhouette selon le sexe, puis bordure redessinée
+    const silhouettePhoto = () => {
+      silhouette(pdf, silhouetteFor(sem.sexe), photoX, photoY, photoW, photoH, 2);
+      pdf.setDrawColor(0, 128, 128);
+      pdf.setLineWidth(0.8);
+      pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2);
+    };
     
     if (sem.photo_url) {
       try {
@@ -331,14 +341,10 @@ export default function BulletinGenerationPage() {
         pdf.addImage(orientedImageData, "JPEG", photoX, photoY, photoW, photoH);
       } catch (e) {
         console.error("Photo load error:", e);
-        pdf.setFontSize(7);
-        pdf.setTextColor(150, 150, 150);
-        pdf.text("Photo", photoX + photoW / 2, photoY + photoH / 2, { align: "center" });
+        silhouettePhoto();
       }
     } else {
-      pdf.setFontSize(7);
-      pdf.setTextColor(150, 150, 150);
-      pdf.text("Photo", photoX + photoW / 2, photoY + photoH / 2, { align: "center" });
+      silhouettePhoto();
     }
 
     // Colonne 2: Matricule, Nom, Prénoms (séparés), Contact Parent - Aligné à gauche
@@ -694,11 +700,7 @@ export default function BulletinGenerationPage() {
       <div className="border-2 border-[#008080] rounded-lg p-3 mb-3 flex gap-4 relative z-10">
         {/* Photo */}
         <div className="w-[90px] h-[110px] bg-gray-100 border border-[#008080] rounded flex items-center justify-center shrink-0 overflow-hidden">
-          {seminariste.photo_url ? (
-            <img src={seminariste.photo_url} alt="Photo" className="w-full h-full object-cover rounded" style={{ imageOrientation: 'from-image' }} />
-          ) : (
-            <Users className="text-gray-400 w-8 h-8" />
-          )}
+          <PersonPhoto url={seminariste.photo_url} sexe={seminariste.sexe} name={`${seminariste.prenom} ${seminariste.nom}`} tone="print" className="h-full w-full rounded border-0" />
         </div>
         
         {/* Info Column - Espacement réduit */}

@@ -23,6 +23,7 @@ import {
   PanelLeftOpen,
   Settings,
   Stethoscope,
+  Store,
   TrendingDown,
   TrendingUp,
   UserCheck,
@@ -55,6 +56,7 @@ export const NAV_ICONS: Record<IconName, LucideIcon> = {
   visitor: UserCheck,
   stethoscope: Stethoscope,
   census: ClipboardCheck,
+  store: Store,
 };
 
 interface SidebarProps {
@@ -152,7 +154,7 @@ function Brand({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () 
       <Image
         src={logoAnnour}
         alt={collapsed ? "An-Nour — accueil" : ""}
-        className={cn("w-auto object-contain", collapsed ? "h-8" : "h-10")}
+        className={cn("w-auto object-contain dark:rounded-md dark:bg-white dark:p-0.5", collapsed ? "h-8" : "h-10")}
         sizes="80px"
         priority
       />

@@ -29,6 +29,7 @@ import { navigationFor } from "@/lib/navigation"
 import { roleLabel } from "@/lib/roles"
 import CommandMenu from "./command-menu"
 import EditionSelector from "./edition-selector"
+import ThemeToggle from "./theme-toggle"
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -88,6 +89,8 @@ export default function Header({ onMenuClick }: HeaderProps) {
       <CommandMenu />
 
       <EditionSelector role={user?.role} />
+
+      <ThemeToggle />
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

@@ -174,23 +174,8 @@ export function hasActiveFilters(filtres: FiltresCO): boolean {
 // Silhouette de photo d'identité
 // ---------------------------------------------------------------------------
 
-export type Silhouette = "homme" | "femme" | "neutre"
-
-export function silhouetteFor(sexe: string | null | undefined): Silhouette {
-  const value = (sexe ?? "").trim().toUpperCase()
-  if (value === "M") return "homme"
-  if (value === "F") return "femme"
-  return "neutre"
-}
-
-export const SILHOUETTE_LABELS: Record<Silhouette, string> = {
-  homme: "Silhouette d'homme : photo non fournie",
-  femme: "Silhouette de femme voilée : photo non fournie",
-  neutre: "Silhouette neutre : photo non fournie",
-}
-
-/** Libellé court des listes (la version complète est réservée au détail). */
-export const PHOTO_NON_FOURNIE = "Photo non fournie"
+// Logique et libellés communs à tout le back-office (photo absente → silhouette selon le sexe) : lib/silhouettes.ts
+export { PHOTO_NON_FOURNIE, SILHOUETTE_LABELS, silhouetteFor, type Silhouette } from "./silhouettes"
 
 // Remplacement de la photo par le super_admin : mêmes règles que le serveur (contenu réel revérifié côté API)
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const

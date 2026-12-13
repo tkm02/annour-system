@@ -7,6 +7,7 @@
 // (process.env.NEXT_PUBLIC_X) : chaque variable est donc lue explicitement. Aucun secret ici.
 
 const env = (value: string | undefined, fallback: string) => (value && value.trim() ? value.trim() : fallback)
+const optionnel = (value: string | undefined) => value?.trim() ?? ""
 
 export const EDITION = {
   /** Numéro d'édition, ex. « 7 » */
@@ -39,7 +40,43 @@ export const EDITION = {
   anneeScolaire: env(process.env.NEXT_PUBLIC_EDITION_ANNEE_SCOLAIRE, "AnNour26"),
   /** Année scolaire affichée sur les bulletins, ex. « 2024-2025 » */
   anneeScolaireLibelle: env(process.env.NEXT_PUBLIC_EDITION_ANNEE_SCOLAIRE_LIBELLE, "2025-2026"),
+  // Badges et diplômes (lot 6) : textes propres à l'édition, dessinés sur les fonds neutres. AUCUNE valeur par
+  // défaut : si l'une manque, la génération est refusée (variablesDocumentsManquantes) plutôt que d'imprimer un
+  // texte provisoire. Valeurs publiques (imprimées), jamais de secret.
+  /** Thème, ligne principale (diplômes), ex. « Le transfert entre générations à l'épreuve du temps » */
+  theme: optionnel(process.env.NEXT_PUBLIC_EDITION_THEME),
+  /** Thème, seconde ligne facultative, ex. « Pérenniser l'héritage de l'AEEMCI » */
+  themeSousTitre: optionnel(process.env.NEXT_PUBLIC_EDITION_THEME_SOUS_TITRE),
+  /** Organisation (en-tête des diplômes), ex. « AEEMCI · Sous-comités Cocody I & Bingerville » */
+  organisation: optionnel(process.env.NEXT_PUBLIC_EDITION_ORGANISATION),
+  /** Nom du signataire des diplômes */
+  signataireNom: optionnel(process.env.NEXT_PUBLIC_EDITION_SIGNATAIRE_NOM),
+  /** Titre du signataire, ex. « Le Président du Sous-comité de Bingerville » */
+  signataireTitre: optionnel(process.env.NEXT_PUBLIC_EDITION_SIGNATAIRE_TITRE),
+  /** Téléphone de l'accueil imprimé au verso des badges */
+  telAccueil: optionnel(process.env.NEXT_PUBLIC_EDITION_TEL_ACCUEIL),
 } as const
+
+export type Edition = typeof EDITION
+
+/** Variables d'environnement obligatoires par type de document (clé de EDITION → nom de la variable). */
+const VARIABLES_DOCUMENTS: Record<"badges" | "diplomes", ReadonlyArray<[keyof Edition, string]>> = {
+  badges: [["telAccueil", "NEXT_PUBLIC_EDITION_TEL_ACCUEIL"]],
+  diplomes: [
+    ["theme", "NEXT_PUBLIC_EDITION_THEME"],
+    ["organisation", "NEXT_PUBLIC_EDITION_ORGANISATION"],
+    ["signataireNom", "NEXT_PUBLIC_EDITION_SIGNATAIRE_NOM"],
+    ["signataireTitre", "NEXT_PUBLIC_EDITION_SIGNATAIRE_TITRE"],
+  ],
+}
+
+/** Noms des variables obligatoires absentes pour générer ce type de document (liste vide : génération possible). */
+export function variablesDocumentsManquantes(
+  type: "badges" | "diplomes",
+  edition: Partial<Record<keyof Edition, string>> = EDITION,
+): string[] {
+  return VARIABLES_DOCUMENTS[type].filter(([cle]) => !edition[cle]?.trim()).map(([, nom]) => nom)
+}
 
 /** Adresse du site public imprimée sur les badges (domaine de production depuis 2026-11). */
 export const SITE_PUBLIC = "annour.ci"

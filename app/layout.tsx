@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono"
 import AnalyticsSansJeton from "@/components/layout/analytics"
 import { AuthProvider } from "@/contexts/auth-context"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
+import ThemeProvider from "@/components/layout/theme-provider"
 import { Suspense } from "react"
 import "./globals.css"
 
@@ -31,13 +32,15 @@ export default function RootLayout({
   return (
     <html lang="fr" className={`${jakarta.variable} ${GeistMono.variable} antialiased`} suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <AuthProvider>
-          <Suspense fallback={null}>
-            {children}
-            {/* Notifications : sonner seul (F-11, décision D6) */}
-            <SonnerToaster theme="light" richColors closeButton position="top-right" />
-          </Suspense>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <Suspense fallback={null}>
+              {children}
+              {/* Notifications : sonner seul (F-11, décision D6) ; suit le thème choisi (ADR 0003) */}
+              <SonnerToaster richColors closeButton position="top-right" />
+            </Suspense>
+          </AuthProvider>
+        </ThemeProvider>
         <AnalyticsSansJeton />
       </body>
     </html>

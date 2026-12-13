@@ -28,7 +28,7 @@
   conservée pour les identifiants et montants.
 - Rayon de base 8 px ; 3 niveaux d'ombre ; casse de phrase.
 - Anneau de focus : `ring-ring/70` (4,42:1 sur blanc) au lieu de `ring-ring/50` (2,69:1).
-- Mode sombre : **hors périmètre** ; le bloc `.dark` est conservé mais n'est jamais activé.
+- Mode sombre : hors périmètre de cette décision ; **ajouté par l'ADR 0003** (2026-12-09).
 
 ## Contrastes calculés (formule WCAG 2.x)
 | Couple | Ratio |

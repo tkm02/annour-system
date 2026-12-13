@@ -16,6 +16,13 @@ tout appel avec un message « Configuration incomplète » ; hors production (`n
 `NEXT_PUBLIC_API_URL` (URL de l'API avec `/api/v1`, sans slash final) ; `NEXT_PUBLIC_EDITION_*` (données de
 l'édition, facultatives, valeurs par défaut dans `lib/edition.ts`). Toutes publiques.
 
+**Badges et diplômes** (lot 6) : `NEXT_PUBLIC_EDITION_TEL_ACCUEIL` (badges) et `NEXT_PUBLIC_EDITION_THEME`,
+`_THEME_SOUS_TITRE` (facultative), `_ORGANISATION`, `_SIGNATAIRE_NOM`, `_SIGNATAIRE_TITRE` (diplômes) n'ont **aucune
+valeur par défaut** : tant qu'une variable obligatoire manque, les pages Badges et Diplômes refusent de générer et
+nomment la variable. Elles sont intégrées au build : **redéployer** après toute modification sur Vercel, et les mettre
+à jour à chaque nouvelle édition (avec `VERSION`, `ANNEE`, `DATES`, `VILLE`, `DATE_CLOTURE`). La signature scannée
+n'est jamais une variable `NEXT_PUBLIC_*` (elle serait téléchargeable par tous).
+
 ## 3. Cible
 | Environnement | Utilisation | Données | À mettre en place |
 |---|---|---|---|

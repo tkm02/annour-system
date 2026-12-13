@@ -273,7 +273,8 @@ export default function SeminaristesTable({
   };
   addChip("genre", "Genre", genreLabel(filters.genre));
   addChip("niveau", "Niveau", filters.niveau);
-  addChip("paiement", "Paiement", paymentStatusInfo(filters.paiement).label);
+  // Statut de paiement : admin et super_admin seulement (l'API ne l'envoie pas aux autres rôles)
+  if (isAdmin) addChip("paiement", "Paiement", paymentStatusInfo(filters.paiement).label);
   addChip("reinscription", "Réinscription",
     REINSCRIPTION_FILTRES.find(([code]) => code === filters.reinscription)?.[1] ?? filters.reinscription);
   addChip("dortoir", "Dortoir", filters.dortoir);
@@ -390,10 +391,12 @@ export default function SeminaristesTable({
       id: "dortoir", header: "Dortoir", sortValue: (s) => s.dortoir, hideBelow: "lg",
       cell: (s) => <span className="block max-w-[180px] truncate" title={s.dortoir ?? undefined}>{s.dortoir || "—"}</span>,
     },
-    {
-      id: "paiement", header: "Paiement", sortValue: (s) => paymentStatusInfo(s.payment_status).label,
-      cell: (s) => <PaymentStatusBadge status={s.payment_status} />,
-    },
+    ...(isAdmin
+      ? [{
+        id: "paiement", header: "Paiement", sortValue: (s: Seminariste) => paymentStatusInfo(s.payment_status).label,
+        cell: (s: Seminariste) => <PaymentStatusBadge status={s.payment_status} />,
+      }]
+      : []),
     ...(isAdmin
       ? [{ id: "actions", header: <span className="sr-only">Actions</span>, cell: rowActions, align: "right" as const }]
       : []),
@@ -407,7 +410,7 @@ export default function SeminaristesTable({
           <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
           <ReinscriptionBadge seminariste={s} />
         </div>
-        <PaymentStatusBadge status={s.payment_status} />
+        {isAdmin && <PaymentStatusBadge status={s.payment_status} />}
       </div>
       <p className="text-sm text-muted-foreground">
         {genreLabel(s.sexe)} · {s.age} ans · {s.niveau_academique || "—"} · {s.dortoir || "—"}
@@ -473,15 +476,17 @@ export default function SeminaristesTable({
               </SelectContent>
             </Select>
 
-            <Select value={filters.paiement} onValueChange={setFilter("paiement")}>
-              <SelectTrigger className={selectClass} aria-label="Filtrer par statut de paiement"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUS}>Tous les paiements</SelectItem>
-                {PAYMENT_STATUS_FILTERS.map((statut) => (
-                  <SelectItem key={statut} value={statut}>{paymentStatusInfo(statut).label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {isAdmin && (
+              <Select value={filters.paiement} onValueChange={setFilter("paiement")}>
+                <SelectTrigger className={selectClass} aria-label="Filtrer par statut de paiement"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TOUS}>Tous les paiements</SelectItem>
+                  {PAYMENT_STATUS_FILTERS.map((statut) => (
+                    <SelectItem key={statut} value={statut}>{paymentStatusInfo(statut).label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
 
             <Select value={filters.reinscription} onValueChange={setFilter("reinscription")}>
               <SelectTrigger className={selectClass} aria-label="Filtrer par réinscription"><SelectValue /></SelectTrigger>
