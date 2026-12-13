@@ -23,7 +23,7 @@ export interface BadgeDonnees {
   photoUrl?: string | null
   /** « contain » : image entière sur fond blanc (logo d'exposant) ; « cover » par défaut (photo d'identité) */
   photoMode?: "cover" | "contain"
-  /** Sexe enregistré (« M », « F ») : silhouette dessinée si la photo manque (lib/silhouettes.ts) ; absent = neutre */
+  /** Sexe enregistré (« M », « F ») : avatar gris si la photo manque (lib/silhouettes.ts) ; absent = silhouette neutre */
   sexe?: string | null
   tuiles: Tuile[]
   /** Visiteurs : numéro imprimé en grand */
@@ -34,7 +34,7 @@ export interface BadgeDonnees {
   groupe?: string
   /**
    * Informations manquantes (colonne « À compléter » avant génération). Une photo absente n'en fait pas partie :
-   * la silhouette bleue selon le sexe est la photo par défaut des badges (décision du 2026-12-13).
+   * l'avatar gris selon le sexe est la photo par défaut des badges (décision du 2026-12-13).
    */
   manques: string[]
 }

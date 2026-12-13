@@ -19,9 +19,24 @@ export function silhouetteFor(sexe: string | null | undefined): Silhouette {
 }
 
 export const SILHOUETTE_LABELS: Record<Silhouette, string> = {
-  homme: "Silhouette d'homme : photo non fournie",
-  femme: "Silhouette de femme voilée : photo non fournie",
+  homme: "Avatar d'homme : photo non fournie",
+  femme: "Avatar de femme voilée : photo non fournie",
   neutre: "Silhouette neutre : photo non fournie",
+}
+
+/**
+ * Avatars gris (public/avatars, 600 × 600 px, fond transparent) : photo par défaut du back-office et des impressions
+ * (badges, bulletins) quand le sexe est connu (décision du 2026-12-13). Les avatars bleus restent ceux du site public.
+ * Sexe inconnu : pas d'avatar, la silhouette neutre dessinée reste.
+ */
+export const AVATARS: Readonly<Partial<Record<Silhouette, string>>> = {
+  homme: "/avatars/avatar-homme-gris.png",
+  femme: "/avatars/avatar-femme-gris.png",
+}
+
+/** Adresse de l'avatar gris selon le sexe, ou null (sexe inconnu : silhouette neutre). */
+export function avatarFor(sexe: string | null | undefined): string | null {
+  return AVATARS[silhouetteFor(sexe)] ?? null
 }
 
 /** Libellé court des listes (la version complète est réservée au détail). */
@@ -102,11 +117,11 @@ const palette = (figure: string, fond: string): PaletteSilhouette => ({
   visage: melangeSur(figure, fond, 0.2),
 })
 
-/** Gris : écrans en version imprimable, bulletins. */
+/**
+ * Gris : écrans en version imprimable, bulletins, badges (silhouette neutre et secours si un avatar ne se charge pas),
+ * fond des avatars à l'écran.
+ */
 export const PALETTE_IMPRESSION = palette(FIGURE_IMPRESSION, FOND_IMPRESSION)
-
-/** Bleu An-Nour (#004576, charte D3) sur bleu clair : photo par défaut des badges (décision du 2026-12-13). */
-export const PALETTE_BADGE = palette("#004576", "#DCE8F2")
 
 // ---------- Chemins SVG → segments absolus (pour jsPDF) ----------
 

@@ -28,7 +28,8 @@ import logoAnnour from "@/public/ANNOUR.png";
 import AEEMCI from "@/public/Logo_AEEMCI.jpeg";
 import jsPDF from "jspdf";
 import PersonPhoto from "@/components/common/person-photo";
-import { silhouette } from "@/lib/documents/dessin";
+import { photoCouverture, silhouette } from "@/lib/documents/dessin";
+import { chargerAvatars } from "@/lib/documents/images";
 import { silhouetteFor } from "@/lib/silhouettes";
 import {
   FileText,
@@ -304,9 +305,13 @@ export default function BulletinGenerationPage() {
     pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2, "F");
     pdf.setDrawColor(0, 128, 128);
     pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2);
-    // Photo absente ou illisible : silhouette selon le sexe, puis bordure redessinée
-    const silhouettePhoto = () => {
-      silhouette(pdf, silhouetteFor(sem.sexe), photoX, photoY, photoW, photoH, 2);
+    // Photo absente ou illisible : avatar gris selon le sexe (silhouette dessinée si sexe inconnu ou avatar
+    // illisible), puis bordure redessinée
+    const silhouettePhoto = async () => {
+      const kind = silhouetteFor(sem.sexe);
+      const avatar = (await chargerAvatars())[kind];
+      if (avatar) photoCouverture(pdf, avatar, `avatar-${kind}`, photoX, photoY, photoW, photoH, 2);
+      else silhouette(pdf, kind, photoX, photoY, photoW, photoH, 2);
       pdf.setDrawColor(0, 128, 128);
       pdf.setLineWidth(0.8);
       pdf.roundedRect(photoX, photoY, photoW, photoH, 2, 2);
@@ -341,10 +346,10 @@ export default function BulletinGenerationPage() {
         pdf.addImage(orientedImageData, "JPEG", photoX, photoY, photoW, photoH);
       } catch (e) {
         console.error("Photo load error:", e);
-        silhouettePhoto();
+        await silhouettePhoto();
       }
     } else {
-      silhouettePhoto();
+      await silhouettePhoto();
     }
 
     // Colonne 2: Matricule, Nom, Prénoms (séparés), Contact Parent - Aligné à gauche

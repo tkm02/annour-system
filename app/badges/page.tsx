@@ -47,7 +47,7 @@ async function genererAvecAvertissements(liste: BadgeDonnees[], options: { inter
   const n = photosIllisibles.length
   return {
     blob,
-    avertissements: n ? [`${n} photo${n > 1 ? "s" : ""} n'${n > 1 ? "ont" : "a"} pas pu être chargée${n > 1 ? "s" : ""} : silhouette imprimée à la place.`] : [],
+    avertissements: n ? [`${n} photo${n > 1 ? "s" : ""} n'${n > 1 ? "ont" : "a"} pas pu être chargée${n > 1 ? "s" : ""} : avatar gris imprimé à la place.`] : [],
   }
 }
 

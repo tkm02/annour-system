@@ -68,20 +68,29 @@ test("couleurs d'impression : figure, figure atténuée et voile/visage lisibles
   assert.equal(S.melangeSur("#000000", "#FFFFFF", 0.5), "#808080");
 });
 
-test("couleurs des badges : bleu An-Nour #004576 sur bleu clair, mêmes contrastes que l'impression", () => {
-  const P = S.PALETTE_BADGE;
-  for (const c of Object.values(P)) assert.match(c, /^#[0-9A-F]{6}$/);
-  assert.equal(P.figure, "#004576");
-  assert.ok(contraste(P.figure, P.fond) >= 4.5, "figure / fond");
-  assert.ok(contraste(P.attenue, P.fond) >= 3, "figure atténuée / fond");
-  assert.ok(contraste(P.figure, P.visage) >= 3, "voile / visage");
-  const [r, , b] = [1, 3, 5].map((i) => parseInt(P.fond.slice(i, i + 2), 16));
-  assert.ok(b > r, "fond bleuté");
+test("avatars gris : M → homme, F → femme voilée, sexe inconnu → aucun (silhouette neutre)", () => {
+  assert.deepEqual(Object.keys(S.AVATARS).sort(), ["femme", "homme"]);
+  for (const v of ["M", "m", "Homme"]) assert.equal(S.avatarFor(v), "/avatars/avatar-homme-gris.png", v);
+  for (const v of ["F", "f", "Féminin"]) assert.equal(S.avatarFor(v), "/avatars/avatar-femme-gris.png", v);
+  for (const v of [null, undefined, "", "X"]) assert.equal(S.avatarFor(v), null, String(v));
 });
 
-test("composant écran : géométrie lue depuis lib/silhouettes.ts, aucune couleur en dur", () => {
+test("avatars gris servis par le back-office : PNG carrés 600 px, niveaux de gris avec transparence, légers", () => {
+  for (const url of Object.values(S.AVATARS)) {
+    const fichier = new URL(`../public${url}`, import.meta.url);
+    assert.ok(fs.existsSync(fichier), url);
+    const png = fs.readFileSync(fichier);
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG", url);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [600, 600], `${url} : dimensions`);
+    assert.equal(png[25], 4, `${url} : gris + alpha (pas d'avatar bleu au back-office)`);
+    assert.ok(png.length < 150_000, `${url} : ${png.length} octets`);
+  }
+});
+
+test("composant écran : avatars et géométrie lus depuis lib/silhouettes.ts, aucune couleur en dur", () => {
   const source = fs.readFileSync(new URL("../components/common/id-photo-placeholder.tsx", import.meta.url), "utf8");
   assert.ok(source.includes("SILHOUETTES[kind]"));
+  assert.ok(source.includes("AVATARS[kind]"), "avatars lus depuis lib/silhouettes.ts");
   assert.doesNotMatch(source, /\sd="/);
   assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b/);
 });
