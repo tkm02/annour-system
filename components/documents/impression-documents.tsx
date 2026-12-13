@@ -54,7 +54,7 @@ const TOUS = "__tous__"
 const AUCUN = "__aucun__"
 
 const LIBELLES_MANQUES: Record<string, string> = {
-  photo: "photo", niveau: "niveau", dortoir: "dortoir", commission: "commission",
+  niveau: "niveau", dortoir: "dortoir", commission: "commission",
 }
 
 export function ImpressionDocuments<D extends DonneesDocument>({

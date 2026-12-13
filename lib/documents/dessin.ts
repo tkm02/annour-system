@@ -2,7 +2,7 @@
 import type { jsPDF } from "jspdf"
 import QRCode from "qrcode"
 
-import { CADRE, PALETTE_IMPRESSION, segmentsChemin, SILHOUETTES, type Silhouette } from "../silhouettes"
+import { CADRE, PALETTE_IMPRESSION, segmentsChemin, SILHOUETTES, type PaletteSilhouette, type Silhouette } from "../silhouettes"
 
 /** mm → points typographiques */
 export const PT = 1 / 0.352778
@@ -110,8 +110,9 @@ export function photoCouverture(doc: jsPDF, data: string, alias: string, x: numb
  * Silhouette (homme, femme voilée, neutre) à la place d'une photo absente : géométrie commune avec l'écran
  * (lib/silhouettes.ts), recadrée « cover » dans le rectangle arrondi, couleurs d'impression fixes (jamais le thème).
  */
-export function silhouette(doc: jsPDF, kind: Silhouette, x: number, y: number, l: number, h: number, r: number): void {
-  const P = PALETTE_IMPRESSION
+export function silhouette(
+  doc: jsPDF, kind: Silhouette, x: number, y: number, l: number, h: number, r: number, P: PaletteSilhouette = PALETTE_IMPRESSION,
+): void {
   const k = Math.max(l / CADRE.largeur, h / CADRE.hauteur)
   const ox = x + (l - CADRE.largeur * k) / 2
   const oy = y + (h - CADRE.hauteur * k) / 2
