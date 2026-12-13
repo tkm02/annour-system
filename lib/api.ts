@@ -1,5 +1,7 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
+import { EDITION } from "./edition";
+
 // URL de l'API configurable par environnement (voir .env.example). Jamais de repli sur l'API de production (F-17) :
 // variable obligatoire en production (Vercel Production et Preview), API locale du Backend (port 8000) sinon.
 const LOCAL_API_URL = "http://localhost:8000/api/v1";
@@ -464,8 +466,8 @@ export function filenameFromContentDisposition(header: string | null): string | 
 // passée (archive) avec ?edition=ANNOUR25. L'API refuse (403) cette demande à tout autre rôle : ce choix n'est
 // qu'un confort d'affichage, jamais une protection.
 const EDITION_PREFIX = "ANNOUR";
-// Même valeur que EDITION.annee (lib/edition.ts), lue ici littéralement : lib/api.ts n'importe aucun module
-const EDITION_ANNEE = Number.parseInt(process.env.NEXT_PUBLIC_EDITION_ANNEE?.trim() || "2026", 10);
+// Année de l'édition courante : source unique lib/edition.ts.
+const EDITION_ANNEE = Number.parseInt(EDITION.annee, 10);
 const codeEdition = (annee: number) => `${EDITION_PREFIX}${String(annee % 100).padStart(2, "0")}`;
 
 /** Code de l'édition courante (préfixe des matricules), ex. ANNOUR26. */

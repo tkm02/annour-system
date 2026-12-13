@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const { NIVEAUX_SEMINAIRE, niveauSeminaire, correspondNiveauFiltre } = await import("../lib/niveaux.ts");
-const { variablesDocumentsManquantes } = await import("../lib/edition.ts");
+const { EDITION, champsDocumentsManquants } = await import("../lib/edition.ts");
 const D = await import("../lib/documents/donnees.ts");
 const M = await import("../lib/documents/mise-en-page.ts");
 const { planchesBadges, fondsNecessaires } = await import("../lib/documents/badges.ts");
@@ -52,17 +52,30 @@ test("niveaux : texte blanc lisible sur chaque pastille (contraste ≥ 4,5)", ()
   assert.equal(new Set(NIVEAUX_SEMINAIRE.map((n) => n.couleur)).size, 6);
 });
 
-// ---------- Variables d'édition ----------
+// ---------- Données de l'édition (lib/edition.ts) ----------
 
-test("variables d'édition : génération refusée tant qu'une variable obligatoire manque", () => {
+test("données d'édition : génération refusée tant qu'un champ obligatoire est vide", () => {
   const complet = { telAccueil: "+225 00", theme: "T", organisation: "O", signataireNom: "N", signataireTitre: "Ti" };
-  assert.deepEqual(variablesDocumentsManquantes("badges", complet), []);
-  assert.deepEqual(variablesDocumentsManquantes("diplomes", complet), []);
-  assert.deepEqual(variablesDocumentsManquantes("badges", { ...complet, telAccueil: "  " }), ["NEXT_PUBLIC_EDITION_TEL_ACCUEIL"]);
-  assert.deepEqual(variablesDocumentsManquantes("diplomes", { telAccueil: "x" }), [
-    "NEXT_PUBLIC_EDITION_THEME", "NEXT_PUBLIC_EDITION_ORGANISATION",
-    "NEXT_PUBLIC_EDITION_SIGNATAIRE_NOM", "NEXT_PUBLIC_EDITION_SIGNATAIRE_TITRE",
+  assert.deepEqual(champsDocumentsManquants("badges", complet), []);
+  assert.deepEqual(champsDocumentsManquants("diplomes", complet), []);
+  assert.deepEqual(champsDocumentsManquants("badges", { ...complet, telAccueil: "  " }), ["Téléphone de l'accueil"]);
+  assert.deepEqual(champsDocumentsManquants("diplomes", { telAccueil: "x" }), [
+    "Thème", "Organisation", "Nom du signataire", "Titre du signataire",
   ]);
+});
+
+test("données d'édition : toutes renseignées dans lib/edition.ts, plus aucune variable NEXT_PUBLIC_EDITION_*", () => {
+  for (const [cle, valeur] of Object.entries(EDITION)) assert.equal(typeof valeur, "string", cle);
+  for (const cle of ["numero", "libelle", "version", "annee", "dates", "dateCloture", "lieu", "ville", "anneeScolaire"]) {
+    assert.ok(EDITION[cle].trim(), cle);
+  }
+  assert.match(EDITION.annee, /^\d{4}$/);
+  const lire = (dossier) => fs.readdirSync(new URL(`../${dossier}/`, import.meta.url), { recursive: true })
+    .filter((f) => /\.(ts|tsx|mjs)$/.test(f))
+    .map((f) => [`${dossier}/${f}`, fs.readFileSync(new URL(`../${dossier}/${f}`, import.meta.url), "utf8")]);
+  const sources = ["lib", "app", "components", "hooks"].flatMap(lire);
+  const restants = sources.filter(([, code]) => code.includes("NEXT_PUBLIC_" + "EDITION_")).map(([f]) => f);
+  assert.deepEqual(restants, []);
 });
 
 // ---------- Données des badges ----------
@@ -346,6 +359,17 @@ test("planches : tous les profils et une fiche vide se dessinent sans erreur", (
   const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
   assert.equal(doc.getNumberOfPages(), 4);
   assert.ok(doc.output("arraybuffer").byteLength > 10_000);
+});
+
+test("verso des badges : le téléphone de l'accueil de lib/edition.ts tient sur sa ligne sans réduction", async () => {
+  const { jsPDF } = await import("jspdf");
+  const { enregistrerPolices } = await import("../lib/documents/polices.ts");
+  const { police, largeur } = await import("../lib/documents/dessin.ts");
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  enregistrerPolices(doc, polices);
+  police(doc, "Jakarta", "bold", 2.7);
+  const mm = largeur(doc, EDITION.telAccueil);
+  assert.ok(mm <= 84, `${mm.toFixed(1)} mm > 84 mm (ligne du verso, échelle du badge)`);
 });
 
 test("planches : fond manquant → erreur explicite", () => {

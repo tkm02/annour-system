@@ -6,7 +6,7 @@
 ## 1. Points propres à ce dépôt
 | Sujet | État actuel | Règle |
 |---|---|---|
-| Variables d'environnement | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_EDITION_*` : publiques, incluses dans le bundle | ne jamais y mettre de secret |
+| Variables d'environnement | `NEXT_PUBLIC_API_URL` : publique, incluse dans le bundle ; données de l'édition dans `lib/edition.ts` (publiques, imprimées) | ne jamais y mettre de secret |
 | Jeton de session | JWT dans `localStorage` (`authToken`, `user`) | exposé en cas de XSS : pas de HTML non échappé, CSP à mettre en place (ADR) |
 | Expiration | 401 avec token, ou 403 « Compte désactivé » avec token (F-21) → `logout()` et retour à la connexion (`lib/api.ts`) ; tout autre 403 garde la session | conserver ce comportement pour tout nouvel appel |
 | Autorisation | menus filtrés par rôle, garde client `protected-route.tsx` | confort uniquement : l'API reste juge ; afficher proprement les 403 |

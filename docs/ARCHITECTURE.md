@@ -23,7 +23,7 @@ hooks/                     # use-mobile, use-toast
 lib/
 ├── api.ts                 # client API unique : base URL, en-tête Bearer, erreurs, 401 → déconnexion, modules par domaine
 ├── roles.ts navigation.ts # rôles (alignés sur le backend) et menus par rôle
-├── edition.ts             # données de l'édition (NEXT_PUBLIC_EDITION_*)
+├── edition.ts             # données de l'édition (source unique, sans variable d'environnement)
 ├── *-pdf.ts pdf-generator.ts receipt-image.ts   # génération PDF/images côté client
 └── finance-forms.ts consultation-form.ts registration.ts payment-status.ts format.ts utils.ts
 tests/                     # tests unitaires node --test (.mjs)

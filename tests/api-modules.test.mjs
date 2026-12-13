@@ -1,4 +1,5 @@
 // Contrat des clients API des lots 2 à 5 : routes, méthodes, pagination X-Total-Count, téléchargement authentifié
+import "./helpers/resolution-ts.mjs";
 import { test, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 

@@ -25,8 +25,8 @@ ligne). Les fiches incomplètes sont signalées (colonne « À compléter ») : 
 - **Formateur** : titre devant les prénoms (« Dr Moussa »), tuile « Module », photo si enregistrée ; certificat « formateur du module « … » ».
 - **Exposant** (réservation validée, offres du 2026-12-07) : un badge nominatif par exposant de l'offre — titulaire (`EXP-{EDITION}-{réf}`), puis second exposant du grand stand (`…-E2`) — et `badges_supplementaires` badges « Exposant » sans nom, numérotés (`…-{n}`) ; logo posé **entier** sur fond blanc dans le cadre photo ; un certificat de participation par exposant de l'offre.
 - **Visiteur** nominatif : numéro (ordre d'inscription), nom, prénoms ; vierge : numéro seul.
-- **Textes d'édition** : variables `NEXT_PUBLIC_EDITION_*` (`docs/ENVIRONMENTS.md`) ; génération refusée si une
-  variable obligatoire manque ou si une édition archivée est consultée.
+- **Textes d'édition** : objet `EDITION` de `lib/edition.ts` (`docs/ENVIRONMENTS.md`) ; génération refusée si un
+  champ obligatoire est vide ou si une édition archivée est consultée.
 - **Signature** : ligne vide (manuscrite ou cachet). La signature scannée attend une route d'API réservée aux comptes
   autorisés (plan, BK10) ; aucun QR de vérification sur les diplômes tant que la page publique n'existe pas (BK8).
 

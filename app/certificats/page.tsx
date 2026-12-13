@@ -1,7 +1,7 @@
 "use client"
 
 // Diplômes et certificats An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil,
-// A4 paysage, un document par page. Textes de l'édition : variables NEXT_PUBLIC_EDITION_* (lib/edition.ts).
+// A4 paysage, un document par page. Textes de l'édition : lib/edition.ts.
 // Anciens gabarits (dont les attestations des donateurs) : /certificats/anciens.
 import Link from "next/link"
 import { useMemo } from "react"
