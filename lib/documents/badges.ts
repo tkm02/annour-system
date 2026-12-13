@@ -3,7 +3,7 @@
 // les textes de l'édition aux coordonnées de la maquette (moteur-fonds.js). Plan : § 3.4 et § 3.5.
 import { jsPDF } from "jspdf"
 
-import { PALETTE_BADGE, silhouetteFor } from "../silhouettes"
+import { silhouetteFor, type Silhouette } from "../silhouettes"
 import { centre, GRIS, largeur, melange, photoCouverture, police, qr, silhouette } from "./dessin"
 import type { BadgeDonnees, Tuile } from "./donnees"
 import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
@@ -78,8 +78,16 @@ function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number,
   }
 }
 
-/** Recto d'un badge ; `photo` = data URL JPEG ou null (silhouette). */
-export function dessinerRecto(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: string, photo: string | null, ed: TextesBadge): void {
+/** Avatars gris (data URL JPEG) par silhouette ; absent ou null : silhouette dessinée. */
+export type AvatarsImpression = Readonly<Partial<Record<Silhouette, string | null>>>
+
+/**
+ * Recto d'un badge ; `photo` = data URL JPEG ou null. Sans photo : avatar gris selon le sexe (décision du
+ * 2026-12-13), sinon (sexe inconnu, avatar non chargé) silhouette dessinée en gris.
+ */
+export function dessinerRecto(
+  doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: string, photo: string | null, ed: TextesBadge, avatars: AvatarsImpression = {},
+): void {
   const p = PROFILS[b.profil]
   const { X, Y, T } = repere(c)
   poserFond(doc, fond, `fond-r-${cleFondRecto(b)}`, c)
@@ -91,8 +99,12 @@ export function dessinerRecto(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
 
   if (b.profil !== "vis") {
     // alias par adresse : une image partagée (logo d'un stand) n'est intégrée qu'une fois dans le PDF
+    const kind = silhouetteFor(b.sexe)
+    const avatar = avatars[kind]
     if (photo) photoCouverture(doc, photo, `photo-${b.photoUrl || b.cle}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
-    else silhouette(doc, silhouetteFor(b.sexe), X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6), PALETTE_BADGE)
+    // alias par silhouette : chaque avatar n'est intégré qu'une fois dans le PDF
+    else if (avatar) photoCouverture(doc, avatar, `avatar-${kind}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
+    else silhouette(doc, kind, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     police(doc, "Jakarta", "extrabold", T(7.2), p.c1)
     centre(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2) })
     police(doc, "Jakarta", "semibold", T(5), "#3A4657")
@@ -163,6 +175,8 @@ function intercalaire(doc: jsPDF, titre: string, nombre: number): void {
 export interface OptionsPlanches {
   /** Photos (data URL JPEG) par clé de badge */
   photos?: ReadonlyMap<string, string | null>
+  /** Avatars gris posés à la place d'une photo absente ou illisible (lib/documents/images.ts, chargerAvatars) */
+  avatars?: AvatarsImpression
   /** Page de séparation avant chaque groupe (la liste doit être triée par groupe) */
   intercalaires?: boolean
 }
@@ -197,7 +211,7 @@ export function planchesBadges(
       page.forEach((b, i) => {
         const fond = fonds.recto[cleFondRecto(b)]
         if (!fond) throw new Error(`Fond recto manquant : ${cleFondRecto(b)}`)
-        dessinerRecto(doc, b, cadres[i], fond, options.photos?.get(b.cle) ?? null, ed)
+        dessinerRecto(doc, b, cadres[i], fond, options.photos?.get(b.cle) ?? null, ed, options.avatars)
       })
       traitsDeCoupe(doc)
       doc.addPage()

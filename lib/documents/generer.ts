@@ -4,7 +4,7 @@ import { EDITION, SITE_PUBLIC } from "../edition"
 import { fondsNecessaires, planchesBadges, type FondsBadges, type TextesBadge } from "./badges"
 import { diplomesPDF, type TextesDiplome } from "./diplomes"
 import type { BadgeDonnees, DiplomeDonnees } from "./donnees"
-import { chargerPhotos, fichierEnDataUrl } from "./images"
+import { chargerAvatars, chargerPhotos, fichierEnDataUrl } from "./images"
 import { chargerPolices } from "./polices"
 
 const FONDS = "/documents/fonds/"
@@ -25,7 +25,7 @@ export type Etape = { libelle: string; faits?: number; total?: number }
 
 export interface ResultatBadges {
   blob: Blob
-  /** Clés des personnes dont la photo n'a pas pu être lue (silhouette imprimée) */
+  /** Clés des personnes dont la photo n'a pas pu être lue (avatar gris ou silhouette imprimé) */
   photosIllisibles: string[]
 }
 
@@ -35,11 +35,11 @@ export async function genererBadges(
 ): Promise<ResultatBadges> {
   const { etape } = options
   etape?.({ libelle: "Chargement des polices et des fonds" })
-  const [polices, fonds] = await Promise.all([chargerPolices(), chargerFondsBadges(liste)])
+  const [polices, fonds, avatars] = await Promise.all([chargerPolices(), chargerFondsBadges(liste), chargerAvatars()])
   const { photos, illisibles } = await chargerPhotos(liste, (faits, total) => etape?.({ libelle: "Chargement des photos", faits, total }))
   etape?.({ libelle: "Mise en page du PDF" })
   await new Promise((r) => setTimeout(r, 0)) // laisse l'interface afficher l'étape
-  const doc = planchesBadges(liste, fonds, polices, textesBadge(), { photos, intercalaires: options.intercalaires })
+  const doc = planchesBadges(liste, fonds, polices, textesBadge(), { photos, avatars, intercalaires: options.intercalaires })
   return { blob: doc.output("blob"), photosIllisibles: illisibles }
 }
 

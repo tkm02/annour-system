@@ -62,7 +62,9 @@ Cible : titres `text-2xl font-semibold`, sous-titres `text-lg font-medium`, text
 Boutons, champs, dialogues, tableaux, badges, onglets : `components/ui/*` (shadcn). États :
 `components/common/states.tsx`. Confirmation : `components/common/confirm-dialog.tsx`. Pagination :
 `components/common/pager.tsx`. Graphiques : `components/common/bar-chart.tsx`, `recharts`.
-Photo d'une personne : `components/common/person-photo.tsx` (photo 4:5, sinon silhouette selon le sexe — homme,
-femme voilée, neutre si inconnu —, aussi quand la photo ne se charge pas ; `tone="print"` pour les aperçus papier).
-Silhouette seule : `components/common/id-photo-placeholder.tsx`. Géométrie, lecture du sexe et couleurs d'impression
-communes avec les PDF (badges, bulletin) : `lib/silhouettes.ts` — ne jamais dessiner une silhouette à part.
+Photo d'une personne : `components/common/person-photo.tsx` (photo 4:5, sinon avatar gris selon le sexe — homme,
+femme voilée en jilbab, `public/avatars` — ou silhouette neutre si le sexe est inconnu, aussi quand la photo ne se
+charge pas ; `tone="print"` pour les aperçus papier). Les avatars bleus sont réservés au site public.
+Photo par défaut seule : `components/common/id-photo-placeholder.tsx`. Avatars, géométrie de la silhouette neutre,
+lecture du sexe et couleurs d'impression communs avec les PDF (badges, bulletin) : `lib/silhouettes.ts` — ne jamais
+choisir un avatar ni dessiner une silhouette à part.

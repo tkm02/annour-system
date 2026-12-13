@@ -1,6 +1,8 @@
 // Chargement des images des badges dans le navigateur : fonds (JPEG statiques) et photos converties en JPEG
 // recadré (jsPDF ne lit pas le WebP ; une photo réduite garde le PDF léger). Une photo illisible donne `null`
-// (silhouette) et est signalée, sans bloquer la génération.
+// (avatar gris ou silhouette) et est signalée, sans bloquer la génération.
+
+import { AVATARS, PALETTE_IMPRESSION, type Silhouette } from "../silhouettes"
 
 /** Taille des photos intégrées (ratio du cadre photo 30,8 × 40,8 mm). */
 export const PHOTO = { largeur: 400, hauteur: 530 } as const
@@ -33,8 +35,9 @@ export async function fichierEnDataUrl(url: string): Promise<string> {
 /**
  * Photo en data URL JPEG au format du cadre photo, ou null si elle ne peut pas être chargée.
  * « cover » : recadrée (photo d'identité) ; « contain » : image entière sur fond blanc (logo).
+ * `fond` : couleur posée sous une image transparente (blanc par défaut).
  */
-export function photoEnJpeg(url: string, mode: "cover" | "contain" = "cover"): Promise<string | null> {
+export function photoEnJpeg(url: string, mode: "cover" | "contain" = "cover", fond = "#FFFFFF"): Promise<string | null> {
   return new Promise((resolve) => {
     const image = new Image()
     image.crossOrigin = "anonymous"
@@ -49,7 +52,7 @@ export function photoEnJpeg(url: string, mode: "cover" | "contain" = "cover"): P
         const k = ajuste(PHOTO.largeur / image.naturalWidth, PHOTO.hauteur / image.naturalHeight)
         const l = image.naturalWidth * k
         const h = image.naturalHeight * k
-        ctx.fillStyle = "#FFFFFF"
+        ctx.fillStyle = fond
         ctx.fillRect(0, 0, PHOTO.largeur, PHOTO.hauteur)
         ctx.drawImage(image, (PHOTO.largeur - l) / 2, (PHOTO.hauteur - h) / 2, l, h)
         resolve(canvas.toDataURL("image/jpeg", 0.85))
@@ -90,4 +93,23 @@ export async function chargerPhotos(
   }
   await Promise.all(Array.from({ length: Math.min(6, aCharger.length) }, travailleur))
   return { photos, illisibles }
+}
+
+export type AvatarsCharges = Partial<Record<Silhouette, string | null>>
+
+let avatarsEnCache: Promise<AvatarsCharges> | null = null
+
+/**
+ * Avatars gris (public/avatars) en JPEG au format du cadre photo, sur le fond clair des silhouettes : photo par défaut
+ * des impressions quand le sexe est connu. Un avatar illisible vaut null (silhouette dessinée à la place). Chargés une
+ * fois par session ; nouvel essai à l'appel suivant si l'un d'eux a échoué.
+ */
+export function chargerAvatars(): Promise<AvatarsCharges> {
+  avatarsEnCache ??= (async () => {
+    const entrees = Object.entries(AVATARS) as Array<[Silhouette, string]>
+    const images = await Promise.all(entrees.map(([, url]) => photoEnJpeg(url, "cover", PALETTE_IMPRESSION.fond)))
+    if (images.some((image) => !image)) avatarsEnCache = null
+    return Object.fromEntries(entrees.map(([kind], i) => [kind, images[i]])) as AvatarsCharges
+  })()
+  return avatarsEnCache
 }
