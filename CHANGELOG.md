@@ -4,6 +4,25 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — export PDF des fiches du recensement CO (2026-12-13)
+- **Fiches** : bouton **« Exporter en PDF »** (à côté de CSV et Excel). Fenêtre de choix : une commission (un PDF),
+  ou toutes les commissions, soit en **un seul document classé par commission** (récapitulatif des effectifs et page
+  de début de chaque commission en tête, chaque commission sur une nouvelle page), soit en **un fichier par
+  commission** (téléchargements successifs). Les autres filtres actifs (statut, qualité, sexe, ancien/nouveau,
+  recherche) s'appliquent.
+- **Document** (A4 paysage, polices et couleurs de la charte) : en-tête avec logo, édition, commission et effectifs
+  (membres, anciens, nouveaux) ; tableau à largeurs fixes : n°, photo (ou avatar gris selon le sexe), nom, prénoms,
+  qualité, ancien/nouveau, téléphone, email, statut et case « Vérifié » à cocher à la main ; responsables d'abord,
+  puis ordre alphabétique ; 10 fiches par page, texte long passé à la ligne puis tronqué par « … », jamais sur la
+  colonne voisine ; pied de page avec mention « document interne » et pagination. Aucune donnée médicale.
+- Données : liste existante `GET /admin/co/participations` (aucun changement d'API) ; photos intégrées en vignettes
+  (`chargerPhotos` accepte une taille, badges inchangés).
+- **Tableau des fiches** : largeurs de colonnes fixes (`table-fixed`) — les colonnes ne se décalent plus d'une page,
+  d'un tri, d'un filtre ou d'une validation à l'autre ; un en-tête ou un texte long passe à la ligne dans sa colonne.
+  Le téléphone n'est affiché dans le tableau qu'à partir des très grands écrans (≥ 1536 px), faute de place.
+- Tests : regroupement et ordre, effectifs, noms de fichiers, largeurs des colonnes, découpage du texte et des
+  emails, pagination, génération réelle des PDF, intégration unique des photos (`fiches-co-pdf.test.mjs`).
+
 ### Modifié — avatars gris comme photo par défaut (2026-12-13)
 - Sans photo (ou photo illisible), le back-office et les impressions affichent désormais l'**avatar gris** selon le
   sexe : `public/avatars/avatar-femme-gris.png` (femme en jilbab, F) ou `avatar-homme-gris.png` (M), réduits à
