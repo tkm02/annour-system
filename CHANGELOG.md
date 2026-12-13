@@ -10,6 +10,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
   `lib/api.ts` lit l'année de l'édition courante dans ce même objet.
 - Textes 2026 des diplômes renseignés : thème, sous-titre, organisation (*à confirmer*), signataire (nom et titre).
   Un champ obligatoire laissé vide bloque toujours badges ou diplômes, avec un message qui le nomme.
+- **Verso des badges** : trois numéros de l'accueil renseignés ; le libellé « Accueil / urgences organisation : » passe sur sa propre ligne, au-dessus des
+  numéros (trois numéros ≈ 80 mm en gras ne tenaient pas à côté) ; libellé et lieu en 2,5 mm, numéros en 2,7 mm, les
+  trois lignes entre le séparateur pointillé et la frise du pied. Test : les numéros tiennent sur la ligne (≤ 84 mm).
 - Plus aucune variable d'édition à créer sur Vercel ; celles déjà créées sont ignorées.
 
 ### Modifié — recherche commune, filtres lot 2 (2026-12-12)

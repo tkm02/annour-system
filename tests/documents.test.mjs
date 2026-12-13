@@ -361,6 +361,17 @@ test("planches : tous les profils et une fiche vide se dessinent sans erreur", (
   assert.ok(doc.output("arraybuffer").byteLength > 10_000);
 });
 
+test("verso des badges : le téléphone de l'accueil de lib/edition.ts tient sur sa ligne sans réduction", async () => {
+  const { jsPDF } = await import("jspdf");
+  const { enregistrerPolices } = await import("../lib/documents/polices.ts");
+  const { police, largeur } = await import("../lib/documents/dessin.ts");
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  enregistrerPolices(doc, polices);
+  police(doc, "Jakarta", "bold", 2.7);
+  const mm = largeur(doc, EDITION.telAccueil);
+  assert.ok(mm <= 84, `${mm.toFixed(1)} mm > 84 mm (ligne du verso, échelle du badge)`);
+});
+
 test("planches : fond manquant → erreur explicite", () => {
   const liste = [D.badgeSeminariste(SEM)];
   assert.throws(() => planchesBadges(liste, { recto: {}, verso: {} }, polices, TEXTES_BADGE), /Fond recto manquant : sem/);

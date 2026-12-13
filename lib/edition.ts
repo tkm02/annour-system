@@ -48,8 +48,8 @@ const VALEURS = {
   signataireNom: "Cheick Savadogo",
   /** Titre du signataire */
   signataireTitre: "Le Président du Sous-comité de Bingerville",
-  /** Téléphone de l'accueil imprimé au verso des badges. 2026 : À FOURNIR */
-  telAccueil: "",
+  /** Téléphone(s) de l'accueil, imprimés au verso des badges sous le libellé (ligne de 80 mm au plus) */
+  telAccueil: "+225 01 42 080 537 / +225 05 74 416 529 / +225 07 87 944 973",
 }
 
 /** Valeurs en lecture seule, typées `string` (et non littérales) : le code ne dépend pas de la valeur courante. */
