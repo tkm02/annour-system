@@ -1,6 +1,9 @@
 // Recensement CO (back-office) : logique pure de l'écran /recensement-co — filtres, libellés, silhouettes,
 // validation du motif de rejet et du formulaire de correction. Le serveur revalide tout.
-import type { CandidatCorrespondanceCO, ParticipationCODetail, ParticipationCOListe, ParticipationCOUpdate, QualiteCO, SexeCO } from "./api"
+import type {
+  CandidatCorrespondanceCO, ParticipationCODetail, ParticipationCOListe, ParticipationCOUpdate, QualiteCO, RaisonIgnoreeCO,
+  ResultatValidationLotCO, SexeCO,
+} from "./api"
 
 export type Errors = Record<string, string>
 
@@ -509,4 +512,67 @@ export function filtresActifsDetail(filtres: FiltresCO): Array<{ champ: ChampFil
 /** Nombre de filtres actifs hors recherche (bouton « Filtres (n) » sur mobile). */
 export function nombreFiltresActifs(filtres: FiltresCO): number {
   return Object.keys(buildFilterParams({ ...filtres, q: "" })).length
+}
+
+// ---------------------------------------------------------------------------
+// Validation rapide : bouton « Valider » par ligne et validation en lot des fiches cochées
+// ---------------------------------------------------------------------------
+
+/** Même limite que l'API (POST /admin/co/participations/valider-lot). */
+export const LOT_MAX = 500
+
+/** Seule une fiche « soumise » se valide sans ouvrir la fiche ; les autres demandent un examen individuel. */
+export function validableSansOuvrir(statut: string): boolean {
+  return statut === "soumise"
+}
+
+/** État de la case « toute la page » : cochée, partielle ou vide (fiches validables de la page seulement). */
+export function etatSelectionPage(rows: Pick<ParticipationCOListe, "id" | "statut_fiche">[], selection: ReadonlySet<string>): boolean | "indeterminate" {
+  const ids = rows.filter((r) => validableSansOuvrir(r.statut_fiche)).map((r) => r.id)
+  const cochees = ids.filter((id) => selection.has(id)).length
+  if (ids.length === 0 || cochees === 0) return false
+  return cochees === ids.length ? true : "indeterminate"
+}
+
+/** Coche ou décoche les fiches validables de la page ; la sélection des autres pages est conservée. */
+export function basculerPage(rows: Pick<ParticipationCOListe, "id" | "statut_fiche">[], selection: ReadonlySet<string>, cocher: boolean): Set<string> {
+  const suivante = new Set(selection)
+  for (const r of rows) {
+    if (!validableSansOuvrir(r.statut_fiche)) continue
+    if (cocher) suivante.add(r.id)
+    else suivante.delete(r.id)
+  }
+  return suivante
+}
+
+export function basculerFiche(selection: ReadonlySet<string>, id: string, cocher: boolean): Set<string> {
+  const suivante = new Set(selection)
+  if (cocher) suivante.add(id)
+  else suivante.delete(id)
+  return suivante
+}
+
+export const RAISON_IGNOREE_LABELS: Record<RaisonIgnoreeCO, [string, string]> = {
+  cas_ouvert: ["cas à vérifier", "cas à vérifier"],
+  deja_validee: ["déjà validée", "déjà validées"],
+  rejetee: ["rejetée", "rejetées"],
+  introuvable: ["introuvable", "introuvables"],
+}
+
+const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`
+
+/** Bilan d'une validation en lot : titre du message et détail des fiches ignorées (null si aucune). */
+export function bilanValidationLot(resultat: ResultatValidationLotCO): { titre: string; detail: string | null; casOuverts: boolean } {
+  const n = resultat.validees.length
+  const titre = n === 0 ? "Aucune fiche validée" : `${pluriel(n, "fiche")} ${n > 1 ? "validées" : "validée"}`
+  const parRaison = new Map<RaisonIgnoreeCO, number>()
+  for (const { raison } of resultat.ignorees) parRaison.set(raison, (parRaison.get(raison) ?? 0) + 1)
+  const ordre: RaisonIgnoreeCO[] = ["cas_ouvert", "deja_validee", "rejetee", "introuvable"]
+  const morceaux = ordre.filter((r) => parRaison.has(r)).map((r) => {
+    const k = parRaison.get(r) ?? 0
+    return `${k} ${RAISON_IGNOREE_LABELS[r][k > 1 ? 1 : 0]}`
+  })
+  const total = resultat.ignorees.length
+  const detail = total === 0 ? null : `${pluriel(total, "fiche")} ${total > 1 ? "ignorées" : "ignorée"} : ${morceaux.join(", ")}`
+  return { titre, detail, casOuverts: parRaison.has("cas_ouvert") }
 }
