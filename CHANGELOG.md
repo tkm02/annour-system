@@ -4,6 +4,17 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — avatars gris comme photo par défaut (2026-12-13)
+- Sans photo (ou photo illisible), le back-office et les impressions affichent désormais l'**avatar gris** selon le
+  sexe : `public/avatars/avatar-femme-gris.png` (femme en jilbab, F) ou `avatar-homme-gris.png` (M), réduits à
+  600 px depuis les originaux UHD. Concerné : écrans de profil (recensement CO, modale Santé, aperçu du bulletin),
+  **badges PDF** (remplace la silhouette bleue ; formateurs : homme ; exposant sans logo : son sexe) et **bulletins
+  PDF**. Les avatars bleus restent ceux du site public.
+- Sexe inconnu, ou avatar impossible à charger : silhouette neutre dessinée, en gris partout (le bleu des badges
+  et `PALETTE_BADGE` sont supprimés). Chaque avatar n'est intégré qu'une fois par PDF.
+- Tests : choix de l'avatar selon le sexe, fichiers servis (600 px, niveaux de gris), avatar ou silhouette grise
+  sur le recto du badge, avatar unique dans les planches.
+
 ### Ajouté — validation rapide et en lot des fiches du recensement CO (2026-12-13)
 - **Fiches** : bouton **« Valider »** sur chaque fiche « Soumise » (tableau et cartes mobiles), sans ouvrir la fiche ni
   confirmer ; « Voir » reste disponible pour consulter, corriger ou rejeter.
