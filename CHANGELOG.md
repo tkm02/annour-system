@@ -4,6 +4,16 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — validation rapide et en lot des fiches du recensement CO (2026-12-13)
+- **Fiches** : bouton **« Valider »** sur chaque fiche « Soumise » (tableau et cartes mobiles), sans ouvrir la fiche ni
+  confirmer ; « Voir » reste disponible pour consulter, corriger ou rejeter.
+- **Validation en lot** : case à cocher sur chaque fiche « Soumise », case « toute la page » (en-tête du tableau ;
+  sur mobile, au-dessus des cartes), sélection conservée d'une page à l'autre, barre fixe « N fiches sélectionnées »
+  avec « Désélectionner » et « Valider la sélection » (une confirmation, 500 fiches au plus). Bilan en message :
+  fiches validées et ignorées par raison (cas à vérifier, déjà validée, rejetée, introuvable), lien « Voir les cas ».
+- Nécessite l'API `POST /admin/co/participations/valider-lot` (Backend) : déployer le Backend d'abord.
+- Tests : sélection par page, état de la case « toute la page », bilan du lot (`recensement-co.test.mjs`).
+
 ### Modifié — photo par défaut des badges (2026-12-13)
 - **Badges** : sans photo, la silhouette selon le sexe (homme, femme voilée, neutre si le sexe est inconnu ;
   formateurs : homme) est dessinée en **bleu An-Nour #004576 sur bleu clair** (était gris). Écrans et bulletins

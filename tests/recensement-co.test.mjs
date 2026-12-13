@@ -10,7 +10,8 @@ const {
   normaliserTelephone, qualiteLabel, sexeLabel, silhouetteFor, statutLabel, toDateInput, typeLabel, validateCorrection,
   validateMotif, changementsFusion, comparerCandidat, correctionModifiee, nombreFiltresActifs, pageRecalee,
   premierChampEnErreur, santeEffacee, qualitesPourCommission, ariaSort, buildSortParams, filtresActifsDetail,
-  triEffectif, triSuivant, photoErreur, PHOTO_ACCEPT,
+  triEffectif, triSuivant, photoErreur, PHOTO_ACCEPT, LOT_MAX, basculerFiche, basculerPage, bilanValidationLot,
+  etatSelectionPage, validableSansOuvrir,
 } = await import("../lib/recensement-co.ts");
 
 const detail = (over = {}) => ({
@@ -313,4 +314,57 @@ test("photo (super_admin) : JPEG/PNG/WEBP de 5 Mo au plus, fichier vide refusé"
   assert.match(photoErreur({ type: "image/gif", size: 10 }), /JPEG, PNG ou WEBP/);
   assert.match(photoErreur({ type: "", size: 10 }), /JPEG, PNG ou WEBP/);
   assert.match(photoErreur({ type: "image/jpeg", size: 0 }), /vide/);
+});
+
+// ---------------------------------------------------------------------------
+// Validation rapide et en lot
+// ---------------------------------------------------------------------------
+
+const ligne = (id, statut_fiche = "soumise") => ({ id, statut_fiche });
+
+test("seule une fiche soumise se valide sans être ouverte", () => {
+  assert.equal(validableSansOuvrir("soumise"), true);
+  for (const statut of ["a_verifier", "validee", "rejetee", ""]) assert.equal(validableSansOuvrir(statut), false);
+  assert.equal(LOT_MAX, 500);
+});
+
+test("case « toute la page » : vide, partielle, cochée, fiches non validables ignorées", () => {
+  const page = [ligne("a"), ligne("b"), ligne("c", "a_verifier"), ligne("d", "validee")];
+  assert.equal(etatSelectionPage(page, new Set()), false);
+  assert.equal(etatSelectionPage(page, new Set(["a"])), "indeterminate");
+  assert.equal(etatSelectionPage(page, new Set(["a", "b"])), true);
+  assert.equal(etatSelectionPage(page, new Set(["c", "d"])), false);
+  assert.equal(etatSelectionPage([ligne("x", "validee")], new Set(["x"])), false);
+  assert.equal(etatSelectionPage([], new Set()), false);
+});
+
+test("cocher la page conserve la sélection des autres pages et ignore les fiches non validables", () => {
+  const page = [ligne("a"), ligne("b"), ligne("c", "rejetee")];
+  const avant = new Set(["autre-page"]);
+  const cochee = basculerPage(page, avant, true);
+  assert.deepEqual([...cochee].sort(), ["a", "autre-page", "b"]);
+  assert.deepEqual([...avant], ["autre-page"], "la sélection d'origine n'est pas modifiée");
+  assert.deepEqual([...basculerPage(page, cochee, false)], ["autre-page"]);
+});
+
+test("cocher ou décocher une fiche", () => {
+  const sel = basculerFiche(new Set(["a"]), "b", true);
+  assert.deepEqual([...sel].sort(), ["a", "b"]);
+  assert.deepEqual([...basculerFiche(sel, "a", false)], ["b"]);
+  assert.deepEqual([...basculerFiche(sel, "z", false)].sort(), ["a", "b"]);
+});
+
+test("bilan d'une validation en lot", () => {
+  assert.deepEqual(bilanValidationLot({ validees: ["a", "b"], ignorees: [] }),
+    { titre: "2 fiches validées", detail: null, casOuverts: false });
+  assert.deepEqual(bilanValidationLot({ validees: ["a"], ignorees: [{ id: "x", raison: "deja_validee" }] }),
+    { titre: "1 fiche validée", detail: "1 fiche ignorée : 1 déjà validée", casOuverts: false });
+  assert.deepEqual(bilanValidationLot({ validees: [], ignorees: [
+    { id: "r", raison: "rejetee" }, { id: "c1", raison: "cas_ouvert" }, { id: "v1", raison: "deja_validee" },
+    { id: "c2", raison: "cas_ouvert" }, { id: "v2", raison: "deja_validee" }, { id: "i", raison: "introuvable" },
+  ] }), {
+    titre: "Aucune fiche validée",
+    detail: "6 fiches ignorées : 2 cas à vérifier, 2 déjà validées, 1 rejetée, 1 introuvable",
+    casOuverts: true,
+  });
 });

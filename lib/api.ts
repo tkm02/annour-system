@@ -1142,6 +1142,13 @@ export interface ResolutionCorrespondanceCO {
   personne_id?: string;
 }
 
+export type RaisonIgnoreeCO = "deja_validee" | "rejetee" | "cas_ouvert" | "introuvable";
+
+export interface ResultatValidationLotCO {
+  validees: string[];
+  ignorees: Array<{ id: string; raison: RaisonIgnoreeCO }>;
+}
+
 export interface DecisionFicheCO {
   message: string;
   id: string;
@@ -1175,6 +1182,12 @@ export const recensementCoApi = {
     }),
   validate: (id: string) =>
     apiRequest<DecisionFicheCO>(`/admin/co/participations/${encodeURIComponent(id)}/valider`, { method: "POST" }),
+  /** Validation en lot (500 fiches au plus) : seules les fiches « soumise » sans cas ouvert sont validées */
+  validateBatch: (ids: string[]) =>
+    apiRequest<ResultatValidationLotCO>("/admin/co/participations/valider-lot", {
+      method: "POST",
+      body: JSON.stringify({ participation_ids: ids }),
+    }),
   reject: (id: string, motif: string) =>
     apiRequest<DecisionFicheCO>(`/admin/co/participations/${encodeURIComponent(id)}/rejeter`, {
       method: "POST",
