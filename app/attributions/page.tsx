@@ -1,375 +1,201 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, ClipboardList, GraduationCap, ListOrdered, Loader2, RefreshCw, Scale, Users, X } from "lucide-react"
-import { toast } from "sonner"
+import { useCallback, useMemo, useState } from "react"
+import { AlertTriangle, BookOpen, ClipboardList, GraduationCap, ListOrdered, RefreshCw, Scale, Users } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar"
 import { PageHeader } from "@/components/common/page-header"
 import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-card"
-import { StatusBadge, type StatusTone } from "@/components/common/status-badge"
+import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, errorText } from "@/components/common/states"
+import EvaluationDetailDialog from "@/components/evaluations/evaluation-detail-dialog"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useAuth } from "@/contexts/auth-context"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
-import { scientificApi, type Seminariste, type TestScore } from "@/lib/api"
+import { useRemoteData } from "@/hooks/use-remote-data"
+import { evaluationsApi } from "@/lib/api"
+import {
+  BAREME_TEST_ENTREE, FILTRES_STATUT_EVALUATION, NIVEAUX_CORAN, formatNote, libelleManquantes, tonMention,
+  type FiltreStatutEvaluation, type LigneEvaluation,
+} from "@/lib/evaluations"
+import { correspondNiveauFiltre, niveauSeminaire, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
+import { canWriteEvaluations } from "@/lib/roles"
 import { countLabel, matchesSearch } from "@/lib/table"
-import { correspondNiveauFiltre, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 
-type GroupCounts = {
-  "Secondaire A - Rabioul Awal": number
-  "Secondaire B - Rabioul Thani": number
-  "Primaire A - Mouharram": number
-  "Primaire B - Sofar": number
-}
-
-const EMPTY_COUNTS: GroupCounts = {
-  "Secondaire A - Rabioul Awal": 0,
-  "Secondaire B - Rabioul Thani": 0,
-  "Primaire A - Mouharram": 0,
-  "Primaire B - Sofar": 0,
-}
-
-// Valeurs envoyées au filtre (inchangées) et libellés affichés
-const NIVEAU_OPTIONS: { value: string; label: string }[] = [
+const NIVEAU_OPTIONS = [
   ...NIVEAUX_SEMINAIRE.map((n) => ({ value: n.valeur, label: n.libelle })),
   { value: "none", label: "Non classé" },
 ]
 
-const SEUILS: { range: string; label: string }[] = [
-  { range: "16 – 20", label: "Universitaire" },
-  { range: "12 – 15", label: "Supérieur" },
-  { range: "7 – 11", label: "Secondaire A/B" },
-  { range: "0 – 6", label: "Primaire A/B" },
-]
-
-const GROUPES: { key: keyof GroupCounts; label: string }[] = [
-  { key: "Secondaire A - Rabioul Awal", label: "Secondaire A" },
-  { key: "Secondaire B - Rabioul Thani", label: "Secondaire B" },
-  { key: "Primaire A - Mouharram", label: "Primaire A" },
-  { key: "Primaire B - Sofar", label: "Primaire B" },
-]
-
-const niveauTone = (niveau: string | null): StatusTone => {
-  if (niveau?.includes("Universitaire")) return "success"
-  if (niveau?.includes("Supérieur")) return "info"
-  if (niveau?.includes("Secondaire")) return "neutral"
-  if (niveau?.includes("Primaire")) return "neutral"
-  return "danger"
+const STATUTS: Record<Exclude<FiltreStatutEvaluation, "all">, (l: LigneEvaluation) => boolean> = {
+  sans_test: (l) => l.test_entree === null,
+  a_reclasser: (l) => l.a_reclasser,
+  sans_sortie: (l) => l.test_entree !== null && l.test_sortie === null,
+  complet: (l) => l.moyenne !== null,
 }
 
-/** Test d'entrée : saisie des notes et attribution automatique des niveaux (équilibrage A/B Secondaire/Primaire). */
-export default function TestEntreePage() {
-  const [seminaristes, setSeminaristes] = useState<Seminariste[] | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+/** Toutes les lignes de l'édition (pages de 500, borne du serveur) : filtres instantanés côté écran. */
+async function chargerTout(): Promise<LigneEvaluation[]> {
+  const lignes: LigneEvaluation[] = []
+  for (let page = 1; ; page += 1) {
+    const r = await evaluationsApi.list({ page, limit: 500 })
+    lignes.push(...r.data)
+    if (lignes.length >= r.total || r.data.length === 0) return lignes
+  }
+}
+
+/**
+ * Évaluations 8.0 (lot 7) : test d'entrée, test de Coran, conduite, test de sortie et moyenne. Le niveau est attribué
+ * par le serveur à l'enregistrement du test d'entrée (barème du 2026-12-14, âge, équilibre A/B) ; les tests se font
+ * surtout sur la PWA, ce tableau sert au suivi et aux corrections motivées.
+ */
+export default function EvaluationsPage() {
+  const { user } = useAuth()
+  const peutSaisir = canWriteEvaluations(user?.role)
+  const [version, setVersion] = useState(0)
+  const lignes = useRemoteData(chargerTout, version)
+  const effectifs = useRemoteData(evaluationsApi.effectifs, version)
   const [searchTerm, setSearchTerm] = useState("")
   const query = useDebouncedValue(searchTerm)
-  const [selectedNiveau, setSelectedNiveau] = useState("all")
+  const [niveau, setNiveau] = useState("all")
+  const [statut, setStatut] = useState<FiltreStatutEvaluation>("all")
+  const [detail, setDetail] = useState<string | null>(null)
 
-  // Saisie en ligne
-  const [editingMatricule, setEditingMatricule] = useState<string | null>(null)
-  const [tempNote, setTempNote] = useState<number>(0)
-  const [savingMatricule, setSavingMatricule] = useState<string | null>(null)
+  const actualiser = useCallback(() => setVersion((v) => v + 1), [])
+  const list = useMemo(() => lignes.data ?? [], [lignes.data])
+  const filtrees = useMemo(() => list.filter((l) =>
+    matchesSearch(query, [l.nom, l.prenom, l.matricule])
+    && correspondNiveauFiltre(l.niveau, niveau)
+    && (statut === "all" || STATUTS[statut](l))), [list, query, niveau, statut])
+  const ligneDetail = list.find((l) => l.matricule === detail) ?? null
 
-  // Équilibrage A/B uniquement pour Secondaire et Primaire
-  const [groupCounts, setGroupCounts] = useState<GroupCounts>(EMPTY_COUNTS)
-
-  const fetchSeminaristes = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const data: { data?: Seminariste[] } = await scientificApi.getSeminaristes(1, 10000)
-      setSeminaristes(data.data || [])
-
-      // Répartition A/B pour Secondaire et Primaire seulement
-      const counts: GroupCounts = { ...EMPTY_COUNTS }
-      data.data?.forEach((sem: Seminariste) => {
-        if (sem.niveau) {
-          const niveauKeys = Object.keys(counts)
-          if (niveauKeys.includes(sem.niveau)) {
-            counts[sem.niveau as keyof GroupCounts]++
-          }
-        }
-      })
-      setGroupCounts(counts)
-    } catch (err) {
-      setError(errorText(err, "Erreur chargement"))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    fetchSeminaristes()
-  }, [fetchSeminaristes])
-
-  const list = useMemo(() => seminaristes ?? [], [seminaristes])
-
-  const filteredSeminaristes = useMemo(
-    () =>
-      list.filter((sem) => {
-        const matchesNiveau = correspondNiveauFiltre(sem.niveau, selectedNiveau)
-        return matchesSearch(query, [sem.nom, sem.prenom, sem.matricule]) && matchesNiveau
-      }),
-    [list, query, selectedNiveau]
-  )
-
-  // Équilibrage uniquement Secondaire/Primaire
-  const getBalancedNiveau = (note: number): string => {
-    if (note >= 16) return "Universitaire - Djoumada Thaniya"
-    if (note >= 12) return "Supérieur - Djoumada Oula"
-
-    // Secondaire : équilibrage A/B
-    if (note >= 7) {
-      return groupCounts["Secondaire A - Rabioul Awal"] <= groupCounts["Secondaire B - Rabioul Thani"]
-        ? "Secondaire A - Rabioul Awal"
-        : "Secondaire B - Rabioul Thani"
-    }
-
-    // Primaire : équilibrage A/B
-    return groupCounts["Primaire A - Mouharram"] <= groupCounts["Primaire B - Sofar"]
-      ? "Primaire A - Mouharram"
-      : "Primaire B - Sofar"
-  }
-
-  const handleEditNote = (sem: Seminariste) => {
-    setEditingMatricule(sem.matricule)
-    setTempNote(0)
-  }
-
-  const cancelEdit = () => {
-    setEditingMatricule(null)
-    setTempNote(0)
-  }
-
-  const handleSaveNote = async (sem: Seminariste) => {
-    if (tempNote === 0) {
-      toast.warning("Entrez une note entre 0 et 20")
-      return
-    }
-
-    try {
-      setSavingMatricule(sem.matricule)
-
-      const nouveauNiveau = getBalancedNiveau(tempNote)
-
-      const testData: TestScore = {
-        matricule: sem.matricule,
-        note: tempNote,
-        niveau: nouveauNiveau,
-      }
-
-      await scientificApi.saveTestEntree(testData)
-
-      toast.success(`${nouveauNiveau} • Note : ${tempNote}/20`)
-
-      // Rafraîchir la liste
-      scientificApi.invalidateCache()
-      await fetchSeminaristes()
-    } catch (err) {
-      toast.error(errorText(err, "Erreur sauvegarde test"))
-    } finally {
-      setSavingMatricule(null)
-      setEditingMatricule(null)
-      setTempNote(0)
-    }
-  }
-
-  const stats = {
-    total: list.length,
-    classed: list.filter((s) => s?.niveau).length,
-    toTest: list.filter((s) => !s?.niveau).length,
-  }
-
-  const resetFilters = () => {
+  const reset = () => {
     setSearchTerm("")
-    setSelectedNiveau("all")
+    setNiveau("all")
+    setStatut("all")
   }
+  const filtresActifs: ActiveFilter[] = [
+    ...(niveau !== "all" ? [{ label: `Niveau : ${NIVEAU_OPTIONS.find((o) => o.value === niveau)?.label ?? niveau}`,
+      onRemove: () => setNiveau("all") }] : []),
+    ...(statut !== "all" ? [{ label: FILTRES_STATUT_EVALUATION.find((f) => f.valeur === statut)?.libelle ?? statut,
+      onRemove: () => setStatut("all") }] : []),
+  ]
+  const filtersActive = !!query.trim() || filtresActifs.length > 0
 
-  const filtersActive = !!query.trim() || selectedNiveau !== "all"
-  const activeFilters: ActiveFilter[] =
-    selectedNiveau !== "all"
-      ? [{
-          label: `Niveau : ${NIVEAU_OPTIONS.find((o) => o.value === selectedNiveau)?.label ?? selectedNiveau}`,
-          onRemove: () => setSelectedNiveau("all"),
-        }]
-      : []
-
-  const fullName = (sem: Seminariste) => `${sem.nom} ${sem.prenom || ""}`.trim()
-
-  const niveauBadge = (sem: Seminariste) =>
-    sem.niveau ? (
-      <StatusBadge tone={niveauTone(sem.niveau)} icon={GraduationCap} className="whitespace-normal">{sem.niveau}</StatusBadge>
-    ) : (
-      <StatusBadge tone="warning">Non classé</StatusBadge>
-    )
-
-  // `ctx` distingue la vue tableau de la vue cartes (identifiants uniques dans le DOM)
-  const noteCell = (sem: Seminariste, ctx: "table" | "card") => {
-    if (editingMatricule !== sem.matricule) {
-      return (
-        <span className="inline-block rounded bg-muted px-2 py-1 font-mono text-sm font-semibold tabular-nums">
-          {sem.niveau ? sem.note_entree : "—"}
-        </span>
-      )
-    }
-    const inputId = `note-${ctx}-${sem.matricule}`
-    const previewId = `${inputId}-niveau`
-    return (
-      <div className="space-y-1.5">
-        <Input
-          id={inputId}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          max="20"
-          step="0.25"
-          value={tempNote || ""}
-          onChange={(e) => setTempNote(parseFloat(e.target.value) || 0)}
-          aria-label={`Note du test d'entrée de ${fullName(sem)} (sur 20)`}
-          aria-describedby={previewId}
-          className="h-9 w-20 text-center font-semibold tabular-nums"
-          autoFocus
-        />
-        <p id={previewId} className="text-xs text-muted-foreground">
-          <span className="sr-only">Niveau attribué : </span>
-          <StatusBadge tone={niveauTone(getBalancedNiveau(tempNote))} icon={null}>
-            {getBalancedNiveau(tempNote)}
-          </StatusBadge>
-        </p>
-      </div>
-    )
+  const fullName = (l: LigneEvaluation) => `${l.nom} ${l.prenom}`.trim()
+  const niveauBadge = (l: LigneEvaluation) => {
+    const n = niveauSeminaire(l.niveau)
+    return n ? <StatusBadge tone="info" icon={GraduationCap}>{n.libelle}</StatusBadge>
+      : <StatusBadge tone="warning">Non classé</StatusBadge>
   }
+  const entree = (l: LigneEvaluation) => l.test_entree !== null
+    ? <span className="font-semibold tabular-nums">{formatNote(l.test_entree)}</span>
+    : l.a_reclasser ? <StatusBadge tone="warning" icon={AlertTriangle}>À reclasser</StatusBadge>
+      : <span className="text-muted-foreground">—</span>
+  const moyenne = (l: LigneEvaluation) => l.moyenne !== null ? (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="font-semibold tabular-nums">{formatNote(l.moyenne)}</span>
+      <StatusBadge tone={tonMention(l.mention)} icon={null}>{l.mention}</StatusBadge>
+    </div>
+  ) : l.provisoire !== null ? (
+    <span className="text-sm text-muted-foreground" title={`Manque : ${libelleManquantes(l.manquantes)}`}>
+      {formatNote(l.provisoire)} (provisoire)
+    </span>
+  ) : <span className="text-muted-foreground">—</span>
 
-  const actionCell = (sem: Seminariste) => {
-    if (editingMatricule === sem.matricule) {
-      const saving = savingMatricule === sem.matricule
-      return (
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            onClick={() => handleSaveNote(sem)}
-            disabled={saving || tempNote === 0}
-            aria-label={`Enregistrer la note de ${fullName(sem)}`}
-          >
-            {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GraduationCap aria-hidden="true" />}
-            {saving ? "Enregistrement…" : "Enregistrer"}
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={cancelEdit}
-            disabled={saving}
-            aria-label="Annuler la saisie"
-            className="h-9 w-9"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-      )
-    }
-    return sem.niveau ? (
-      <Button variant="outline" size="sm" disabled className="w-full sm:w-auto">
-        <Check aria-hidden="true" />
-        Classé
-      </Button>
-    ) : (
-      <Button
-        size="sm"
-        onClick={() => handleEditNote(sem)}
-        aria-label={`Saisir la note de ${fullName(sem)}`}
-        className="w-full sm:w-auto"
-      >
-        Saisir
-      </Button>
-    )
-  }
-
-  const columns: Column<Seminariste>[] = [
+  const columns: Column<LigneEvaluation>[] = [
+    { id: "matricule", header: "Matricule", cell: (l) => <span className="font-mono text-sm">{l.matricule}</span>,
+      sortValue: (l) => l.matricule, hideBelow: "lg" },
     {
-      id: "matricule",
-      header: "Matricule",
-      cell: (s) => <span className="font-mono text-sm font-medium">{s.matricule}</span>,
-      sortValue: (s) => s.matricule,
-    },
-    {
-      id: "nom",
-      header: "Nom et prénom",
-      cell: (s) => (
+      id: "nom", header: "Nom et prénom", sortValue: fullName,
+      cell: (l) => (
         <div className="min-w-0">
-          <p className="font-medium text-foreground">{s.nom}</p>
-          <p className="text-sm text-muted-foreground">{s.prenom}</p>
+          <p className="font-medium text-foreground">{l.nom}</p>
+          <p className="text-sm text-muted-foreground">{l.prenom} • {l.age} ans</p>
         </div>
       ),
-      sortValue: (s) => fullName(s),
     },
-    { id: "sexe", header: "Sexe", cell: (s) => s.sexe, sortValue: (s) => s.sexe },
-    { id: "age", header: "Âge", cell: (s) => s.age, sortValue: (s) => s.age, align: "right" },
-    { id: "niveau", header: "Niveau", cell: niveauBadge, sortValue: (s) => s.niveau },
+    { id: "niveau", header: "Niveau", cell: niveauBadge, sortValue: (l) => l.niveau },
+    { id: "entree", header: "Entrée", cell: entree, sortValue: (l) => l.test_entree, align: "right" },
+    { id: "coran", header: "Coran", cell: (l) => l.coran_niveau ?? <span className="text-muted-foreground">—</span>,
+      sortValue: (l) => (l.coran_niveau ? NIVEAUX_CORAN.indexOf(l.coran_niveau as never) : null), hideBelow: "md" },
     {
-      id: "note",
-      header: "Note",
-      cell: (s) => noteCell(s, "table"),
-      sortValue: (s) => (s.niveau ? s.note_entree ?? null : null),
+      id: "conduite", header: "Conduite", sortValue: (l) => l.conduite.note, align: "right",
+      cell: (l) => (
+        <span className="tabular-nums" title={`${l.conduite.absences} absence(s) non justifiée(s)`}>
+          {formatNote(l.conduite.note)}{l.conduite.absences > 0 && (
+            <span className="ml-1 text-xs text-muted-foreground">({l.conduite.absences} abs.)</span>
+          )}
+        </span>
+      ),
     },
-    { id: "action", header: "Action", cell: actionCell },
+    { id: "sortie", header: "Sortie", cell: (l) => l.test_sortie === null ? <span className="text-muted-foreground">—</span>
+      : <span className="tabular-nums">{formatNote(l.test_sortie)}</span>, sortValue: (l) => l.test_sortie, align: "right" },
+    { id: "moyenne", header: "Moyenne", cell: moyenne, sortValue: (l) => l.moyenne ?? l.provisoire },
+    {
+      id: "action", header: <span className="sr-only">Action</span>,
+      cell: (l) => (
+        <Button size="sm" variant="outline" onClick={() => setDetail(l.matricule)}
+          aria-label={`Détail de ${fullName(l)}`}>Détail</Button>
+      ),
+    },
   ]
 
-  const showStats = !!seminaristes && !error
+  const e = effectifs.data
+  const chargement = lignes.loading && !lignes.data
 
   return (
     <DashboardLayout>
       <PageHeader
-        title="Test d'entrée"
-        description={
-          showStats
-            ? `${stats.toTest} à classer • Équilibrage A/B Secondaire/Primaire`
-            : "Saisie des notes et attribution automatique des niveaux, avec équilibrage A/B Secondaire/Primaire."
-        }
+        title="Évaluations et attributions"
+        description="Test d'entrée 8.0, test de Coran, conduite et test de sortie. Le niveau est attribué à l'enregistrement du test d'entrée."
         actions={
-          <Button variant="outline" onClick={fetchSeminaristes} disabled={loading}>
-            <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
+          <Button variant="outline" onClick={actualiser} disabled={lignes.loading}>
+            <RefreshCw className={lignes.loading ? "animate-spin" : undefined} aria-hidden="true" />
             Actualiser
           </Button>
         }
       />
 
       <div className="space-y-6">
-        {loading && !seminaristes ? (
-          <StatGridSkeleton count={3} />
-        ) : showStats ? (
-          <StatGrid label="Indicateurs du test d'entrée" className="xl:grid-cols-3">
-            <StatCard label="Séminaristes" value={stats.total} icon={Users} tone="brand" />
-            <StatCard label="Classés" value={stats.classed} icon={GraduationCap} tone="success" />
-            <StatCard label="À classer" value={stats.toTest} icon={ClipboardList} tone="warning" />
+        {!e && effectifs.loading ? <StatGridSkeleton count={4} /> : e ? (
+          <StatGrid label="Indicateurs des évaluations" className="xl:grid-cols-4">
+            <StatCard label="Séminaristes" value={e.total} icon={Users} tone="brand"
+              hint={`${e.classes} classé(s), ${e.non_classes} non classé(s)`} />
+            <StatCard label="Tests d'entrée" value={e.tests_entree} icon={ClipboardList} tone="success"
+              hint={e.a_reclasser ? `${e.a_reclasser} à reclasser (ancien barème)` : undefined}
+              action={e.a_reclasser ? { label: "Voir", onClick: () => setStatut("a_reclasser") } : undefined} />
+            <StatCard label="Tests de Coran" value={e.tests_coran} icon={BookOpen} tone="info"
+              hint={e.coran_a_signaler ? `${e.coran_a_signaler} à signaler (Avancé Pro réussi)` : undefined} />
+            <StatCard label="Moyennes complètes" value={e.moyennes} icon={GraduationCap} tone="success"
+              hint={`${e.tests_sortie} test(s) de sortie`} />
           </StatGrid>
         ) : null}
 
-        {showStats && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {e && (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">
                 <CardTitle>
                   <h2 className="flex items-center gap-2 text-base font-semibold">
-                    <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    Équilibrage Secondaire/Primaire
+                    <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Effectifs par niveau
                   </h2>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                  {GROUPES.map((g) => (
-                    <div key={g.key} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-                      <dt className="text-muted-foreground">{g.label}</dt>
-                      <dd className="font-semibold tabular-nums text-foreground">{groupCounts[g.key]}</dd>
+                  {NIVEAUX_SEMINAIRE.map((n) => (
+                    <div key={n.valeur} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+                      <dt className="text-muted-foreground">{n.libelle}</dt>
+                      <dd className="font-semibold tabular-nums text-foreground">{e.par_niveau[n.valeur] ?? 0}</dd>
                     </div>
                   ))}
                 </dl>
+                <p className="mt-3 text-xs text-muted-foreground">A/B : le groupe le moins rempli est attribué en priorité.</p>
               </CardContent>
             </Card>
 
@@ -377,23 +203,42 @@ export default function TestEntreePage() {
               <CardHeader className="px-4">
                 <CardTitle>
                   <h2 className="flex items-center gap-2 text-base font-semibold">
-                    <ListOrdered className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    Seuils de notes
+                    <ListOrdered className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Barème du test d&apos;entrée
                   </h2>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
-                <dl className="grid grid-cols-1 gap-y-2 text-sm sm:grid-cols-2 sm:gap-x-6">
-                  {SEUILS.map((s) => (
-                    <div key={s.range} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-                      <dt className="font-mono tabular-nums text-muted-foreground">{s.range}</dt>
-                      <dd className="font-medium text-foreground">{s.label}</dd>
+                <dl className="space-y-2 text-sm">
+                  {BAREME_TEST_ENTREE.map((b) => (
+                    <div key={b.de} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+                      <dt className="font-mono tabular-nums text-muted-foreground">{b.de} – {b.a}</dt>
+                      <dd className="text-right font-medium text-foreground">{b.niveau}</dd>
                     </div>
                   ))}
                 </dl>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Équilibrage automatique A/B : le groupe le moins rempli est attribué en priorité.
+                  Moyenne = (entrée + conduite + 2 × sortie) ÷ 4. Conduite : 17, −2 par absence non justifiée.
                 </p>
+              </CardContent>
+            </Card>
+
+            <Card className="gap-3 py-4">
+              <CardHeader className="px-4">
+                <CardTitle>
+                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                    <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Orientation Coran
+                  </h2>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="px-4">
+                <dl className="space-y-2 text-sm">
+                  {NIVEAUX_CORAN.map((n) => (
+                    <div key={n} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+                      <dt className="text-muted-foreground">{n}</dt>
+                      <dd className="font-semibold tabular-nums text-foreground">{e.par_coran[n] ?? 0}</dd>
+                    </div>
+                  ))}
+                </dl>
               </CardContent>
             </Card>
           </div>
@@ -406,69 +251,76 @@ export default function TestEntreePage() {
             searchLabel="Rechercher un séminariste"
             searchPlaceholder="Nom, prénom ou matricule…"
             filters={
-              <Select value={selectedNiveau} onValueChange={setSelectedNiveau}>
-                <SelectTrigger className="w-full bg-card sm:w-[200px]" aria-label="Filtrer par niveau">
-                  <SelectValue placeholder="Niveau" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tous les niveaux</SelectItem>
-                  {NIVEAU_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <>
+                <Select value={niveau} onValueChange={setNiveau}>
+                  <SelectTrigger className="w-full bg-card sm:w-[190px]" aria-label="Filtrer par niveau">
+                    <SelectValue placeholder="Niveau" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les niveaux</SelectItem>
+                    {NIVEAU_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Select value={statut} onValueChange={(v) => setStatut(v as FiltreStatutEvaluation)}>
+                  <SelectTrigger className="w-full bg-card sm:w-[230px]" aria-label="Filtrer par statut">
+                    <SelectValue placeholder="Statut" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FILTRES_STATUT_EVALUATION.map((f) => <SelectItem key={f.valeur} value={f.valeur}>{f.libelle}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </>
             }
-            activeFilters={activeFilters}
-            onReset={resetFilters}
-            count={showStats ? countLabel(filteredSeminaristes.length, list.length, "séminariste", "séminaristes") : undefined}
+            activeFilters={filtresActifs}
+            onReset={reset}
+            count={lignes.data ? countLabel(filtrees.length, list.length, "séminariste", "séminaristes") : undefined}
           />
 
           <DataTable
-            caption="Séminaristes et notes du test d'entrée"
+            caption="Évaluations des séminaristes"
             columns={columns}
-            rows={filteredSeminaristes}
-            getRowKey={(s) => s.id}
-            loading={loading && !seminaristes}
-            error={error}
-            onRetry={fetchSeminaristes}
+            rows={filtrees}
+            getRowKey={(l) => l.matricule}
+            loading={chargement}
+            error={lignes.error ? errorText(lignes.error, "Chargement impossible") : null}
+            onRetry={actualiser}
             pageSize={50}
-            empty={
-              filtersActive && list.length > 0 ? (
-                <EmptyState
-                  icon={GraduationCap}
-                  title="Aucun résultat"
-                  message="Aucun séminariste ne correspond à ces filtres."
-                  action={<Button variant="outline" onClick={resetFilters}>Réinitialiser les filtres</Button>}
-                />
-              ) : (
-                <EmptyState
-                  icon={GraduationCap}
-                  title="Aucun séminariste"
-                  message="Les séminaristes inscrits apparaîtront ici pour la saisie des notes."
-                />
-              )
-            }
-            renderCard={(s) => (
+            empty={filtersActive && list.length > 0 ? (
+              <EmptyState icon={GraduationCap} title="Aucun résultat" message="Aucun séminariste ne correspond à ces filtres."
+                action={<Button variant="outline" onClick={reset}>Réinitialiser les filtres</Button>} />
+            ) : (
+              <EmptyState icon={GraduationCap} title="Aucun séminariste"
+                message="Les séminaristes inscrits apparaîtront ici dès leur inscription." />
+            )}
+            renderCard={(l) => (
               <div className="space-y-3 rounded-lg border border-border bg-card p-3">
-                <div className="min-w-0 space-y-1.5">
-                  <p className="font-medium text-foreground">{fullName(s)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-mono">{s.matricule}</span> • {s.sexe} • {s.age} ans
-                  </p>
-                  <div className="max-w-full">{niveauBadge(s)}</div>
-                </div>
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Note</p>
-                    {noteCell(s, "card")}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{fullName(l)}</p>
+                    <p className="text-sm text-muted-foreground"><span className="font-mono">{l.matricule}</span> • {l.age} ans</p>
                   </div>
-                  {actionCell(s)}
+                  {niveauBadge(l)}
+                </div>
+                <dl className="grid grid-cols-4 gap-2 text-center text-sm">
+                  {([["Entrée", entree(l)], ["Coran", l.coran_niveau ?? "—"], ["Conduite", formatNote(l.conduite.note)],
+                    ["Sortie", formatNote(l.test_sortie)]] as const).map(([t, v]) => (
+                    <div key={t} className="rounded-md bg-muted/60 p-1.5">
+                      <dt className="text-xs text-muted-foreground">{t}</dt><dd className="font-semibold">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex items-center justify-between gap-2">
+                  {moyenne(l)}
+                  <Button size="sm" variant="outline" onClick={() => setDetail(l.matricule)}>Détail</Button>
                 </div>
               </div>
             )}
           />
         </div>
       </div>
+
+      <EvaluationDetailDialog ligne={ligneDetail} peutSaisir={peutSaisir} onClose={() => setDetail(null)}
+        onSaved={actualiser} />
     </DashboardLayout>
   )
 }

@@ -1,6 +1,9 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
 import { EDITION } from "./edition";
+import type {
+  Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
+} from "./evaluations";
 
 // URL de l'API configurable par environnement (voir .env.example). Jamais de repli sur l'API de production (F-17) :
 // variable obligatoire en production (Vercel Production et Preview), API locale du Backend (port 8000) sinon.
@@ -486,6 +489,7 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/sante/consultations", "/sante/statistiques",
   "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
   "/finances/paiements", "/finances/sync/status",
+  "/terrain/evaluations", "/terrain/effectifs", "/presences/seances",
 ]);
 
 const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
@@ -1732,7 +1736,52 @@ export const santeApi = {
 // ✅ EXPORTS
 
 
+// ============================================
+// LOT 7 — ÉVALUATIONS 8.0 ET PRÉSENCES (types et règles : lib/evaluations.ts)
+// ============================================
+
+export const evaluationsApi = {
+  /** Tableau des évaluations (notes, conduite calculée, moyenne) ; filtres et pagination côté serveur. */
+  list: (params: { page?: number; limit?: number; search?: string; niveau?: string; statut?: string } = {}) =>
+    apiRequest<{ total: number; page: number; limit: number; data: LigneEvaluation[] }>(
+      `/terrain/evaluations${toQuery(params)}`),
+  effectifs: () => apiRequest<Effectifs>("/terrain/effectifs"),
+  historique: (matricule: string) =>
+    apiRequest<HistoriqueEvaluation[]>(`/terrain/seminaristes/${encodeURIComponent(matricule)}/historique`),
+  /** Note entière 0–20 ; le serveur attribue le niveau (barème, âge, équilibre A/B). Motif exigé pour corriger. */
+  saisirTestEntree: (matricule: string, note: number, motif?: string) =>
+    apiRequest<{ niveau: string; ancien_niveau: string | null; test_entree: number; age_declare: boolean }>(
+      `/terrain/seminaristes/${encodeURIComponent(matricule)}/test-entree`,
+      { method: "PUT", body: JSON.stringify(motif ? { note, motif } : { note }) }),
+  saisirTestSortie: (matricule: string, note: number, motif?: string) =>
+    apiRequest<{ test_sortie: number }>(`/terrain/seminaristes/${encodeURIComponent(matricule)}/test-sortie`,
+      { method: "PUT", body: JSON.stringify(motif ? { note, motif } : { note }) }),
+  ajusterConduite: (matricule: string, points: number, motif: string) =>
+    apiRequest(`/terrain/seminaristes/${encodeURIComponent(matricule)}/conduite/ajustements`,
+      { method: "POST", body: JSON.stringify({ points, motif }) }),
+};
+
+export const presencesApi = {
+  seances: (statut?: string) => apiRequest<Seance[]>(`/presences/seances${toQuery({ statut })}`),
+  feuille: (id: string) => apiRequest<FeuilleSeance>(`/presences/seances/${encodeURIComponent(id)}`),
+  creer: (data: { libelle: string; date: string; creneau: string; niveaux: string[] }) =>
+    apiRequest<Seance>("/presences/seances", { method: "POST", body: JSON.stringify(data) }),
+  modifier: (id: string, data: { libelle?: string; statut?: "ouverte" | "cloturee" }) =>
+    apiRequest<Seance>(`/presences/seances/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  justifier: (id: string, matricule: string, motif: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/justifications/${encodeURIComponent(matricule)}`,
+      { method: "PUT", body: JSON.stringify({ motif }) }),
+  retirerJustification: (id: string, matricule: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/justifications/${encodeURIComponent(matricule)}`,
+      { method: "DELETE" }),
+  annulerPresence: (id: string, matricule: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/presences/${encodeURIComponent(matricule)}`,
+      { method: "DELETE" }),
+};
+
 export default {
+  evaluationsApi,
+  presencesApi,
   scientificApi,
   dashboardApi,
   authApi,

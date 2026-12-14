@@ -8,6 +8,7 @@ import { homeFor, navigationFor, type IconName, type NavItem } from "@/lib/navig
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import {
+  CalendarCheck,
   Award,
   BadgeCheck,
   BarChart3,
@@ -57,6 +58,7 @@ export const NAV_ICONS: Record<IconName, LucideIcon> = {
   stethoscope: Stethoscope,
   census: ClipboardCheck,
   store: Store,
+  attendance: CalendarCheck,
 };
 
 interface SidebarProps {
