@@ -3,7 +3,6 @@
 import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import QRCode from "qrcode"
 import { toast } from "sonner"
 import { AlertCircle, CheckCircle2, Clock, Download, FileImage, Loader2, Plus, RefreshCw, XCircle } from "lucide-react"
 
@@ -203,14 +202,9 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           niveauAcademique: reg.niveau_academique,
         },
         dormitoryInfo: { dortoir: reg.dortoir_name || values.dortoirNom || reg.dortoir_code, matricule: reg.matricule },
-        healthInfo: {
-          allergie: reg.allergie || "RAS",
-          antecedentMedical: reg.antecedent_medical || "Néant",
-        },
       }
-      // Le QR code ne contient que le matricule (lu par la PWA pour joindre la photo)
-      const qrCodeUrl = await QRCode.toDataURL(reg.matricule)
-      await PDFGenerator.generateRegistrationPDF(data, qrCodeUrl)
+      // Reçu v2 (lot 7) : QR du matricule généré par le générateur, aucune donnée de santé imprimée
+      await PDFGenerator.generateRegistrationPDF(data)
       setPdfDownloaded(true)
     } catch {
       toast.error("La fiche PDF n'a pas pu être générée. Notez le matricule affiché et réessayez.")

@@ -4,6 +4,21 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — lot 7 : évaluations 8.0, présences et reçu v2 (2026-12-14)
+- Page **Évaluations et attributions** (`/attributions`, menu « Évaluations ») : tableau `GET /terrain/evaluations`
+  (test d'entrée, Coran, conduite calculée, test de sortie, moyenne et mention), indicateurs `GET /terrain/effectifs`,
+  filtres niveau et statut (dont « à reclasser » pour les notes de l'ancien barème), détail avec historique et
+  corrections motivées (scientifique et super_admin ; administration en lecture). Le niveau est attribué **par le
+  serveur** (barème du 2026-12-14 : 0–8 Primaire, 9–12 Secondaire, 13–15 Supérieur, 16+ Universitaire dès 14 ans,
+  équilibre A/B) : l'ancien calcul dans le navigateur (0–6 / 7–11 / 12–15) est retiré.
+- Page **Présences** (`/presences`) : séances de l'édition, création, feuille (présents, absents, justifiés), absences
+  justifiées, clôture confirmée, réouverture, export CSV protégé contre les formules.
+- **Reçu d'inscription v2** (`lib/pdf-generator.ts`, règles `lib/recu.ts`) : charte du lot 6, QR du matricule généré
+  localement (plus grand, légende), statut de paiement réel, photo si disponible, mode d'emploi ; **plus aucune donnée
+  de santé** sur le reçu.
+- Tests : `evaluations.test.mjs`, `recu.test.mjs`. Nécessite le Backend du lot 7 (`/terrain`, `/presences`) :
+  **déployer le Backend d'abord**.
+
 ### Modifié — export PDF des fiches CO journalisé par l'API (2026-12-13)
 - L'export PDF lit ses données par la route dédiée `GET /admin/co/export/fiches` (un seul appel, sans pagination) au
   lieu de la liste paginée : l'API journalise chaque extraction (`action=exporter format=pdf`), comme les exports

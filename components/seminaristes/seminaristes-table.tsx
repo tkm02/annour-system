@@ -14,7 +14,6 @@ import {
   Unlink,
   Users,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
@@ -57,7 +56,7 @@ import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status"
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
 import { isAdministration } from "@/lib/roles";
-import { corpsModification, santeAffichee, santeFormulaire } from "@/lib/seminariste-sante";
+import { corpsModification, santeFormulaire } from "@/lib/seminariste-sante";
 import {
   EMPTY_SEMINARISTE_FILTERS,
   TOUS,
@@ -233,24 +232,19 @@ export default function SeminaristesTable({
           age: seminarist.age,
           communeHabitation: seminarist.commune_habitation || "",
           niveauAcademique: seminarist.niveau_academique,
-          contact: seminarist.contact_seminariste,
+          contactParent: seminarist.contact_parent,
         },
+        photoUrl: seminarist.photo_url,
         // Statut réel du paiement sur la fiche (plus de « PAIEMENT VALIDE » par défaut)
         paymentStatus: seminarist.payment_status ?? "en_attente",
         dormitoryInfo: {
           dortoir: seminarist.dortoir,
           matricule: seminarist.matricule,
         },
-        healthInfo: {
-          allergie: santeAffichee(seminarist.allergie, "allergie"),
-          antecedentMedical: santeAffichee(seminarist.antecedent_medical, "antecedent_medical"),
-        },
       };
 
-      const qrData = seminarist.matricule;
-      const qrCodeUrl = await QRCode.toDataURL(qrData);
-
-      await PDFGenerator.generateRegistrationPDF(pdfData, qrCodeUrl);
+      // Reçu v2 (lot 7) : QR du matricule généré par le générateur, aucune donnée de santé imprimée
+      await PDFGenerator.generateRegistrationPDF(pdfData);
       toast.success("Reçu téléchargé");
     } catch {
       toast.error("Erreur lors du téléchargement du reçu");

@@ -50,3 +50,9 @@ export function canWriteFinance(role?: string | null): boolean {
   const value = normalizeRole(role)
   return value === "finances" || value === "super_admin"
 }
+
+/** Saisies du lot 7 (tests, conduite, séances et présences) : commission scientifique et super_admin (API : 403 sinon). */
+export function canWriteEvaluations(role?: string | null): boolean {
+  const value = normalizeRole(role)
+  return value === "scientifique" || value === "super_admin"
+}

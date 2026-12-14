@@ -24,7 +24,9 @@
 | Finances — rapports (`/finance/rapports`) | finances | `/finances/rapports` + PDF client | — | partiel |
 | Santé (`/sante`, `/sante/seminaristes`, `/sante/consultations`) | admin, sante | `/sante/*` | `forms.test.mjs` | partiel |
 | Scientifique (`/scientifique`) | scientifique | `/scientific/stats/scientifiques` | — | partiel |
-| Attributions (`/attributions`) | scientifique | — | — | à confirmer |
+| Évaluations et attributions (`/attributions`, lot 7) | scientifique, super_admin (saisie) ; admin (lecture) | `GET /terrain/evaluations`, `GET /terrain/effectifs`, `GET /terrain/seminaristes/{m}/historique`, `PUT …/test-entree`, `PUT …/test-sortie`, `POST …/conduite/ajustements` | `evaluations.test.mjs` | nouveau ; recette navigateur à faire |
+| Présences (`/presences`, lot 7) | scientifique, super_admin (saisie) ; admin (lecture) | `/presences/seances…` (liste, création, feuille, clôture, justification) | `evaluations.test.mjs` (CSV) | nouveau ; recette navigateur à faire |
+| Reçu d'inscription v2 (fiche séminariste, ajout) | admin, super_admin | — (QR local) | `recu.test.mjs` | nouveau ; rendu PDF à valider visuellement |
 | Notes (`/notes`) | scientifique | `/scientific/notes`, `/test-entree` | — | partiel |
 | Bulletins (`/bulletins`) | scientifique | `/scientific/bulletins` + PDF | — | partiel (1 088 l.) |
 | Formateurs (`/formateurs`) | scientifique | `/scientific/formateurs`, `/Ajouter-formateur` | — | partiel |

@@ -5,7 +5,7 @@ import type { UserRole } from "./roles"
 export type IconName =
   | "dashboard" | "users" | "badge" | "certificate" | "message" | "settings" | "finance" | "health"
   | "science" | "assign" | "file" | "wallet" | "trending-up" | "trending-down" | "report" | "teacher" | "visitor"
-  | "stethoscope" | "census" | "store"
+  | "stethoscope" | "census" | "store" | "attendance"
 
 export interface NavItem {
   name: string
@@ -38,6 +38,7 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/recensement-co", [SUPER, ADMIN]],
   ["/scientifique", [SUPER, ADMIN, SCI]],
   ["/attributions", [SUPER, ADMIN, SCI]],
+  ["/presences", [SUPER, ADMIN, SCI]],
   ["/notes", [SUPER, ADMIN, SCI]],
   ["/bulletins", [SUPER, ADMIN, SCI]],
   ["/formateurs", [SUPER, ADMIN, SCI]],
@@ -85,7 +86,8 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Stands", href: "/stands", icon: "store", section: "Accueil" },
   { name: "Avis", href: "/feedback", icon: "message", section: "Accueil" },
   { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
-  { name: "Attributions", href: "/attributions", icon: "assign", section: "Pédagogie" },
+  { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
+  { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
   { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
   { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
   { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
@@ -110,7 +112,8 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Tableau de bord", href: "/dashboard", icon: "dashboard", section: "Pilotage" },
     { name: "Séminaristes", href: "/seminaristes", icon: "users", section: "Séminaristes" },
     { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
-    { name: "Attributions", href: "/attributions", icon: "assign", section: "Pédagogie" },
+    { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
+    { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
     { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
     { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
     { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
