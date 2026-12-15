@@ -22,8 +22,8 @@ test("statuts de session : libellés connus, valeur inconnue affichée telle que
 test("actions : remboursement des paiements encaissés seulement, vérification des sessions non closes", () => {
   for (const s of ["paye", "doublon", "anomalie"]) assert.equal(estRemboursable(s), true, s);
   for (const s of ["ouvert", "echec", "expire", "rembourse"]) assert.equal(estRemboursable(s), false, s);
-  for (const s of ["ouvert", "echec", "expire"]) assert.equal(estVerifiable(s), true, s);
-  for (const s of ["paye", "rembourse", "doublon"]) assert.equal(estVerifiable(s), false, s);
+  for (const s of ["ouvert", "echec", "expire", "paye"]) assert.equal(estVerifiable(s), true, s);
+  for (const s of ["rembourse", "doublon"]) assert.equal(estVerifiable(s), false, s);
 });
 
 test("méthode de paiement d'une inscription", () => {
@@ -36,6 +36,7 @@ test("méthode de paiement d'une inscription", () => {
 
 test("écarts : libellé et action, cas inconnu conservé", () => {
   assert.match(casEcartWave("paye_chez_wave_non_confirme").action, /Vérifier/);
+  assert.match(casEcartWave("paye_non_applique").action, /Vérifier/);
   assert.deepEqual(casEcartWave("nouveau_cas"), { label: "nouveau_cas", action: "" });
   assert.equal(tonEcart(0), "success");
   assert.equal(tonEcart(-300), "warning");

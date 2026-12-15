@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Corrigé — paiements (revue du 2026-12-15, lot A)
+- Validation manuelle : choix du mode réellement encaissé (repris en Finance) ; en espèces, plus d'ID de transaction
+  exigé. Compte Wave : « Vérifier » aussi sur une session payée (termine une confirmation interrompue), nouvel écart
+  « Payé, inscription ou stand pas à jour ».
+
 ### Ajouté — paiement Wave en ligne (2026-12-14)
 - Page **Compte Wave** (`/finance/wave`, finances et super_admin) : solde réel du compte Wave Business (historique
   des lectures), import du relevé (31 jours au plus), comparaisons solde Wave / solde comptable, relevé / Finance

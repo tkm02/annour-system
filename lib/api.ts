@@ -1578,6 +1578,8 @@ export interface PaymentDetail {
 
 export interface PaymentDecision {
   decision: "verifie" | "rejete";
+  /** Mode réellement encaissé, repris dans l'entrée Finance ; en espèces, aucun ID de transaction */
+  mode_paiement?: string;
   transaction_id?: string;
   motif: string;
 }

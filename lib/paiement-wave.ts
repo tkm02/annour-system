@@ -29,9 +29,10 @@ export const statutSessionWave = (statut: string | null | undefined): Libelle =>
 export const estRemboursable = (statut: string | null | undefined) =>
   statut === "paye" || statut === "doublon" || statut === "anomalie"
 
-/** « Vérifier chez Wave » a un sens tant que la session n'est pas définitivement close. */
+/** « Vérifier chez Wave » : session pas définitivement close, ou payée (termine une confirmation interrompue ; sans
+ * effet si tout est déjà enregistré). */
 export const estVerifiable = (statut: string | null | undefined) =>
-  statut === "ouvert" || statut === "echec" || statut === "expire"
+  statut === "ouvert" || statut === "echec" || statut === "expire" || statut === "paye"
 
 /** Méthode de paiement d'une inscription (registrations.payment_method). */
 export function methodePaiement(methode: string | null | undefined): string {
@@ -62,6 +63,10 @@ export const CAS_ECART_WAVE: Record<string, { label: string; action: string }> =
   paye_chez_wave_non_confirme: {
     label: "Payé chez Wave, non confirmé",
     action: "Notification Wave manquée : utiliser « Vérifier » sur la session.",
+  },
+  paye_non_applique: {
+    label: "Payé, inscription ou stand pas à jour",
+    action: "Confirmation interrompue : utiliser « Vérifier » sur la session pour la terminer.",
   },
   inconnu_en_base: {
     label: "Encaissement inconnu",

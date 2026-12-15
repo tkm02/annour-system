@@ -25,7 +25,7 @@ import {
   ApiError, paymentsApi, type PaiementListItem, type PaymentDecision, type PaymentDetail,
 } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
-import { MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
+import { ESPECES, MODES_PAIEMENT, MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
 import { formatDate } from "@/lib/format"
 import { methodePaiement } from "@/lib/paiement-wave"
@@ -46,6 +46,7 @@ const STATUT_OPTIONS = [
 function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () => void }) {
   const [decision, setDecision] = useState<"verifie" | "rejete">("verifie")
   const [transactionId, setTransactionId] = useState(detail.transaction_id ?? "")
+  const [mode, setMode] = useState("Wave")
   const [motif, setMotif] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -54,7 +55,8 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
   const payload: PaymentDecision = {
     decision,
     motif: motif.trim(),
-    ...(decision === "verifie" ? { transaction_id: transactionId.trim() } : {}),
+    ...(decision === "verifie" ? { mode_paiement: mode } : {}),
+    ...(decision === "verifie" && mode !== ESPECES ? { transaction_id: transactionId.trim() } : {}),
   }
 
   const askConfirmation = (event: React.FormEvent) => {
@@ -94,16 +96,29 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
         </div>
       </RadioGroup>
       {decision === "verifie" && (
-        <div className="space-y-2">
-          <Label htmlFor="decision-transaction">ID de transaction Wave (contrôlé sur le relevé) *</Label>
-          <Input id="decision-transaction" value={transactionId} maxLength={100}
-            onChange={(e) => setTransactionId(e.target.value)} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="decision-mode">Mode de paiement encaissé *</Label>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger id="decision-mode" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MODES_PAIEMENT.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {mode !== ESPECES && (
+            <div className="space-y-2">
+              <Label htmlFor="decision-transaction">ID de transaction (contrôlé sur le relevé) *</Label>
+              <Input id="decision-transaction" value={transactionId} maxLength={100}
+                onChange={(e) => setTransactionId(e.target.value)} />
+            </div>
+          )}
         </div>
       )}
       <div className="space-y-2">
         <Label htmlFor="decision-motif">Motif *</Label>
         <Textarea id="decision-motif" value={motif} maxLength={MOTIF_MAX} rows={3}
-          placeholder="Ex. Relevé Wave contrôlé le 27/10" onChange={(e) => setMotif(e.target.value)} />
+          placeholder={mode === ESPECES ? "Ex. Espèces reçues au bureau le 27/10" : "Ex. Relevé contrôlé le 27/10"} onChange={(e) => setMotif(e.target.value)} />
         <p className="text-xs text-muted-foreground">{motif.trim().length}/{MOTIF_MAX}</p>
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
@@ -121,7 +136,7 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
             </AlertDialogTitle>
             <AlertDialogDescription>
               {decision === "verifie"
-                ? `Inscription ${detail.matricule}, transaction ${payload.transaction_id}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
+                ? `Inscription ${detail.matricule}, ${payload.transaction_id ? `${mode}, transaction ${payload.transaction_id}` : "règlement en espèces"}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
                 : `Inscription ${detail.matricule}. Le rejet sera tracé avec votre motif.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
