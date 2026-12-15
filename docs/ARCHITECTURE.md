@@ -19,7 +19,7 @@ components/
 ├── access/ dashboard/ finance/ health/ scientific/ seminaristes/   # composants métier
 └── ui/                    # primitives shadcn/ui (Radix)
 contexts/auth-context.tsx  # état de session (token + utilisateur en localStorage)
-hooks/                     # use-mobile, use-toast
+hooks/                     # listes, données distantes, blocage des documents
 lib/
 ├── api.ts                 # client API unique : base URL, en-tête Bearer, erreurs, 401 → déconnexion, modules par domaine
 ├── roles.ts navigation.ts # rôles (alignés sur le backend) et menus par rôle
