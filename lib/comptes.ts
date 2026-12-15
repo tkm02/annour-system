@@ -84,14 +84,24 @@ export const LIBELLES_EVENEMENTS: Record<string, string> = {
   email_echec: "Échec d'envoi de l'email",
   compte_genere: "Compte généré (recensement CO)",
   compte_cree: "Compte créé",
+  role_modifie: "Rôle modifié",
+  email_modifie: "Email modifié",
+  mot_de_passe_admin: "Mot de passe défini par un super administrateur",
+  compte_active: "Compte réactivé",
+  compte_desactive: "Compte désactivé",
+  compte_modifie: "Compte modifié",
+  sessions_fermees: "Sessions fermées",
 }
 
 export type TonEvenement = "success" | "danger" | "warning" | "info" | "neutral"
 
 export function tonEvenement(type: string): TonEvenement {
-  if (type === "login_ok" || type === "activation" || type === "reset_ok") return "success"
+  if (type === "login_ok" || type === "activation" || type === "reset_ok" || type === "compte_active") return "success"
   if (type === "login_echec" || type === "login_bloque" || type === "email_echec") return "danger"
-  if (type === "login_inactif") return "warning"
+  // Changements de droits ou d'accès faits par un super administrateur : à repérer dans le journal
+  if (["login_inactif", "role_modifie", "email_modifie", "mot_de_passe_admin", "compte_desactive"].includes(type)) {
+    return "warning"
+  }
   if (type === "lien_envoye" || type === "lien_renvoye" || type === "reset_demande") return "info"
   return "neutral"
 }

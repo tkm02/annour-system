@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — inscriptions et comptes (revue du 2026-12-15, lot B, à déployer après l'API)
+- Formulaire public `/inscription` : jeton anti-robot (`lib/jeton-formulaire.ts`, renouvelé une fois s'il est refusé)
+  et champ piège. Séminaristes : « Copier le lien de paiement » pour une inscription non payée (admin, super_admin).
+- Journal des comptes : libellés des changements de rôle, d'email, de mot de passe, d'état et des sessions fermées.
+
 ### Corrigé — paiements (revue du 2026-12-15, lot A)
 - Validation manuelle : choix du mode réellement encaissé (repris en Finance) ; en espèces, plus d'ID de transaction
   exigé. Compte Wave : « Vérifier » aussi sur une session payée (termine une confirmation interrompue), nouvel écart
