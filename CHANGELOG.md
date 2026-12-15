@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
+- En-têtes HTTP sur toutes les pages (`lib/entetes-securite.mjs`) : Content-Security-Policy en production (aucun
+  script d'un autre domaine, API limitée à `NEXT_PUBLIC_API_URL`), `nosniff`, anti-cadre, Referrer-Policy,
+  Permissions-Policy ; `X-Powered-By` retiré. `dompurify` mis à jour (alerte élevée).
+
 ### Sécurité — inscriptions et comptes (revue du 2026-12-15, lot B, à déployer après l'API)
 - Formulaire public `/inscription` : jeton anti-robot (`lib/jeton-formulaire.ts`, renouvelé une fois s'il est refusé)
   et champ piège. Séminaristes : « Copier le lien de paiement » pour une inscription non payée (admin, super_admin).
