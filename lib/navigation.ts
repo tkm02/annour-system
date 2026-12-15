@@ -43,6 +43,8 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/bulletins", [SUPER, ADMIN, SCI]],
   ["/formateurs", [SUPER, ADMIN, SCI]],
   ["/sante", [SUPER, ADMIN, SANTE]],
+  // Compte Wave (solde, relevé, rapprochement) : API réservée aux finances et au super_admin (2026-12-14)
+  ["/finance/wave", [SUPER, FIN]],
   ["/finance", [SUPER, ADMIN, FIN]],
 ]
 
@@ -102,9 +104,17 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
 ]
 
+const NAV_WAVE: NavItem = { name: "Compte Wave", href: "/finance/wave", icon: "wallet", section: "Finances" }
+
+/** Insère des entrées après celle de `href` (garde les sections contiguës). */
+const insererApres = (items: NavItem[], href: string, ajouts: NavItem[]) => {
+  const index = items.findIndex((item) => item.href === href)
+  return [...items.slice(0, index + 1), ...ajouts, ...items.slice(index + 1)]
+}
+
 export const NAVIGATION: Record<UserRole, NavItem[]> = {
   super_admin: [
-    ...NAV_ADMINISTRATION,
+    ...insererApres(NAV_ADMINISTRATION, "/finance/paiements", [NAV_WAVE]),
     { name: "Gérer les accès", href: "/acces", icon: "settings", section: "Administration" },
   ],
   admin: NAV_ADMINISTRATION,
@@ -123,6 +133,7 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Entrées", href: "/finance/entrees", icon: "trending-up", section: "Finances" },
     { name: "Sorties", href: "/finance/sorties", icon: "trending-down", section: "Finances" },
     { name: "Paiements", href: "/finance/paiements", icon: "wallet", section: "Finances" },
+    NAV_WAVE,
     { name: "Rapports", href: "/finance/rapports", icon: "report", section: "Finances" },
   ],
   sante: [

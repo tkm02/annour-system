@@ -13,7 +13,6 @@ const valid = {
   nom: " Fictif ", prenom: "Test", dateNaissance: "2007-03-15", sexe: "M",
   communeHabitation: "Cocody", niveauAcademique: "Licence 1",
   contactParent: "01 02 03 04 05", dortoirId: "NASSR", dortoirNom: "Nassr – Victoire",
-  transactionId: " TX-FICTIF-1 ",
 };
 
 test("âge révolu, anniversaire non encore passé et date invalide", () => {
@@ -32,7 +31,7 @@ test("champs obligatoires, âge minimum, commune « Autre » et contact invalide
   const errors = validateRegistrationForm({
     ...EMPTY_REGISTRATION_FORM, dateNaissance: "2023-01-01", communeHabitation: "Autre", contactParent: "abc",
   }, TODAY);
-  for (const field of ["nom", "prenom", "sexe", "niveauAcademique", "dortoirId", "transactionId", "communeAutre"]) {
+  for (const field of ["nom", "prenom", "sexe", "niveauAcademique", "dortoirId", "communeAutre"]) {
     assert.ok(errors[field], field);
   }
   assert.match(errors.dateNaissance, /minimum : 5 ans/);
@@ -45,7 +44,7 @@ test("date future refusée", () => {
 });
 
 test("corps envoyé : noms du serveur, valeurs nettoyées, valeurs médicales par défaut", () => {
-  const body = buildRegistrationPayload(valid, 6000, TODAY);
+  const body = buildRegistrationPayload(valid, TODAY);
   assert.deepEqual(body, {
     personalInfo: {
       nom: "Fictif", prenom: "Test", sexe: "M", age: "19", communeHabitation: "Cocody", communeAutre: "",
@@ -54,13 +53,14 @@ test("corps envoyé : noms du serveur, valeurs nettoyées, valeurs médicales pa
     },
     dormitoryInfo: { dortoir: "Nassr – Victoire", dortoirId: "NASSR" },
     healthInfo: { allergie: "RAS", antecedentMedical: "Néant" },
-    paymentInfo: { transactionId: "TX-FICTIF-1", amount: 6000 },
   });
-  assert.equal("expected_amount" in body.paymentInfo, false);
+  // Paiement Wave (2026-12-14) : plus d'ID de transaction ni de montant envoyés, le serveur fixe le tarif
+  assert.equal("paymentInfo" in body, false);
+  assert.equal("transactionId" in EMPTY_REGISTRATION_FORM, false);
 });
 
 test("commune « Autre » : la commune précisée est enregistrée", () => {
-  const body = buildRegistrationPayload({ ...valid, communeHabitation: "Autre", communeAutre: " Tiassalé " }, 0, TODAY);
+  const body = buildRegistrationPayload({ ...valid, communeHabitation: "Autre", communeAutre: " Tiassalé " }, TODAY);
   assert.equal(body.personalInfo.communeHabitation, "Tiassalé");
   assert.equal(body.personalInfo.communeAutre, "Tiassalé");
 });
@@ -73,6 +73,7 @@ test("erreurs 422 du serveur rattachées aux champs du formulaire", () => {
     personalInfo: "moins de 5 ans",
     "inconnu.champ": "x",
   }), {
-    nom: "trop long", transactionId: "obligatoire", dortoirId: "obligatoire", _form: "moins de 5 ans ; x",
+    // paymentInfo.transactionId n'est plus un champ du formulaire : rattaché au message général
+    nom: "trop long", dortoirId: "obligatoire", _form: "obligatoire ; moins de 5 ans ; x",
   });
 });

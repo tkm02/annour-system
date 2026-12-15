@@ -9,7 +9,7 @@ export default function PaiementsPage() {
     <DashboardLayout>
       <PageHeader
         title="Paiements"
-        description="Validation manuelle des reçus illisibles ou contrôlés sur le relevé Wave."
+        description="Paiements des inscriptions : en ligne avec Wave (confirmés automatiquement) ; validation manuelle pour les cas exceptionnels (espèces, paiement contrôlé sur le relevé)."
       />
       <PaymentsManager />
     </DashboardLayout>

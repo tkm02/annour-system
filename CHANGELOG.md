@@ -4,6 +4,25 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — paiement Wave en ligne (2026-12-14)
+- Page **Compte Wave** (`/finance/wave`, finances et super_admin) : solde réel du compte Wave Business (historique
+  des lectures), import du relevé (31 jours au plus), comparaisons solde Wave / solde comptable, relevé / Finance
+  (mode Wave), attendu / encaissé (inscriptions et stands), frais Wave, rapprochement sessions ↔ relevé avec action
+  attendue par écart ; sessions de paiement avec « Vérifier » (notification Wave manquée) et « Rembourser »
+  (super_admin, motif obligatoire). Carte du solde sur le tableau de bord Finance, nouvelle source « Stands ».
+- Stands (paiement à l'envoi, avant validation) : colonne et filtre « Paiement » (payé, non payé, à rembourser ;
+  export compris), compteurs « À valider (payées) », « À rembourser » et montant encaissé ; « Valider » grisé tant que
+  la demande n'est pas payée ; refus d'une demande payée possible, elle passe « Payé — à rembourser » ; « Copier le
+  lien de paiement » pour une demande non payée et non refusée.
+- Compte Wave : carte « Stands refusés à rembourser » dans les comparaisons, avec « Rembourser » (super_admin).
+- Paiements : colonne « Méthode » (Wave en ligne, reçu, validation manuelle), statut « Remboursé ».
+
+### Modifié — ajout d'un séminariste sans reçu (2026-12-14)
+- Plus d'ID de transaction ni de capture du reçu : l'inscription est enregistrée puis le paiement Wave est lancé
+  (onglet Wave, code QR) ; l'écran passe à « validé » seulement quand l'API confirme le paiement. Paiement en
+  espèces : validation par la commission Finances (Finances › Paiements).
+- Retirés : `registrationsApi.submitReceipt`, `lib/receipt-image.ts` et son test.
+
 ### Ajouté — lot 7 : évaluations 8.0, présences et reçu v2 (2026-12-14)
 - Page **Évaluations et attributions** (`/attributions`, menu « Évaluations ») : tableau `GET /terrain/evaluations`
   (test d'entrée, Coran, conduite calculée, test de sortie, moyenne et mention), indicateurs `GET /terrain/effectifs`,

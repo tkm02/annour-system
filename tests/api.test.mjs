@@ -23,7 +23,10 @@ globalThis.fetch = async (url, init) => {
   return new Response(body, { status: nextStatus, headers: nextHeaders });
 };
 
-const { apiRequest, buildApiError, registrationsApi, resolveApiBaseUrl, MISSING_API_URL_MESSAGE } = await import("../lib/api.ts");
+const {
+  apiRequest, buildApiError, paiementWaveApi, registrationsApi, resolveApiBaseUrl, standsApi, waveFinanceApi,
+  MISSING_API_URL_MESSAGE,
+} = await import("../lib/api.ts");
 
 beforeEach(() => {
   store.clear();
@@ -183,7 +186,7 @@ test("serveur injoignable : ApiError statut 0", async () => {
 // ---------------------------------------------------------------------------
 
 test("création : POST /registrations en JSON", async () => {
-  nextBody = '{"matricule":"ANNOUR26-NASSR-001","payment_status":"en_attente","verification_token":"jeton-fictif"}';
+  nextBody = '{"matricule":"ANNOUR26-NASSR-001","payment_status":"en_attente","jeton_paiement":"jeton-fictif"}';
   const payload = { personalInfo: { nom: "Fictif" } };
   const created = await registrationsApi.create(payload);
   assert.equal(created.matricule, "ANNOUR26-NASSR-001");
@@ -192,17 +195,45 @@ test("création : POST /registrations en JSON", async () => {
   assert.deepEqual(JSON.parse(calls[0].body), payload);
 });
 
-test("reçu : multipart token + file, matricule encodé, jeton jamais stocké", async () => {
-  nextBody = '{"matricule":"M/1","statut":"rejete","message":"Montant invalide"}';
-  const file = new Blob(["image"], { type: "image/png" });
-  const result = await registrationsApi.submitReceipt("M/1", "jeton-fictif", file, "recu.png");
-  assert.equal(result.statut, "rejete");
-  assert.match(calls[0].url, /\/registrations\/M%2F1\/receipt$/);
-  assert.ok(calls[0].body instanceof FormData);
-  assert.equal(calls[0].body.get("token"), "jeton-fictif");
-  assert.equal(calls[0].body.get("file").name, "recu.png");
-  assert.equal(calls[0].headers["content-type"], undefined); // frontière multipart fixée par le navigateur
-  assert.equal([...store.values()].some((v) => v.includes("jeton-fictif")), false);
+test("reçu : l'envoi de capture n'existe plus (paiement Wave, 2026-12-14)", () => {
+  assert.equal("submitReceipt" in registrationsApi, false);
+});
+
+test("paiement Wave : session et statut par le jeton, jamais stocké", async () => {
+  nextBody = '{"statut":"ouvert","objet":"inscription","reference":"M1","montant":6000,"wave_launch_url":"https://pay.wave.com/c/x","expire_at":null}';
+  const session = await paiementWaveApi.creerSession("jeton+fictif");
+  assert.equal(session.wave_launch_url, "https://pay.wave.com/c/x");
+  assert.equal(calls[0].method, "POST");
+  assert.match(calls[0].url, /\/paiements\/wave\/sessions$/);
+  assert.deepEqual(JSON.parse(calls[0].body), { jeton_paiement: "jeton+fictif" });
+  nextBody = '{"objet":"inscription","reference":"M1","montant":6000,"statut":"paye","message":null}';
+  const statut = await paiementWaveApi.statut("jeton+fictif");
+  assert.equal(statut.statut, "paye");
+  assert.match(calls[1].url, /\/paiements\/wave\/statut\?jeton=jeton%2Bfictif$/);
+  assert.equal([...store.values()].some((v) => v.includes("jeton")), false);
+});
+
+test("compte Wave : routes finances, période, pagination et remboursement", async () => {
+  nextBody = "{}";
+  await waveFinanceApi.solde();
+  await waveFinanceApi.solde(true);
+  await waveFinanceApi.importerReleve("2026-12-01", "2026-12-07");
+  await waveFinanceApi.comparaison();
+  nextBody = '{"total":0,"data":[]}';
+  await waveFinanceApi.sessions({ statut: "paye", objet: "stand", page: 3, limit: 20 });
+  nextBody = "{}";
+  await waveFinanceApi.verifier("abc/1");
+  await waveFinanceApi.rembourser("abc", "Double paiement fictif");
+  await standsApi.lienPaiement("id/1");
+  assert.match(calls[0].url, /\/finances\/wave\/solde$/);
+  assert.match(calls[1].url, /\/finances\/wave\/solde\?forcer=true$/);
+  assert.deepEqual(JSON.parse(calls[2].body), { du: "2026-12-01", au: "2026-12-07" });
+  assert.match(calls[3].url, /\/finances\/wave\/comparaison$/);
+  assert.match(calls[4].url, /\/finances\/wave\/sessions\?statut=paye&objet=stand&skip=40&limit=20$/);
+  assert.match(calls[5].url, /\/finances\/wave\/sessions\/abc%2F1\/verifier$/);
+  assert.equal(calls[5].method, "POST");
+  assert.deepEqual(JSON.parse(calls[6].body), { motif: "Double paiement fictif" });
+  assert.match(calls[7].url, /\/admin\/stands\/id%2F1\/lien-paiement$/);
 });
 
 test("dortoirs et état des inscriptions : routes publiques attendues", async () => {

@@ -488,7 +488,7 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/scientific/seminaristes", "/scientific/notes", "/scientific/bulletins", "/scientific/stats/scientifiques",
   "/sante/consultations", "/sante/statistiques",
   "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
-  "/finances/paiements", "/finances/sync/status",
+  "/finances/paiements", "/finances/sync/status", "/finances/wave/comparaison",
   "/terrain/evaluations", "/terrain/effectifs", "/presences/seances",
 ]);
 
@@ -611,8 +611,7 @@ export interface RegistrationPayload {
   };
   dormitoryInfo: { dortoir: string; dortoirId: string };
   healthInfo: { allergie: string; antecedentMedical: string };
-  // amount est ignoré par le serveur (tarif fixé côté serveur) mais reste requis par le schéma
-  paymentInfo: { transactionId: string; amount: number };
+  // Plus de paymentInfo (2026-12-14) : le paiement se fait en ligne avec Wave après la création
 }
 
 export interface RegistrationCreated {
@@ -628,17 +627,153 @@ export interface RegistrationCreated {
   allergie?: string | null;
   antecedent_medical?: string | null;
   payment_status: string;
-  /** Jeton d'envoi du reçu : à garder en mémoire uniquement (jamais journalisé ni stocké) */
-  verification_token: string;
+  /** Jeton de paiement Wave (7 jours) : en mémoire uniquement, jamais journalisé ni stocké ; il ne permet que de
+   * payer et de lire le statut du paiement de cette inscription */
+  jeton_paiement: string;
 }
 
-export type ReceiptStatus = "verifie" | "rejete" | "erreur" | "en_attente";
+// ✅ PAIEMENT WAVE (2026-12-14) — contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md
+/** POST /paiements/wave/sessions : "ouvert" → payer sur wave_launch_url ; "paye" → déjà payé */
+export interface SessionWave {
+  statut: "ouvert" | "paye" | string;
+  objet: "inscription" | "stand" | string;
+  reference: string;
+  montant: number;
+  wave_launch_url: string | null;
+  expire_at: string | null;
+}
 
-export interface ReceiptResult {
-  matricule: string;
-  statut: ReceiptStatus | string;
+/** GET /paiements/wave/statut : seul "paye" signifie un paiement confirmé par le serveur */
+export interface StatutPaiementWave {
+  objet: "inscription" | "stand" | string;
+  reference: string;
+  montant: number;
+  statut: "paye" | "en_attente" | "echec" | "expire" | "aucun" | string;
   message: string | null;
 }
+
+export const paiementWaveApi = {
+  creerSession: (jetonPaiement: string) =>
+    apiRequest<SessionWave>("/paiements/wave/sessions", {
+      method: "POST",
+      body: JSON.stringify({ jeton_paiement: jetonPaiement }),
+    }),
+  statut: (jetonPaiement: string) =>
+    apiRequest<StatutPaiementWave>(`/paiements/wave/statut${toQuery({ jeton: jetonPaiement })}`),
+};
+
+export type StatutSessionWave = "ouvert" | "paye" | "echec" | "expire" | "rembourse" | "doublon" | "anomalie";
+
+export interface SessionWaveFinance {
+  id: string;
+  objet: "inscription" | "stand";
+  reference: string;
+  montant: number;
+  statut: StatutSessionWave | string;
+  session_id: string;
+  transaction_id: string | null;
+  erreur: string | null;
+  created_at: string;
+  paye_at: string | null;
+  expire_at: string | null;
+  rembourse_par: string | null;
+  rembourse_at: string | null;
+}
+
+export interface SoldeWave {
+  montant: number;
+  devise: string;
+  consulte_at: string;
+  source: "wave" | "cache";
+  historique: { montant: number; consulte_at: string }[];
+  /** Simulateur (testbed) : jamais un vrai solde */
+  simulation: boolean;
+}
+
+export interface ImportReleveWave {
+  du: string;
+  au: string;
+  nouvelles: number;
+  mises_a_jour: number;
+}
+
+export type CasEcartWave =
+  | "montant_different" | "absent_du_releve" | "paye_chez_wave_non_confirme" | "inconnu_en_base" | "doublon" | "anomalie";
+
+export interface EcartWave {
+  cas: CasEcartWave | string;
+  paiement_id: string | null;
+  objet: string | null;
+  reference: string | null;
+  session_id: string | null;
+  statut: string | null;
+  montant_base: number | null;
+  montant_wave: number | null;
+  transaction_id: string | null;
+  date: string | null;
+}
+
+export interface AttenduWave {
+  nombre: number;
+  payees?: number;
+  payes?: number;
+  attendu: number;
+  encaisse: number;
+  reste: number;
+}
+
+export interface ComparaisonWave {
+  edition: string;
+  periode: { debut: string; fin: string | null };
+  solde_wave: { montant: number; consulte_at: string } | null;
+  solde_comptable: number;
+  ecart_solde: number | null;
+  comptabilite_wave: { entrees: number; sorties: number; par_categorie: Record<string, number> };
+  releve: {
+    operations: number;
+    jours_importes: number;
+    premier_jour: string | null;
+    dernier_jour: string | null;
+    entrees_brutes: number;
+    frais: number;
+    entrees_nettes: number;
+    sorties: number;
+    variation: number;
+    par_type: Record<string, { nombre: number; montant: number; frais: number }>;
+    dernier_solde_releve: number | null;
+  };
+  ecart_releve_compta: number;
+  attendu: { inscriptions: AttenduWave; stands: AttenduWave };
+  rapprochement: { sessions: number; rapproches: number; ecarts: EcartWave[] };
+  controle_recus: { total: number; trouves: number; introuvables: string[]; fiable: boolean };
+  /** Réservations de stand refusées après paiement : à rembourser par le super_admin */
+  stands_a_rembourser?: {
+    reference: string; entreprise: string; montant: number | null; paiement_id: string | null; montant_paye: number | null;
+  }[];
+  categorie_stand: string;
+}
+
+/** Back-office Wave : finances et super_admin (remboursement : super_admin seul) ; l'API applique les droits */
+export const waveFinanceApi = {
+  solde: (forcer = false) => apiRequest<SoldeWave>(`/finances/wave/solde${toQuery({ forcer: forcer || undefined })}`),
+  importerReleve: (du: string, au: string) =>
+    apiRequest<ImportReleveWave>("/finances/wave/releve/import", { method: "POST", body: JSON.stringify({ du, au }) }),
+  comparaison: () => apiRequest<ComparaisonWave>("/finances/wave/comparaison"),
+  sessions: (filtres: { statut?: string; objet?: string; reference?: string; page?: number; limit?: number } = {}) => {
+    const limit = filtres.limit ?? 20;
+    const skip = ((filtres.page ?? 1) - 1) * limit;
+    return apiRequest<{ total: number; data: SessionWaveFinance[] }>(
+      `/finances/wave/sessions${toQuery({ statut: filtres.statut, objet: filtres.objet, reference: filtres.reference, skip, limit })}`
+    );
+  },
+  verifier: (id: string) =>
+    apiRequest<SessionWaveFinance>(`/finances/wave/sessions/${encodeURIComponent(id)}/verifier`, { method: "POST" }),
+  rembourser: (id: string, motif: string) =>
+    apiRequest<SessionWaveFinance>(
+      `/finances/wave/sessions/${encodeURIComponent(id)}/rembourser`,
+      { method: "POST", body: JSON.stringify({ motif }) }
+    ),
+};
 
 export interface RegistrationsStatus {
   open: boolean;
@@ -656,17 +791,6 @@ export const registrationsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-
-  /** Envoi (ou renvoi) du reçu pour une inscription déjà créée : ne recrée jamais l'inscription. */
-  submitReceipt: (matricule: string, token: string, file: Blob, filename = "recu.jpg") => {
-    const form = new FormData();
-    form.append("token", token);
-    form.append("file", file, filename);
-    return apiRequest<ReceiptResult>(`/registrations/${encodeURIComponent(matricule)}/receipt`, {
-      method: "POST",
-      body: form,
-    });
-  },
 };
 
 // ✅ SCIENTIFIC API - UNIFIÉ
@@ -1343,6 +1467,11 @@ export interface ReservationStand {
   decision_par: string | null;
   decision_at: string | null;
   created_at: string;
+  /** Paiement Wave à l'envoi du formulaire (2026-12-14) : null (ancienne demande) ou "non_paye" = non payé ;
+   * "a_rembourser" = refusée après paiement (remboursement super_admin) ; "rembourse" après remboursement */
+  statut_paiement: "non_paye" | "paye" | "a_rembourser" | "rembourse" | null;
+  paye_at: string | null;
+  transaction_id: string | null;
 }
 
 export interface FiltresStands {
@@ -1351,6 +1480,7 @@ export interface FiltresStands {
   /** Chaque mot dans les exposants, l'enseigne, le téléphone, la référence ou le numéro de stand */
   q?: string;
   offre?: "petit" | "grand";
+  paiement?: "paye" | "non_paye" | "a_rembourser";
 }
 
 export const standsApi = {
@@ -1378,6 +1508,10 @@ export const standsApi = {
     }),
   exporter: (params: FiltresStands & { format?: "xlsx" | "csv" } = {}) =>
     apiBlob(`/admin/stands/export${toQuery({ ...params })}`),
+  /** Lien personnel de paiement Wave d'une demande non payée et non refusée (paiement non abouti à l'envoi du
+   * formulaire), à renvoyer à l'exposant ; 503 si Wave désactivé */
+  lienPaiement: (id: string) =>
+    apiRequest<{ reference: string; lien: string }>(`/admin/stands/${encodeURIComponent(id)}/lien-paiement`),
 };
 
 // ✅ BULLETINS (F-A4) : liste paginée et recalcul
@@ -1402,7 +1536,7 @@ export const bulletinsApi = {
 };
 
 // ✅ PAIEMENTS DES INSCRIPTIONS (F-F6, rôles finances et admin)
-export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed";
+export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed" | "rembourse";
 
 export interface PaiementListItem {
   matricule: string;
@@ -1414,6 +1548,8 @@ export interface PaiementListItem {
   transaction_id: string | null;
   payment_status: PaymentStatus | string;
   payment_message: string | null;
+  /** "wave" (paiement en ligne), "ocr" / "manuel" (anciens reçus, validation Finances) ; null si non payé */
+  payment_method?: string | null;
   registration_date: string;
 }
 
@@ -1506,6 +1642,8 @@ export interface DashboardFinance {
   inscriptions: CountAmount;
   dons: CountAmount;
   ventes: CountAmount;
+  /** Réservations de stand payées en ligne (catégorie « Stand ») ; absent d'une API antérieure */
+  stands?: CountAmount;
   autres_entrees: CountAmount;
   sorties: CountAmount;
   total_entrees: number;
@@ -1795,6 +1933,8 @@ export default {
   visiteursApi,
   formateursApi,
   standsApi,
+  paiementWaveApi,
+  waveFinanceApi,
   bulletinsApi,
   paymentsApi,
   financeApi,

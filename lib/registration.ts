@@ -20,7 +20,6 @@ export interface RegistrationFormValues {
   dortoirNom: string
   allergie: string
   antecedentMedical: string
-  transactionId: string
 }
 
 export const EMPTY_REGISTRATION_FORM: RegistrationFormValues = {
@@ -37,7 +36,6 @@ export const EMPTY_REGISTRATION_FORM: RegistrationFormValues = {
   dortoirNom: "",
   allergie: "",
   antecedentMedical: "",
-  transactionId: "",
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -75,13 +73,12 @@ export function validateRegistrationForm(values: RegistrationFormValues, today: 
     ["communeHabitation", "Commune obligatoire"],
     ["niveauAcademique", "Niveau académique obligatoire"],
     ["dortoirId", "Dortoir obligatoire"],
-    ["transactionId", "ID de transaction Wave obligatoire"],
   ]
   for (const [field, message] of required) {
     if (!String(values[field] ?? "").trim()) errors[field] = message
   }
 
-  for (const field of ["nom", "prenom", "communeAutre", "transactionId"] as const) {
+  for (const field of ["nom", "prenom", "communeAutre"] as const) {
     if (values[field].trim().length > 100) errors[field] = "100 caractères maximum"
   }
   for (const field of ["allergie", "antecedentMedical"] as const) {
@@ -107,9 +104,9 @@ export function validateRegistrationForm(values: RegistrationFormValues, today: 
   return errors
 }
 
-/** Corps de POST /registrations (noms de champs du serveur). */
-// fee : tarif affiché par GET /registrations/status (informatif, le serveur applique toujours son propre tarif)
-export function buildRegistrationPayload(values: RegistrationFormValues, fee = 0, today: Date = new Date()): RegistrationPayload {
+/** Corps de POST /registrations (noms de champs du serveur). Plus de paymentInfo (2026-12-14) : le paiement se fait
+ * en ligne avec Wave après la création, au tarif fixé par le serveur. */
+export function buildRegistrationPayload(values: RegistrationFormValues, today: Date = new Date()): RegistrationPayload {
   const age = computeAge(values.dateNaissance, today)
   const autre = values.communeHabitation === COMMUNE_AUTRE ? values.communeAutre.trim() : ""
   return {
@@ -131,12 +128,11 @@ export function buildRegistrationPayload(values: RegistrationFormValues, fee = 0
       allergie: values.allergie.trim() || "RAS",
       antecedentMedical: values.antecedentMedical.trim() || "Néant",
     },
-    paymentInfo: { transactionId: values.transactionId.trim(), amount: fee },
   }
 }
 
 /**
- * Erreurs 422 du serveur (clé "personalInfo.nom", "paymentInfo.transactionId"...) → champs du formulaire.
+ * Erreurs 422 du serveur (clé "personalInfo.nom", "dormitoryInfo.dortoir"...) → champs du formulaire.
  * Une erreur sur un bloc entier (ex. "personalInfo", règle métier) est rattachée à "_form".
  */
 export function mapServerFieldErrors(serverErrors: FieldErrors): FieldErrors {
