@@ -26,7 +26,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/auth-context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { normalizeRole } from "@/lib/roles";
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection";
 import { countLabel, matchesSearch } from "@/lib/table";
 import { coApi, MembreCO, scientificApi, Seminariste } from "@/lib/api";
@@ -92,7 +94,9 @@ export default function BadgeGenerationPage() {
     statut: "",
   });
 
-  // ✅ STATE MEMBRES CO
+  // Membres CO 2025 : édition passée, réservée au super_admin (l'API refuse les autres rôles)
+  const { user } = useAuth();
+  const superAdmin = normalizeRole(user?.role) === "super_admin";
   const [membresCO, setMembresCO] = useState<MembreCO[]>([]);
   const [loadingCO, setLoadingCO] = useState(false);
   const [loadErrorCO, setLoadErrorCO] = useState<string | null>(null);
@@ -144,8 +148,11 @@ export default function BadgeGenerationPage() {
 
   useEffect(() => {
     fetchSeminaristes();
-    fetchMembresCO();
   }, []);
+
+  useEffect(() => {
+    if (superAdmin) fetchMembresCO();
+  }, [superAdmin]);
 
   // ✅ Génération QR Code pour preview CO
   useEffect(() => {
@@ -1807,17 +1814,19 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
     <DashboardLayout>
       <PageHeader
         title="Badges — anciens modèles"
-        description="Anciens gabarits (A4 paysage, un badge par page), conservés pendant la recette des nouveaux badges. Les membres du CO viennent ici de l'archive 2025."
+        description={`Anciens gabarits (A4 paysage, un badge par page), conservés pendant la recette des nouveaux badges.${superAdmin ? " Les membres du CO viennent ici de l'archive 2025." : ""}`}
       />
 
       <Tabs defaultValue="seminaristes" className="gap-4">
         <TabsList className="h-auto w-full flex-wrap sm:w-fit">
           <TabsTrigger value="seminaristes">Séminaristes</TabsTrigger>
           <TabsTrigger value="staff">Comité et formateurs</TabsTrigger>
-          <TabsTrigger value="membres-co">
-            Membres CO 2025
-            {loadingCO && <Loader2 className="animate-spin" aria-hidden="true" />}
-          </TabsTrigger>
+          {superAdmin && (
+            <TabsTrigger value="membres-co">
+              Membres CO 2025
+              {loadingCO && <Loader2 className="animate-spin" aria-hidden="true" />}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="personnalise">Personnalisés</TabsTrigger>
         </TabsList>
 
@@ -1991,7 +2000,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
           </div>
         </TabsContent>
 
-        {/* Membres CO */}
+        {/* Membres CO : contenu jamais atteint sans l'onglet (super_admin) */}
         <TabsContent value="membres-co">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">

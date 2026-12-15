@@ -160,7 +160,7 @@ après connexion). Une page interdite affiche « Accès refusé » ; le serveur 
 
 | Rôle | Pages |
 |---|---|
-| `admin` | Tableau de bord, Séminaristes (+ export Excel), Badges, Certificats, Membres CO, Visiteurs, Avis, Gérer les accès, Finances, Paiements, Santé |
+| `admin` | Tableau de bord, Séminaristes (+ export Excel), Badges, Certificats, Recensement CO, Visiteurs, Avis, Gérer les accès, Finances, Paiements, Santé |
 | `scientifique` | Tableau de bord, Séminaristes, Scientifique, Attributions, Notes, Bulletins, Formateurs |
 | `finances` | `/finance` (tableau de bord), Entrées, Sorties, Paiements, Rapports |
 | `sante` | `/sante` (tableau de bord), Séminaristes (fiche médicale), Consultations |

@@ -4,6 +4,10 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — éditions passées du CO réservées au super_admin (2026-12-15)
+- Page « Membres CO 2025 (archives) », onglet correspondant des anciens badges et « Historique des éditions » d'une
+  fiche CO : affichés au super_admin seulement, comme l'API.
+
 ### Supprimé — composants inutilisés (revue du 2026-12-15, lot D)
 - 23 composants `components/ui/*` et `hooks/use-mobile.ts` jamais importés, et leurs 19 dépendances npm.
 

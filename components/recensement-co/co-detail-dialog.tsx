@@ -26,8 +26,13 @@ type Pending = "valider" | "rejeter" | "abandon" | "supprimer-email" | "retirer-
 const decisionLabel = (statut: string) =>
   statut === "validee" ? "Validée le" : statut === "rejetee" ? "Rejetée le" : "Dernière décision le"
 
-/** `onSupprimerEmail` : super_admin seulement (l'API refuse les autres rôles et les commissions avec accès). */
-function DetailView({ detail, onSupprimerEmail }: { detail: ParticipationCODetail; onSupprimerEmail?: () => void }) {
+/**
+ * `onSupprimerEmail` : super_admin seulement (l'API refuse les autres rôles et les commissions avec accès).
+ * `avecHistorique` : participations aux éditions passées, que l'API ne renvoie qu'au super_admin.
+ */
+function DetailView({ detail, onSupprimerEmail, avecHistorique }: {
+  detail: ParticipationCODetail; onSupprimerEmail?: () => void; avecHistorique: boolean
+}) {
   return (
     <div className="space-y-5">
       <section aria-labelledby="co-d-identite">
@@ -77,21 +82,23 @@ function DetailView({ detail, onSupprimerEmail }: { detail: ParticipationCODetai
           <InfoRow label="Antécédents médicaux"><span className="whitespace-pre-line">{detail.antecedents_medicaux || "Aucun déclaré"}</span></InfoRow>
         </dl>
       </section>
-      <section aria-labelledby="co-d-historique">
-        <h3 id="co-d-historique" className="text-sm font-semibold">Historique des éditions</h3>
-        {detail.historique.length === 0 ? (
-          <p className="py-1.5 text-sm text-muted-foreground">Aucune autre édition enregistrée.</p>
-        ) : (
-          <ul className="divide-y text-sm">
-            {detail.historique.map((h, i) => (
-              <li key={`${h.edition ?? "?"}-${i}`} className="flex flex-wrap justify-between gap-2 py-1.5">
-                <span className="font-medium">{h.edition ?? "Édition inconnue"}</span>
-                <span className="text-muted-foreground">{h.commission} · {qualiteLabel(h.qualite)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {avecHistorique && (
+        <section aria-labelledby="co-d-historique">
+          <h3 id="co-d-historique" className="text-sm font-semibold">Historique des éditions</h3>
+          {detail.historique.length === 0 ? (
+            <p className="py-1.5 text-sm text-muted-foreground">Aucune autre édition enregistrée.</p>
+          ) : (
+            <ul className="divide-y text-sm">
+              {detail.historique.map((h, i) => (
+                <li key={`${h.edition ?? "?"}-${i}`} className="flex flex-wrap justify-between gap-2 py-1.5">
+                  <span className="font-medium">{h.edition ?? "Édition inconnue"}</span>
+                  <span className="text-muted-foreground">{h.commission} · {qualiteLabel(h.qualite)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   )
 }
@@ -290,7 +297,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
                 onSaved={(saved) => { setLocal(saved); setDirty(false); setEditing(false); onChanged() }} />
             ) : (
               <>
-                <DetailView detail={detail} onSupprimerEmail={superAdmin ? () => setPending("supprimer-email") : undefined} />
+                <DetailView avecHistorique={superAdmin} detail={detail} onSupprimerEmail={superAdmin ? () => setPending("supprimer-email") : undefined} />
                 <div className="sticky bottom-0 -mx-6 -mb-6 space-y-2 border-t bg-background px-6 py-4 sm:static sm:m-0 sm:p-0 sm:pt-4">
                   {aVerifier && (
                     <p id="co-valider-aide" className="text-sm text-muted-foreground sm:text-right">Traitez d&apos;abord le cas à vérifier.</p>

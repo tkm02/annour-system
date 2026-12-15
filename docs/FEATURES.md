@@ -12,7 +12,7 @@
 | Séminaristes (`/seminaristes`, `/seminaristes/ajouter`) | admin, scientifique | `/registrations`, `/admin/seminaristes`, export XLSX | `registration.test.mjs`, `reinscription.test.mjs` | stable (réinscription : lot 2, recette à faire) |
 | Badges (`/badges`) | admin | `/registrations` + génération client (PDF, QR) | — | à risque (2 817 l., non testé) |
 | Certificats (`/certificats`) | admin | génération client | — | à risque (non testé) |
-| Membres CO (`/membres-co`) | admin | `/admin/membres-co` | `api-modules.test.mjs` | partiel |
+| Membres CO 2025 (`/membres-co`) | super_admin | `/admin/membres-co` | `api-modules.test.mjs` | partiel |
 | Recensement CO (`/recensement-co`) | admin | `/admin/co/*` (+ `/co/configuration` pour les commissions) | `recensement-co.test.mjs`, `api-modules.test.mjs`, `navigation.test.mjs` | nouveau (recette navigateur à faire) |
 | Visiteurs (`/visiteurs`) | admin | `/visiteurs` | — | partiel |
 | Avis (`/feedback`) | admin | `/admin/feedback`, analytique | — | partiel |
