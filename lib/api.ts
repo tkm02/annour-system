@@ -612,6 +612,9 @@ export interface RegistrationPayload {
   dormitoryInfo: { dortoir: string; dortoirId: string };
   healthInfo: { allergie: string; antecedentMedical: string };
   // Plus de paymentInfo (2026-12-14) : le paiement se fait en ligne avec Wave après la création
+  /** Formulaire public : jeton anti-robot (lib/jeton-formulaire.ts) et champ piège (absent s'il est vide) */
+  jeton_formulaire?: string;
+  site_web?: string;
 }
 
 export interface RegistrationCreated {
@@ -783,6 +786,10 @@ export interface RegistrationsStatus {
 export const registrationsApi = {
   getStatus: () => apiRequest<RegistrationsStatus>("/registrations/status"),
 
+  /** Jeton anti-robot du formulaire public d'inscription */
+  getJetonFormulaire: () =>
+    apiRequest<{ ouvert: boolean; jeton_formulaire: string }>("/registrations/reinscription/configuration"),
+
   getDortoirs: (sexe: "M" | "F") =>
     apiRequest<Dortoir[]>(`/registrations/dortoirs?sexe=${encodeURIComponent(sexe)}`),
 
@@ -868,6 +875,10 @@ export const scientificApi = {
       body: JSON.stringify(data),
     });
   },
+  /** Lien personnel de paiement Wave (7 jours) d'une inscription non payée ; 409 si payée, 503 si Wave désactivé */
+  lienPaiement: (matricule: string) =>
+    apiRequest<{ reference: string; lien: string }>(`/admin/seminaristes/${encodeURIComponent(matricule)}/lien-paiement`),
+
   deleteSeminariste: async (matricule: string) => {
     return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}`, {
       method: 'DELETE',

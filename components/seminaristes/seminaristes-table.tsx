@@ -3,6 +3,7 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  CreditCard,
   Download,
   FileSpreadsheet,
   Link2,
@@ -52,7 +53,7 @@ import {
   StaticMetadata,
 } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
-import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status";
+import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
 import { isAdministration } from "@/lib/roles";
@@ -136,6 +137,10 @@ export default function SeminaristesTable({
   const [seminaristeToDelete, setSeminaristeToDelete] = useState<Seminariste | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Lien personnel de paiement : affiché seulement si la copie automatique est impossible, jamais stocké
+  const [lienEnCours, setLienEnCours] = useState<string | null>(null);
+  const [lienPaiement, setLienPaiement] = useState<{ matricule: string; lien: string } | null>(null);
+
   const fetchMetadata = useCallback(async () => {
     try {
       setLoadingMetadata(true);
@@ -216,6 +221,23 @@ export default function SeminaristesTable({
       toast.error(errorText(err, "Erreur suppression"));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const copierLienPaiement = async (matricule: string) => {
+    setLienEnCours(matricule);
+    try {
+      const { lien } = await scientificApi.lienPaiement(matricule);
+      try {
+        await navigator.clipboard.writeText(lien);
+        toast.success(`Lien de paiement de ${matricule} copié (valable 7 jours)`);
+      } catch {
+        setLienPaiement({ matricule, lien });
+      }
+    } catch (err) {
+      toast.error(errorText(err, "Lien de paiement indisponible"));
+    } finally {
+      setLienEnCours(null);
     }
   };
 
@@ -340,6 +362,15 @@ export default function SeminaristesTable({
         aria-label={`Télécharger le reçu de ${s.matricule}`} onClick={() => handleDownloadReceipt(s)}>
         <Download className="h-4 w-4" aria-hidden="true" />
       </Button>
+      {!isPaymentVerified(s.payment_status) && (
+        <Button size="icon" variant="ghost" className="size-8" title="Copier le lien de paiement"
+          aria-label={`Copier le lien de paiement de ${s.matricule}`} disabled={lienEnCours === s.matricule}
+          onClick={() => copierLienPaiement(s.matricule)}>
+          {lienEnCours === s.matricule
+            ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            : <CreditCard className="h-4 w-4" aria-hidden="true" />}
+        </Button>
+      )}
       {s.matricule_precedent ? (
         <Button size="icon" variant="ghost" className="size-8" title="Délier de l'inscription de l'an dernier"
           aria-label={`Délier ${s.matricule} de l'inscription de l'an dernier`}
@@ -702,6 +733,19 @@ export default function SeminaristesTable({
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!lienPaiement} onOpenChange={(ouvert) => !ouvert && setLienPaiement(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Lien de paiement de {lienPaiement?.matricule}</DialogTitle>
+            <DialogDescription>
+              Copie automatique impossible : copiez ce lien personnel (valable 7 jours) et envoyez-le à l&apos;inscrit.
+            </DialogDescription>
+          </DialogHeader>
+          <Input readOnly value={lienPaiement?.lien ?? ""} aria-label="Lien de paiement"
+            onFocus={(e) => e.target.select()} />
         </DialogContent>
       </Dialog>
 

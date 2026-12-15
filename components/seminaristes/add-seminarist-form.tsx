@@ -22,6 +22,7 @@ import {
   type StaticMetadata, type StatutPaiementWave,
 } from "@/lib/api"
 import PDFGenerator, { type SeminaristData } from "@/lib/pdf-generator"
+import { creerJetonFormulaire, formulaireExpire } from "@/lib/jeton-formulaire"
 import { messageStatutWave } from "@/lib/paiement-wave"
 import {
   COMMUNE_AUTRE, EMPTY_REGISTRATION_FORM, buildRegistrationPayload, computeAge, mapServerFieldErrors,
@@ -85,6 +86,14 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
   // Jeton de paiement : en mémoire de la page uniquement (jamais d'état persistant, de log ni d'impression)
   const tokenRef = useRef<string | null>(null)
   const paidRef = useRef(false)
+
+  // Anti-robot du formulaire public (un administrateur connecté en est dispensé par l'API)
+  const [jetonFormulaire] = useState(() => creerJetonFormulaire(registrationsApi.getJetonFormulaire))
+  const champPiegeRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (mode === "public") jetonFormulaire.precharger()
+  }, [mode, jetonFormulaire])
 
   const loadStatus = useCallback(async () => {
     setStatusError(null)
@@ -290,6 +299,23 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     toast.error(message)
   }
 
+  const creerInscription = async () => {
+    const payload = buildRegistrationPayload(values)
+    if (mode !== "public") return registrationsApi.create(payload)
+    const envoyer = (jeton: string | null) =>
+      registrationsApi.create({
+        ...payload,
+        ...(jeton ? { jeton_formulaire: jeton } : {}),
+        ...(champPiegeRef.current?.value ? { site_web: champPiegeRef.current.value } : {}),
+      })
+    try {
+      return await envoyer(await jetonFormulaire.obtenir())
+    } catch (error) {
+      if (!formulaireExpire(error)) throw error
+      return envoyer(await jetonFormulaire.obtenir({ renouveler: true }))
+    }
+  }
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submitting) return
@@ -307,7 +333,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     setErrors({})
     try {
       // Créer l'inscription (une seule fois, paiement en attente) ; le paiement Wave se lance ensuite
-      const created = await registrationsApi.create(buildRegistrationPayload(values))
+      const created = await creerInscription()
       const { jeton_paiement, ...reg } = created
       tokenRef.current = jeton_paiement
       paidRef.current = false
@@ -654,6 +680,15 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
               </Field>
             </div>
           </fieldset>
+
+          {mode === "public" && (
+            /* Champ piège anti-robot : hors écran (et non display:none, que certains robots ignorent) */
+            <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
+              <label htmlFor="champ_controle_inscription">Laisser ce champ vide</label>
+              <input ref={champPiegeRef} id="champ_controle_inscription" name="champ_controle_inscription" type="text"
+                tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="" data-bwignore="" defaultValue="" />
+            </div>
+          )}
 
           {errors._form && (
             <Alert variant="destructive" role="alert">
