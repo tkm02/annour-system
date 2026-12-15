@@ -2,6 +2,7 @@
 import type { DonCreate, PaymentDecision, SortieCreate, SortieUpdate, TransactionResponse, VenteCreate } from "./api"
 
 export const MODES_PAIEMENT = ["Espèces", "Wave", "Orange Money", "MTN Money", "Moov Money", "Virement", "Chèque"]
+export const ESPECES = "Espèces"
 export const CATEGORIES_SORTIE = ["Achat matériel", "Nourriture", "Transport", "Location", "Communication", "Salaires", "Santé", "Autre"]
 export const DELETE_REASON_MIN = 10 // règle du serveur (TransactionDelete)
 
@@ -159,6 +160,8 @@ export function validateDecision(d: PaymentDecision): string | null {
   const motif = d.motif.trim()
   if (motif.length < MOTIF_MIN) return `Motif obligatoire (${MOTIF_MIN} caractères minimum)`
   if (motif.length > MOTIF_MAX) return `Motif trop long (${MOTIF_MAX} caractères maximum)`
-  if (d.decision === "verifie" && !d.transaction_id?.trim()) return "ID de transaction obligatoire pour valider"
+  if (d.decision === "verifie" && d.mode_paiement !== ESPECES && !d.transaction_id?.trim()) {
+    return "ID de transaction obligatoire pour valider (sauf en espèces)"
+  }
   return null
 }
