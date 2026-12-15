@@ -53,6 +53,7 @@ import {
   StaticMetadata,
 } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
+import { DELAI_PAIEMENT_JOURS, STATUT_EXPIREE } from "@/lib/expiration-inscriptions";
 import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
@@ -230,10 +231,11 @@ export default function SeminaristesTable({
       const { lien } = await scientificApi.lienPaiement(matricule);
       try {
         await navigator.clipboard.writeText(lien);
-        toast.success(`Lien de paiement de ${matricule} copié (valable 7 jours)`);
+        toast.success(`Lien de paiement de ${matricule} copié (valable ${DELAI_PAIEMENT_JOURS} jours)`);
       } catch {
         setLienPaiement({ matricule, lien });
       }
+      if (seminaristes.some((s) => s.matricule === matricule && s.payment_status === STATUT_EXPIREE)) onRefresh();
     } catch (err) {
       toast.error(errorText(err, "Lien de paiement indisponible"));
     } finally {
@@ -394,6 +396,15 @@ export default function SeminaristesTable({
 
   const genreBadge = (s: Seminariste) => <StatusBadge tone="neutral" icon={null}>{genreLabel(s.sexe)}</StatusBadge>;
 
+  const paiementBadge = (s: Seminariste) => (
+    <>
+      <PaymentStatusBadge status={s.payment_status} />
+      {s.sans_place && isPaymentVerified(s.payment_status) && (
+        <p className="mt-1 text-xs font-medium text-destructive">Sans place : changer de dortoir</p>
+      )}
+    </>
+  );
+
   const columns: Column<Seminariste>[] = [
     {
       id: "matricule", header: "Matricule", sortValue: (s) => s.matricule,
@@ -419,7 +430,7 @@ export default function SeminaristesTable({
     ...(isAdmin
       ? [{
         id: "paiement", header: "Paiement", sortValue: (s: Seminariste) => paymentStatusInfo(s.payment_status).label,
-        cell: (s: Seminariste) => <PaymentStatusBadge status={s.payment_status} />,
+        cell: paiementBadge,
       }]
       : []),
     ...(isAdmin
@@ -435,7 +446,7 @@ export default function SeminaristesTable({
           <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
           <ReinscriptionBadge seminariste={s} />
         </div>
-        {isAdmin && <PaymentStatusBadge status={s.payment_status} />}
+        {isAdmin && <div className="text-right">{paiementBadge(s)}</div>}
       </div>
       <p className="text-sm text-muted-foreground">
         {genreLabel(s.sexe)} · {s.age} ans · {s.niveau_academique || "—"} · {s.dortoir || "—"}
@@ -741,7 +752,7 @@ export default function SeminaristesTable({
           <DialogHeader>
             <DialogTitle>Lien de paiement de {lienPaiement?.matricule}</DialogTitle>
             <DialogDescription>
-              Copie automatique impossible : copiez ce lien personnel (valable 7 jours) et envoyez-le à l&apos;inscrit.
+              Copie automatique impossible : copiez ce lien personnel (valable {DELAI_PAIEMENT_JOURS} jours) et envoyez-le à l&apos;inscrit.
             </DialogDescription>
           </DialogHeader>
           <Input readOnly value={lienPaiement?.lien ?? ""} aria-label="Lien de paiement"

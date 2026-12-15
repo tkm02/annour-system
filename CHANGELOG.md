@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — expiration des inscriptions impayées après 5 jours (2026-12-15, à déployer après l'API)
+- Finances › Paiements : échéances proches, inscriptions payées sans place et simulation tant que la règle est désactivée
+  sur le serveur ; échéance de chaque inscription ; filtre et statut « Expirée ».
+- Séminaristes : « Copier le lien de paiement » redonne 5 jours et, si l'inscription a expiré, sa place ; mention « Sans
+  place ». Les inscriptions expirées n'ont ni badge, ni certificat, ni notes, ni bulletin.
+
 ### Sécurité — éditions passées du CO réservées au super_admin (2026-12-15)
 - Page « Membres CO 2025 (archives) », onglet correspondant des anciens badges et « Historique des éditions » d'une
   fiche CO : affichés au super_admin seulement, comme l'API.

@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/auth-context";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { normalizeRole } from "@/lib/roles";
+import { sansExpirees } from "@/lib/expiration-inscriptions";
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection";
 import { countLabel, matchesSearch } from "@/lib/table";
 import { coApi, MembreCO, scientificApi, Seminariste } from "@/lib/api";
@@ -124,7 +125,7 @@ export default function BadgeGenerationPage() {
       setLoading(true);
       setLoadError(null);
       const response = await scientificApi.getSeminaristes(1, 10000);
-      setSeminaristes(response.data);
+      setSeminaristes(sansExpirees(response.data as Seminariste[]));
     } catch (error) {
       setLoadError(errorText(error, "Chargement des séminaristes impossible"));
     } finally {
