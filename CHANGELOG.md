@@ -4,6 +4,9 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Supprimé — composants inutilisés (revue du 2026-12-15, lot D)
+- 23 composants `components/ui/*` et `hooks/use-mobile.ts` jamais importés, et leurs 19 dépendances npm.
+
 ### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
 - En-têtes HTTP sur toutes les pages (`lib/entetes-securite.mjs`) : Content-Security-Policy en production (aucun
   script d'un autre domaine, API limitée à `NEXT_PUBLIC_API_URL`), `nosniff`, anti-cadre, Referrer-Policy,
