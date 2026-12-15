@@ -28,6 +28,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
 import { formatDate } from "@/lib/format"
+import { methodePaiement } from "@/lib/paiement-wave"
 import { isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status"
 import { countLabel } from "@/lib/table"
 
@@ -39,6 +40,7 @@ const STATUT_OPTIONS = [
   { value: "erreur", label: "Erreurs de vérification" },
   { value: "verifie", label: "Vérifiés" },
   { value: "completed", label: "Vérifiés (historique)" },
+  { value: "rembourse", label: "Remboursés" },
 ]
 
 function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () => void }) {
@@ -181,7 +183,7 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
               <div><dt className="text-muted-foreground">Statut</dt><dd><PaymentStatusBadge status={detail.statut} /></dd></div>
               <div><dt className="text-muted-foreground">Transaction</dt><dd className="font-mono">{detail.transaction_id ?? "—"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-muted-foreground">Dernier message</dt><dd>{detail.message ?? "—"}</dd></div>
-              <div><dt className="text-muted-foreground">Méthode</dt><dd>{detail.methode ?? "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Méthode</dt><dd>{methodePaiement(detail.methode)}</dd></div>
               <div><dt className="text-muted-foreground">Vérifié par / le</dt><dd>{detail.verified_by ?? "—"} {detail.verified_at ? `— ${formatDate(detail.verified_at, true)}` : ""}</dd></div>
             </dl>
 
@@ -196,7 +198,7 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
                       <div className="flex flex-wrap items-center gap-2">
                         <PaymentStatusBadge status={h.statut} />
                         <span className="text-muted-foreground">{formatDate(h.created_at, true)}</span>
-                        <span>— {h.methode === "manuel" ? `manuel (${h.verified_by})` : "lecture automatique du reçu"}</span>
+                        <span>— {h.methode === "manuel" || h.statut === "rembourse" ? `${methodePaiement(h.methode)} (${h.verified_by})` : methodePaiement(h.methode)}</span>
                       </div>
                       {h.transaction_id && <p>Transaction : <span className="font-mono">{h.transaction_id}</span></p>}
                       {h.motif && <p>Motif : {h.motif}</p>}
@@ -206,7 +208,11 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
               )}
             </div>
 
-            {isPaymentVerified(detail.statut) ? (
+            {detail.statut === "rembourse" ? (
+              <p className="text-sm text-muted-foreground" role="note">
+                Paiement remboursé (page Compte Wave) : aucune décision possible.
+              </p>
+            ) : isPaymentVerified(detail.statut) ? (
               <p className="flex items-center gap-2 text-sm text-success-strong">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Paiement déjà vérifié : aucune décision possible.
               </p>
@@ -280,7 +286,8 @@ export default function PaymentsManager() {
     { id: "matricule", header: "Matricule", cell: (item) => <span className="font-mono text-xs">{item.matricule}</span> },
     { id: "nom", header: "Nom et prénoms", cell: (item) => <span className="font-medium">{item.nom} {item.prenom}</span> },
     { id: "dortoir", header: "Dortoir", cell: (item) => item.dortoir_name ?? item.dortoir_code, hideBelow: "md" },
-    { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "md" },
+    { id: "methode", header: "Méthode", cell: (item) => methodePaiement(item.payment_method), hideBelow: "md" },
+    { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "lg" },
     { id: "statut", header: "Statut", cell: statusCell },
     { id: "inscription", header: "Inscription", cell: (item) => <span className="whitespace-nowrap">{formatDate(item.registration_date)}</span>, hideBelow: "lg" },
     { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },

@@ -13,11 +13,12 @@ export const PAYMENT_STATUS: Record<string, PaymentStatusInfo> = {
   rejete: { label: "Rejeté", tone: "danger" },
   erreur: { label: "Erreur de vérification", tone: "neutral" },
   completed: { label: "Vérifié (historique)", tone: "success" },
+  rembourse: { label: "Remboursé", tone: "neutral" },
   // Valeur renvoyée par GET /registrations/{m}/paiement pour les inscriptions historiques
   verifie_historique: { label: "Vérifié (historique)", tone: "success" },
 }
 
-export const PAYMENT_STATUS_FILTERS = ["en_attente", "verifie", "rejete", "erreur", "completed"] as const
+export const PAYMENT_STATUS_FILTERS = ["en_attente", "verifie", "rejete", "erreur", "completed", "rembourse"] as const
 
 export function paymentStatusInfo(status: string | null | undefined): PaymentStatusInfo {
   if (!status) return { label: "Inconnu", tone: "neutral" }

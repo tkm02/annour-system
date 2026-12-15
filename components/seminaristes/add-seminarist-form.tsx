@@ -4,7 +4,7 @@ import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { AlertCircle, CheckCircle2, Clock, Download, FileImage, Loader2, Plus, RefreshCw, XCircle } from "lucide-react"
+import { AlertCircle, CheckCircle2, Clock, Download, ExternalLink, Loader2, Plus, RefreshCw, Smartphone } from "lucide-react"
 
 import Field from "@/components/common/field"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -17,28 +17,25 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  ApiError, registrationsApi, scientificApi,
-  type Dortoir, type FieldErrors, type ReceiptResult, type RegistrationCreated, type RegistrationsStatus,
-  type StaticMetadata,
+  ApiError, paiementWaveApi, registrationsApi, scientificApi,
+  type Dortoir, type FieldErrors, type RegistrationCreated, type RegistrationsStatus, type SessionWave,
+  type StaticMetadata, type StatutPaiementWave,
 } from "@/lib/api"
 import PDFGenerator, { type SeminaristData } from "@/lib/pdf-generator"
-import {
-  RECEIPT_ACCEPT_ATTRIBUTE, RECEIPT_BAD_FORMAT, ReceiptFileError, checkReceiptFile, prepareReceiptImage,
-} from "@/lib/receipt-image"
+import { messageStatutWave } from "@/lib/paiement-wave"
 import {
   COMMUNE_AUTRE, EMPTY_REGISTRATION_FORM, buildRegistrationPayload, computeAge, mapServerFieldErrors,
   validateRegistrationForm, type RegistrationFormValues,
 } from "@/lib/registration"
 
 type Mode = "public" | "admin"
-type PreparedReceipt = { blob: Blob; filename: string }
-type Registration = Omit<RegistrationCreated, "verification_token">
+type Registration = Omit<RegistrationCreated, "jeton_paiement">
+
+// Interrogation du statut du paiement Wave tant qu'une session est ouverte
+const INTERVALLE_STATUT_MS = 4000
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback
-
-const formatSize = (bytes: number) =>
-  bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} Mo` : `${Math.max(1, Math.round(bytes / 1024))} Ko`
 
 /** Met le focus (et fait défiler) sur le premier champ en erreur dans l'ordre du document (WCAG 3.3.1, 2.4.3). */
 function focusPremierChampEnErreur(cles: string[]) {
@@ -72,21 +69,22 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
   const [dortoirsLoading, setDortoirsLoading] = useState(false)
   const [dortoirsError, setDortoirsError] = useState<string | null>(null)
 
-  const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Après création : l'inscription existe en base, seuls des reçus sont renvoyés (jamais de nouvelle création)
+  // Après création : l'inscription existe en base (paiement en attente) ; seul le paiement Wave est relancé
   const [registration, setRegistration] = useState<Registration | null>(null)
-  const [receiptResult, setReceiptResult] = useState<ReceiptResult | null>(null)
-  const [receiptError, setReceiptError] = useState<string | null>(null)
-  const [sendingReceipt, setSendingReceipt] = useState(false)
   const [pdfDownloaded, setPdfDownloaded] = useState(false)
+  // Paiement Wave (2026-12-14) : seule la réponse « paye » de l'API valide le paiement
+  const [session, setSession] = useState<SessionWave | null>(null)
+  const [paymentState, setPaymentState] = useState<StatutPaiementWave | null>(null)
+  const [paid, setPaid] = useState(false)
+  const [paymentError, setPaymentError] = useState<string | null>(null)
+  const [startingPayment, setStartingPayment] = useState(false)
+  const [checking, setChecking] = useState(false)
 
-  // Jeton d'envoi du reçu : en mémoire de la page uniquement (jamais d'état persistant, de log ni d'impression)
+  // Jeton de paiement : en mémoire de la page uniquement (jamais d'état persistant, de log ni d'impression)
   const tokenRef = useRef<string | null>(null)
-  // Dernier reçu préparé (image seulement, aucune donnée secrète) : réutilisé par « Réessayer »
-  const [preparedReceipt, setPreparedReceipt] = useState<PreparedReceipt | null>(null)
-  const newReceiptInputRef = useRef<HTMLInputElement>(null)
+  const paidRef = useRef(false)
 
   const loadStatus = useCallback(async () => {
     setStatusError(null)
@@ -172,22 +170,6 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     })
   }
 
-  const handleReceiptChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null
-    setErrors((prev) => {
-      const next = { ...prev }
-      delete next.receipt
-      return next
-    })
-    if (file && checkReceiptFile(file) === "format" && !file.type.startsWith("image/")) {
-      setReceiptFile(null)
-      event.target.value = ""
-      setErrors((prev) => ({ ...prev, receipt: RECEIPT_BAD_FORMAT }))
-      return
-    }
-    setReceiptFile(file)
-  }
-
   const generatePdf = async (reg: Registration, paymentStatus: string) => {
     try {
       const data: SeminaristData = {
@@ -211,28 +193,79 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     }
   }
 
-  const sendReceipt = async (reg: Registration, prepared: PreparedReceipt) => {
+  const confirmPaid = (reg: Registration) => {
+    if (paidRef.current) return
+    paidRef.current = true
+    setPaid(true)
+    tokenRef.current = null
+    toast.success("Inscription et paiement validés")
+    generatePdf(reg, "verifie")
+  }
+
+  // Seule la réponse « paye » de l'API valide le paiement
+  const checkPayment = async (reg: Registration) => {
     const token = tokenRef.current
-    if (!token) return
-    setSendingReceipt(true)
-    setReceiptError(null)
+    if (!token || paidRef.current) return
     try {
-      const result = await registrationsApi.submitReceipt(reg.matricule, token, prepared.blob, prepared.filename)
-      setReceiptResult(result)
-      if (result.statut === "verifie") {
-        tokenRef.current = null
-        toast.success("Inscription et paiement validés")
-        await generatePdf(reg, "verifie")
-      }
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && /déjà vérifié/i.test(error.message)) {
-        tokenRef.current = null
-        setReceiptResult({ matricule: reg.matricule, statut: "verifie", message: error.message })
+      const state = await paiementWaveApi.statut(token)
+      if (state.statut === "paye") confirmPaid(reg)
+      else setPaymentState(state)
+    } catch {
+      // Réseau ou serveur momentanément indisponible : nouvel essai au prochain tour
+    }
+  }
+
+  // Dernière version de checkPayment, appelée par la minuterie (sans relancer l'intervalle à chaque rendu)
+  const checkRef = useRef(checkPayment)
+  useEffect(() => {
+    checkRef.current = checkPayment
+  })
+
+  // Attente du paiement : interrogation régulière tant qu'une session Wave est ouverte
+  useEffect(() => {
+    if (!registration || !session || paid) return
+    const timer = setInterval(() => checkRef.current(registration), INTERVALLE_STATUT_MS)
+    return () => clearInterval(timer)
+  }, [registration, session, paid])
+
+  const startPayment = async (reg: Registration) => {
+    const token = tokenRef.current
+    if (!token || startingPayment) return
+    // Onglet ouvert pendant le clic (bloqué par le navigateur après un appel réseau), dirigé ensuite vers Wave
+    let tab: Window | null = null
+    try {
+      tab = window.open("", "_blank")
+      if (tab) tab.opener = null
+    } catch {
+      tab = null
+    }
+    setStartingPayment(true)
+    setPaymentError(null)
+    try {
+      const created = await paiementWaveApi.creerSession(token)
+      if (created.statut === "paye") {
+        tab?.close()
+        confirmPaid(reg)
         return
       }
-      setReceiptError(errorMessage(error, "L'envoi du reçu a échoué."))
+      setSession(created)
+      setPaymentState(null)
+      if (tab && created.wave_launch_url) tab.location.href = created.wave_launch_url
+    } catch (error) {
+      tab?.close()
+      setPaymentError(errorMessage(error, "Le paiement en ligne est momentanément indisponible."))
     } finally {
-      setSendingReceipt(false)
+      setStartingPayment(false)
+    }
+  }
+
+  const checkNow = async () => {
+    if (!registration) return
+    setChecking(true)
+    try {
+      await checkPayment(registration)
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -250,11 +283,6 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
         toast.error(error.message)
         return
       }
-      if (error.status === 409 && /transaction/i.test(error.message)) {
-        setErrors({ transactionId: error.message })
-        toast.error(error.message)
-        return
-      }
       if (error.status === 403) loadStatus()
     }
     const message = errorMessage(error, "L'inscription a échoué.")
@@ -267,7 +295,6 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     if (submitting) return
 
     const localErrors = validateRegistrationForm(values)
-    if (!receiptFile) localErrors.receipt = "Reçu de paiement obligatoire"
     if (Object.keys(localErrors).length > 0) {
       setErrors(localErrors)
       toast.error("Veuillez corriger les champs signalés")
@@ -279,26 +306,17 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     setSubmitting(true)
     setErrors({})
     try {
-      // 1. Préparer l'image avant toute création (évite une inscription sans reçu envoyable)
-      let prepared: PreparedReceipt
-      try {
-        prepared = await prepareReceiptImage(receiptFile as File)
-      } catch (error) {
-        setErrors({ receipt: errorMessage(error, RECEIPT_BAD_FORMAT) })
-        return
-      }
-      setPreparedReceipt(prepared)
-
-      // 2. Créer l'inscription (une seule fois)
-      const created = await registrationsApi.create(buildRegistrationPayload(values, status?.fee ?? 0))
-      const { verification_token, ...reg } = created
-      tokenRef.current = verification_token
+      // Créer l'inscription (une seule fois, paiement en attente) ; le paiement Wave se lance ensuite
+      const created = await registrationsApi.create(buildRegistrationPayload(values))
+      const { jeton_paiement, ...reg } = created
+      tokenRef.current = jeton_paiement
+      paidRef.current = false
       setRegistration(reg)
-      setReceiptResult(null)
+      setSession(null)
+      setPaymentState(null)
+      setPaid(false)
+      setPaymentError(null)
       setPdfDownloaded(false)
-
-      // 3. Envoyer le reçu, enchaîné automatiquement
-      await sendReceipt(reg, prepared)
     } catch (error) {
       handleCreateError(error)
     } finally {
@@ -306,32 +324,16 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     }
   }
 
-  const handleNewReceipt = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ""
-    if (!file || !registration) return
-    try {
-      const prepared = await prepareReceiptImage(file)
-      setPreparedReceipt(prepared)
-      await sendReceipt(registration, prepared)
-    } catch (error) {
-      setReceiptError(error instanceof ReceiptFileError ? error.message : errorMessage(error, "Reçu invalide."))
-    }
-  }
-
-  const retryReceipt = () => {
-    if (registration && preparedReceipt) sendReceipt(registration, preparedReceipt)
-  }
-
   const resetAll = () => {
     tokenRef.current = null
-    setPreparedReceipt(null)
+    paidRef.current = false
     setValues(EMPTY_REGISTRATION_FORM)
     setErrors({})
-    setReceiptFile(null)
     setRegistration(null)
-    setReceiptResult(null)
-    setReceiptError(null)
+    setSession(null)
+    setPaymentState(null)
+    setPaid(false)
+    setPaymentError(null)
     setPdfDownloaded(false)
     loadStatus()
   }
@@ -374,8 +376,8 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
   }
 
   if (registration) {
-    const statut = receiptResult?.statut ?? registration.payment_status
-    const verified = statut === "verifie"
+    const statut = paid ? "verifie" : registration.payment_status
+    const failed = paymentState?.statut === "echec" || paymentState?.statut === "expire"
     return (
       <Card className="border-border">
         <CardHeader>
@@ -387,87 +389,75 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6" aria-live="polite">
-          {sendingReceipt ? (
-            <Alert>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <AlertTitle>Vérification du reçu en cours…</AlertTitle>
-              <AlertDescription>Cela peut prendre quelques secondes.</AlertDescription>
-            </Alert>
-          ) : verified ? (
+          {paid ? (
             <Alert className="border-success/30 bg-success-soft text-success-strong">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Inscription et paiement validés</AlertTitle>
-              <AlertDescription className="text-success-strong">{receiptResult?.message ?? "Paiement vérifié."}</AlertDescription>
+              <AlertDescription className="text-success-strong">Paiement Wave confirmé par le serveur.</AlertDescription>
             </Alert>
-          ) : receiptError ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Le reçu n&apos;a pas pu être traité</AlertTitle>
-              <AlertDescription>{receiptError}</AlertDescription>
-            </Alert>
-          ) : statut === "rejete" ? (
-            <Alert variant="destructive">
-              <XCircle className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Reçu rejeté</AlertTitle>
-              <AlertDescription>{receiptResult?.message ?? "Le reçu n'a pas été accepté."}</AlertDescription>
-            </Alert>
-          ) : statut === "erreur" ? (
-            <Alert className="border-warning/30 bg-warning-soft text-warning-strong">
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Vérification momentanément impossible</AlertTitle>
-              <AlertDescription className="text-warning-strong">{receiptResult?.message ?? "Veuillez réessayer dans un instant."}</AlertDescription>
+          ) : session ? (
+            <Alert className={failed ? "border-destructive/30" : undefined} variant={failed ? "destructive" : "default"}>
+              {failed ? <AlertCircle className="h-4 w-4" aria-hidden="true" /> : <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <AlertTitle>{failed ? "Le paiement n'a pas abouti" : "En attente de la confirmation de Wave"}</AlertTitle>
+              <AlertDescription>
+                {messageStatutWave(paymentState?.statut, paymentState?.message)} Le payeur valide le paiement sur la
+                page Wave (application ou code QR) ; cet écran passe automatiquement à « validé ».
+              </AlertDescription>
             </Alert>
           ) : (
             <Alert className="border-warning/30 bg-warning-soft text-warning-strong">
               <Clock className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Paiement en attente de vérification</AlertTitle>
-              <AlertDescription className="text-warning-strong">Votre inscription est enregistrée ; le paiement reste à vérifier.</AlertDescription>
+              <AlertTitle>Paiement en attente</AlertTitle>
+              <AlertDescription className="text-warning-strong">
+                Lancez le paiement Wave ({status ? `${status.fee.toLocaleString("fr-FR")} F` : "tarif de l'édition"}).
+                Paiement en espèces : à faire valider par la commission Finances (Finances › Paiements).
+              </AlertDescription>
             </Alert>
           )}
 
-          {!verified && !sendingReceipt && (
+          {paymentError && (
+            <Alert variant="destructive" role="alert">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertDescription>{paymentError}</AlertDescription>
+            </Alert>
+          )}
+
+          {!paid && (
             <p className="text-sm text-muted-foreground">
-              Votre inscription est déjà enregistrée : renvoyez seulement un reçu, ne refaites pas l&apos;inscription.
-              Si vous quittez cette page, le paiement sera vérifié manuellement par l&apos;équipe Finances.
+              L&apos;inscription est déjà enregistrée : ne refaites pas l&apos;inscription, relancez seulement le paiement.
             </p>
           )}
 
           <div className="flex flex-col sm:flex-row flex-wrap gap-3">
-            {!verified && (
+            {!paid && (
               <>
-                <input
-                  ref={newReceiptInputRef}
-                  type="file"
-                  accept={RECEIPT_ACCEPT_ATTRIBUTE}
-                  className="sr-only"
-                  aria-label="Joindre un autre reçu"
-                  onChange={handleNewReceipt}
-                />
-                <Button
-                  type="button"
-                  className="gap-2"
-                  disabled={sendingReceipt}
-                  onClick={() => newReceiptInputRef.current?.click()}
-                >
-                  <FileImage className="h-4 w-4" aria-hidden="true" /> Joindre un autre reçu
+                <Button type="button" className="gap-2" disabled={startingPayment} onClick={() => startPayment(registration)}>
+                  {startingPayment ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Smartphone className="h-4 w-4" aria-hidden="true" />}
+                  {session ? "Relancer le paiement Wave" : "Payer avec Wave"}
                 </Button>
-                {(statut === "erreur" || receiptError) && preparedReceipt && (
-                  <Button type="button" variant="outline" className="gap-2" disabled={sendingReceipt} onClick={retryReceipt}>
-                    <RefreshCw className="h-4 w-4" aria-hidden="true" /> Réessayer
+                {session?.wave_launch_url && (
+                  <Button type="button" variant="outline" className="gap-2" asChild>
+                    <a href={session.wave_launch_url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" /> Ouvrir la page Wave
+                    </a>
+                  </Button>
+                )}
+                {session && (
+                  <Button type="button" variant="outline" className="gap-2" disabled={checking} onClick={checkNow}>
+                    <RefreshCw className={checking ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" /> Vérifier maintenant
                   </Button>
                 )}
               </>
             )}
             <Button
               type="button"
-              variant={verified ? "default" : "outline"}
+              variant={paid ? "default" : "outline"}
               className="gap-2"
-              disabled={sendingReceipt}
               onClick={() => generatePdf(registration, statut)}
             >
               <Download className="h-4 w-4" aria-hidden="true" /> Télécharger la fiche d&apos;inscription (PDF)
             </Button>
-            <Button type="button" variant="outline" className="gap-2 sm:ml-auto" disabled={sendingReceipt} onClick={resetAll}>
+            <Button type="button" variant="outline" className="gap-2 sm:ml-auto" onClick={resetAll}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle inscription
             </Button>
           </div>
@@ -477,7 +467,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
   }
 
   const age = computeAge(values.dateNaissance)
-  const inputProps = (field: keyof RegistrationFormValues | "receipt") => ({
+  const inputProps = (field: keyof RegistrationFormValues) => ({
     "aria-invalid": errors[field] ? true : undefined,
     "aria-describedby": errors[field] ? `${field}-error` : undefined,
   })
@@ -489,8 +479,8 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           {mode === "public" ? "INSCRIPTION AU SÉMINAIRE" : "Fiche d'inscription"}
         </CardTitle>
         <CardDescription>
-          Frais d&apos;inscription{status ? ` : ${status.fee.toLocaleString("fr-FR")} F` : ""}, payés par Wave au
-          compte AN-NOUR. Joignez la capture du reçu Wave : il est vérifié automatiquement.
+          Frais d&apos;inscription{status ? ` : ${status.fee.toLocaleString("fr-FR")} F` : ""}, payés en ligne avec Wave
+          juste après l&apos;enregistrement : le paiement est confirmé automatiquement.
         </CardDescription>
       </CardHeader>
 
@@ -662,29 +652,6 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
                   placeholder="Laisser vide si aucune"
                   onChange={(e) => setField("allergie", e.target.value)} />}
               </Field>
-            </div>
-          </fieldset>
-
-          {/* Paiement */}
-          <fieldset className="space-y-4" disabled={submitting}>
-            <legend className="w-full font-semibold text-foreground border-b border-border pb-2">Paiement</legend>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field id="transactionId" label="ID de transaction Wave *" error={errors.transactionId}>
-                {(p) => <Input {...p} value={values.transactionId} maxLength={100} autoComplete="off"
-                  placeholder="Ex. TV4FVURZFR0PGF3MQ"
-                  onChange={(e) => setField("transactionId", e.target.value)} />}
-              </Field>
-              <div className="space-y-2">
-                <Label htmlFor="receipt">Reçu de paiement (capture Wave) *</Label>
-                <Input id="receipt" type="file" accept={RECEIPT_ACCEPT_ATTRIBUTE}
-                  onChange={handleReceiptChange} {...inputProps("receipt")} />
-                <p className="text-sm text-muted-foreground">
-                  {receiptFile
-                    ? `${receiptFile.name} (${formatSize(receiptFile.size)})${checkReceiptFile(receiptFile) !== "ok" ? " — sera compressée avant l'envoi" : ""}`
-                    : "JPEG, PNG ou WEBP, 5 Mo maximum."}
-                </p>
-                <FieldError id="receipt-error" message={errors.receipt} />
-              </div>
             </div>
           </fieldset>
 

@@ -34,7 +34,9 @@ test("TAF lot 3 : gestion des accès réservée au super_admin, qui garde toutes
   assert.ok(navigationFor("super_admin").some((i) => i.href === "/acces"));
   assert.ok(!navigationFor("admin").some((i) => i.href === "/acces"));
   const admin = navigationFor("admin").map((i) => i.href);
-  assert.deepEqual(navigationFor("super_admin").map((i) => i.href).filter((h) => h !== "/acces"), admin);
+  // Le super_admin a en plus le compte Wave (2026-12-14), réservé par l'API aux finances et au super_admin
+  assert.deepEqual(navigationFor("super_admin").map((i) => i.href).filter((h) => h !== "/acces" && h !== "/finance/wave"),
+    admin);
   for (const [prefix] of [["/dashboard"], ["/finance"], ["/sante"], ["/scientifique"], ["/badges"]]) {
     assert.equal(canAccess("super_admin", prefix), true, prefix);
   }
@@ -53,7 +55,7 @@ test("menus cibles : liens morts retirés, tableau de bord par rôle", () => {
   const hrefs = Object.values(NAVIGATION).flat().map((i) => i.href);
   assert.ok(!hrefs.includes("/finance/tickets") && !hrefs.includes("/finance/payments"));
   assert.deepEqual(navigationFor("finances").map((i) => i.href),
-    ["/finance", "/finance/entrees", "/finance/sorties", "/finance/paiements", "/finance/rapports"]);
+    ["/finance", "/finance/entrees", "/finance/sorties", "/finance/paiements", "/finance/wave", "/finance/rapports"]);
   assert.equal(homeFor("finances"), "/finance");
   assert.equal(homeFor("sante"), "/sante");
   assert.equal(homeFor("admin"), "/dashboard");
@@ -71,4 +73,14 @@ test("recensement CO : page et menu réservés à l'administration, ancienne pag
   for (const role of ["scientifique", "finances", "sante"]) {
     assert.ok(!navigationFor(role).some((i) => i.href === "/recensement-co"), role);
   }
+});
+
+test("compte Wave (2026-12-14) : finances et super_admin seulement, comme l'API", () => {
+  assert.deepEqual(allowedRolesFor("/finance/wave"), ["super_admin", "finances"]);
+  for (const role of ["admin", "scientifique", "sante"]) assert.equal(canAccess(role, "/finance/wave"), false, role);
+  assert.ok(navigationFor("super_admin").some((i) => i.href === "/finance/wave"));
+  assert.ok(!navigationFor("admin").some((i) => i.href === "/finance/wave"));
+  // Sections contiguës : l'entrée suit « Paiements » dans le groupe Finances
+  const hrefs = navigationFor("super_admin").map((i) => i.href);
+  assert.equal(hrefs[hrefs.indexOf("/finance/paiements") + 1], "/finance/wave");
 });
