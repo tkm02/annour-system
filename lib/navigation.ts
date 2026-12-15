@@ -34,7 +34,8 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/acces", [SUPER]],
   ["/visiteurs", [SUPER, ADMIN]],
   ["/stands", [SUPER, ADMIN]],
-  ["/membres-co", [SUPER, ADMIN]],
+  // Membres CO 2025 : édition passée, données de santé comprises → super_admin seul, comme l'API (2026-12-15)
+  ["/membres-co", [SUPER]],
   ["/recensement-co", [SUPER, ADMIN]],
   ["/scientifique", [SUPER, ADMIN, SCI]],
   ["/attributions", [SUPER, ADMIN, SCI]],
@@ -83,7 +84,6 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Badges", href: "/badges", icon: "badge", section: "Séminaristes" },
   { name: "Certificats", href: "/certificats", icon: "certificate", section: "Séminaristes" },
   { name: "Recensement CO", href: "/recensement-co", icon: "census", section: "Comité d'organisation" },
-  { name: "Membres CO 2025 (archives)", href: "/membres-co", icon: "users", section: "Comité d'organisation" },
   { name: "Visiteurs", href: "/visiteurs", icon: "visitor", section: "Accueil" },
   { name: "Stands", href: "/stands", icon: "store", section: "Accueil" },
   { name: "Avis", href: "/feedback", icon: "message", section: "Accueil" },
@@ -104,6 +104,8 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
 ]
 
+const NAV_MEMBRES_CO_2025: NavItem =
+  { name: "Membres CO 2025 (archives)", href: "/membres-co", icon: "users", section: "Comité d'organisation" }
 const NAV_WAVE: NavItem = { name: "Compte Wave", href: "/finance/wave", icon: "wallet", section: "Finances" }
 
 /** Insère des entrées après celle de `href` (garde les sections contiguës). */
@@ -114,7 +116,8 @@ const insererApres = (items: NavItem[], href: string, ajouts: NavItem[]) => {
 
 export const NAVIGATION: Record<UserRole, NavItem[]> = {
   super_admin: [
-    ...insererApres(NAV_ADMINISTRATION, "/finance/paiements", [NAV_WAVE]),
+    ...insererApres(insererApres(NAV_ADMINISTRATION, "/recensement-co", [NAV_MEMBRES_CO_2025]),
+      "/finance/paiements", [NAV_WAVE]),
     { name: "Gérer les accès", href: "/acces", icon: "settings", section: "Administration" },
   ],
   admin: NAV_ADMINISTRATION,
