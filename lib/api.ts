@@ -49,7 +49,9 @@ export interface Seminariste {
   niveau: string | null;              // ✅ NIVEAU TEST
   dortoir: string;
   photo_url: string | null;
-  payment_status?: string;            // en_attente, verifie, rejete, erreur, completed
+  payment_status?: string;            // en_attente, verifie, rejete, erreur, completed, rembourse, expiree
+  /** Payée après expiration dans un dortoir complet, ou expirée : n'occupe aucune place */
+  sans_place?: boolean;
   commune_habitation?: string;
   contact_parent?: string;
   contact_seminariste?: string;
@@ -630,7 +632,7 @@ export interface RegistrationCreated {
   allergie?: string | null;
   antecedent_medical?: string | null;
   payment_status: string;
-  /** Jeton de paiement Wave (7 jours) : en mémoire uniquement, jamais journalisé ni stocké ; il ne permet que de
+  /** Jeton de paiement Wave (5 jours) : en mémoire uniquement, jamais journalisé ni stocké ; il ne permet que de
    * payer et de lire le statut du paiement de cette inscription */
   jeton_paiement: string;
 }
@@ -875,9 +877,14 @@ export const scientificApi = {
       body: JSON.stringify(data),
     });
   },
-  /** Lien personnel de paiement Wave (7 jours) d'une inscription non payée ; 409 si payée, 503 si Wave désactivé */
-  lienPaiement: (matricule: string) =>
-    apiRequest<{ reference: string; lien: string }>(`/admin/seminaristes/${encodeURIComponent(matricule)}/lien-paiement`),
+  /** Nouveau lien personnel de paiement Wave (5 jours) : redonne sa place à une inscription expirée ; 409 si elle est
+   * payée ou si son dortoir est complet, 503 si Wave est désactivé. POST : l'appel repousse la date limite. */
+  lienPaiement: async (matricule: string) => {
+    const reponse = await apiRequest<{ reference: string; lien: string }>(
+      `/admin/seminaristes/${encodeURIComponent(matricule)}/lien-paiement`, { method: "POST" });
+    cachedSeminaristes = null;   // le statut a pu changer (expirée → en attente)
+    return reponse;
+  },
 
   deleteSeminariste: async (matricule: string) => {
     return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}`, {
@@ -1547,7 +1554,7 @@ export const bulletinsApi = {
 };
 
 // ✅ PAIEMENTS DES INSCRIPTIONS (F-F6, rôles finances et admin)
-export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed" | "rembourse";
+export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed" | "rembourse" | "expiree";
 
 export interface PaiementListItem {
   matricule: string;
@@ -1562,6 +1569,24 @@ export interface PaiementListItem {
   /** "wave" (paiement en ligne), "ocr" / "manuel" (anciens reçus, validation Finances) ; null si non payé */
   payment_method?: string | null;
   registration_date: string;
+  /** Après cette date, l'inscription impayée expire ; null : elle n'expire pas */
+  paiement_limite_at?: string | null;
+  /** Payée après expiration, dortoir complet : à replacer ou à rembourser */
+  sans_place?: boolean;
+}
+
+/** GET /finances/paiements/expirations : échéances de l'édition en cours ; simulation si la règle est désactivée */
+export interface ExpirationsInscriptions {
+  actif: boolean;
+  depuis: string | null;
+  simulation: boolean;
+  delai_jours: number;
+  total_echues: number;
+  total_bientot: number;
+  total_sans_place: number;
+  echues: PaiementListItem[];
+  bientot: PaiementListItem[];
+  sans_place: PaiementListItem[];
 }
 
 export interface PaymentHistoryEntry {
@@ -1600,6 +1625,7 @@ export const paymentsApi = {
     apiRequest<ApiResponse<PaiementListItem>>(
       `/finances/paiements${toQuery({ statut: filters.statut, search: filters.search, page: filters.page ?? 1, limit: filters.limit ?? 20 })}`
     ),
+  expirations: () => apiRequest<ExpirationsInscriptions>("/finances/paiements/expirations"),
   get: (matricule: string) => apiRequest<PaymentDetail>(`/registrations/${encodeURIComponent(matricule)}/paiement`),
   decide: (matricule: string, decision: PaymentDecision) =>
     apiRequest<{ matricule: string; statut: string; message: string }>(

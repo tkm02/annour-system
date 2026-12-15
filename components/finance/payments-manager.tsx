@@ -9,6 +9,7 @@ import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import ExpirationsPanel from "@/components/finance/expirations-panel"
 import PaymentStatusBadge from "@/components/finance/payment-status-badge"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -25,6 +26,7 @@ import {
   ApiError, paymentsApi, type PaiementListItem, type PaymentDecision, type PaymentDetail,
 } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
+import { echeancePaiement } from "@/lib/expiration-inscriptions"
 import { ESPECES, MODES_PAIEMENT, MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
 import { formatDate } from "@/lib/format"
@@ -41,6 +43,7 @@ const STATUT_OPTIONS = [
   { value: "verifie", label: "Vérifiés" },
   { value: "completed", label: "Vérifiés (historique)" },
   { value: "rembourse", label: "Remboursés" },
+  { value: "expiree", label: "Expirés (non payés)" },
 ]
 
 function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () => void }) {
@@ -256,6 +259,7 @@ export default function PaymentsManager() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)   // échéances relues après chaque décision
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -288,14 +292,22 @@ export default function PaymentsManager() {
     </Button>
   )
 
-  const statusCell = (item: PaiementListItem) => (
-    <>
-      <PaymentStatusBadge status={item.payment_status} />
-      {item.payment_message && !isPaymentVerified(item.payment_status) && (
-        <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.payment_message}</p>
-      )}
-    </>
-  )
+  const statusCell = (item: PaiementListItem) => {
+    const echeance = echeancePaiement(item.paiement_limite_at)
+    return (
+      <>
+        <PaymentStatusBadge status={item.payment_status} />
+        {item.payment_message && (!isPaymentVerified(item.payment_status) || item.sans_place) && (
+          <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.payment_message}</p>
+        )}
+        {echeance && (
+          <p className={`mt-1 text-xs ${echeance.urgent ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+            {echeance.texte}
+          </p>
+        )}
+      </>
+    )
+  }
 
   const columns: Column<PaiementListItem>[] = [
     { id: "matricule", header: "Matricule", cell: (item) => <span className="font-mono text-xs">{item.matricule}</span> },
@@ -310,6 +322,7 @@ export default function PaymentsManager() {
 
   return (
     <section aria-label="Paiements des inscriptions">
+      <ExpirationsPanel version={version} />
       <form
         role="search"
         aria-label="Rechercher un paiement"
@@ -357,7 +370,8 @@ export default function PaymentsManager() {
       />
       {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
 
-      <PaymentDetailDialog matricule={selected} onClose={() => setSelected(null)} onChanged={load} />
+      <PaymentDetailDialog matricule={selected} onClose={() => setSelected(null)}
+        onChanged={() => { load(); setVersion((v) => v + 1) }} />
     </section>
   )
 }

@@ -24,6 +24,7 @@ globalThis.fetch = async (url, init) => {
 };
 
 const {
+  paymentsApi, scientificApi,
   apiRequest, buildApiError, paiementWaveApi, registrationsApi, resolveApiBaseUrl, standsApi, waveFinanceApi,
   MISSING_API_URL_MESSAGE,
 } = await import("../lib/api.ts");
@@ -276,4 +277,14 @@ test("build de production sans NEXT_PUBLIC_API_URL : appel refusé avec un messa
   if (saved.url !== undefined) process.env.NEXT_PUBLIC_API_URL = saved.url;
   await assert.rejects(prod.apiRequest("/health"), { name: "ApiError", status: 0, message: MISSING_API_URL_MESSAGE });
   assert.equal(calls.length, 0);
+});
+
+test("lien de paiement et échéances : routes et méthodes du contrat", async () => {
+  nextBody = '{"reference":"M 1","lien":"https://annour.ci/inscription/paiement?j=fictif"}';
+  await scientificApi.lienPaiement("M 1");
+  assert.equal(calls[0].method, "POST");
+  assert.match(calls[0].url, /\/admin\/seminaristes\/M%201\/lien-paiement$/);
+  nextBody = '{"actif":false,"echues":[]}';
+  assert.equal((await paymentsApi.expirations()).actif, false);
+  assert.match(calls[1].url, /\/finances\/paiements\/expirations$/);
 });

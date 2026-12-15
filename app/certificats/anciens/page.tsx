@@ -1,5 +1,6 @@
 "use client";
 import { EDITION } from "@/lib/edition";
+import { sansExpirees } from "@/lib/expiration-inscriptions";
 
 import { DataTable, type Column } from "@/components/common/data-table";
 import Field from "@/components/common/field";
@@ -205,7 +206,7 @@ export default function CertificatePage() {
       setLoading(true);
       setLoadError(null);
       const response = await scientificApi.getSeminaristes(1, 10000);
-      setSeminaristes(response.data);
+      setSeminaristes(sansExpirees(response.data as Seminariste[]));
     } catch (error) {
       setLoadError(errorText(error, "Chargement des séminaristes impossible"));
     } finally {

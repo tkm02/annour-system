@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useListe } from "@/hooks/use-liste"
 import { formateursApi, recensementCoApi, scientificApi, standsApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
+import { sansExpirees } from "@/lib/expiration-inscriptions"
 import {
   badgeFormateur, badgeMembreCO, badgesExposant, badgeSeminariste, badgesVisiteursVierges, badgeVisiteur, codeEditionAnnee,
   estPepiniere, nomFichier, numerosStand, type BadgeDonnees,
@@ -36,7 +37,7 @@ const NOTES = [
 ]
 
 
-const chargerSeminaristes = async () => (await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[]
+const chargerSeminaristes = async () => sansExpirees((await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[])
 const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
 const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))
