@@ -17,10 +17,11 @@
 | Visiteurs (`/visiteurs`) | admin | `/visiteurs` | — | partiel |
 | Avis (`/feedback`) | admin | `/admin/feedback`, analytique | — | partiel |
 | Gestion des accès (`/acces`) : comptes, génération des comptes CO, journal des connexions | **super_admin** | `/admin/users`, `/admin/auth/register` (sans mot de passe : lien d'activation), révocation, `/admin/comptes-co/apercu` et `/generer`, `/admin/comptes/{id}/envoyer-lien`, `/admin/comptes/journal` | `roles.test.mjs`, `acces.test.mjs`, `comptes.test.mjs` | modifié, TAF lot 3 (recette navigateur à faire) |
-| Inscription (`/inscription`) | (hors menu) | `/registrations` | `registration.test.mjs` | partiel |
+| Inscription (`/inscription`, `/seminaristes/ajouter`) | (hors menu) | `/registrations`, `/paiements/wave/sessions`, `/paiements/wave/statut` | `registration.test.mjs`, `api.test.mjs` | partiel ; plus de reçu (2026-12-14) : paiement Wave lancé après l'enregistrement, validé seulement sur « paye » de l'API |
 | Finances — tableau de bord (`/finance`) | admin (lecture seule depuis le lot 3), finances | `/finances/dashboard` | — | partiel |
 | Finances — entrées / sorties (`/finance/entrees`, `/finance/sorties`) | finances (admin via `/finance`) | `/finances/entrees`, `/finances/sorties`, corbeille | `forms.test.mjs` | partiel |
-| Finances — paiements (`/finance/paiements`) | admin (consultation), finances (décision) | `/finances/paiements`, `/registrations/{matricule}/paiement` | `receipt-image.test.mjs` | partiel |
+| Finances — paiements (`/finance/paiements`) | admin (consultation), finances (décision) | `/finances/paiements`, `/registrations/{matricule}/paiement` | `paiement-wave.test.mjs` | partiel ; colonne méthode (Wave / reçu / manuel), statut « remboursé » ; validation manuelle conservée pour les cas exceptionnels (espèces) |
+| Finances — compte Wave (`/finance/wave`, 2026-12-14) | finances, super_admin (remboursement : super_admin) | `/finances/wave/solde`, `/releve/import`, `/comparaison`, `/sessions`, `/sessions/{id}/verifier`, `/sessions/{id}/rembourser` | `paiement-wave.test.mjs`, `api.test.mjs`, `navigation.test.mjs` | nouveau ; recette navigateur (testbed simulé puis vrai compte) à faire |
 | Finances — rapports (`/finance/rapports`) | finances | `/finances/rapports` + PDF client | — | partiel |
 | Santé (`/sante`, `/sante/seminaristes`, `/sante/consultations`) | admin, sante | `/sante/*` | `forms.test.mjs` | partiel |
 | Scientifique (`/scientifique`) | scientifique | `/scientific/stats/scientifiques` | — | partiel |

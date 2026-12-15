@@ -44,13 +44,14 @@ par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Base
 ## 4. Carte du code — « pour X, regarde dans Y »
 | Pour… | Regarde dans… |
 |---|---|
-| Une page | `app/<route>/page.tsx` (24 pages ; `app/layout.tsx` = racine) |
+| Une page | `app/<route>/page.tsx` (`app/layout.tsx` = racine) |
 | Appels à l'API, types, gestion du token | `lib/api.ts` |
 | Session (connexion, déconnexion, utilisateur courant) | `contexts/auth-context.tsx`, `components/auth/` |
 | Rôles et menus par rôle | `lib/roles.ts` (aligné sur `app/utils/auth.py` du backend), `lib/navigation.ts` |
 | Composants métier | `components/<domaine>/` (access, dashboard, finance, health, scientific, seminaristes, layout) |
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
+| Paiement Wave (compte, sessions, stands, ajout) | `lib/paiement-wave.ts`, `components/finance/wave-account.tsx`, `app/finance/wave/` |
 | Données de l'édition | `lib/edition.ts` (objet `EDITION`, source unique, sans variable d'environnement) |
 | Thème, couleurs | `app/globals.css` (tokens) |
 | Tests | `tests/*.test.mjs` |

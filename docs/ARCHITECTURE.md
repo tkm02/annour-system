@@ -24,7 +24,8 @@ lib/
 ├── api.ts                 # client API unique : base URL, en-tête Bearer, erreurs, 401 → déconnexion, modules par domaine
 ├── roles.ts navigation.ts # rôles (alignés sur le backend) et menus par rôle
 ├── edition.ts             # données de l'édition (source unique, sans variable d'environnement)
-├── *-pdf.ts pdf-generator.ts receipt-image.ts   # génération PDF/images côté client
+├── *-pdf.ts pdf-generator.ts   # génération PDF côté client
+├── paiement-wave.ts       # paiement Wave : libellés, écarts, contrôles (page Compte Wave, stands, ajout)
 └── finance-forms.ts consultation-form.ts registration.ts payment-status.ts format.ts utils.ts
 tests/                     # tests unitaires node --test (.mjs)
 public/                    # logos, fonds de certificats

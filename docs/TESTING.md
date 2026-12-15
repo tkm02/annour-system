@@ -3,7 +3,7 @@
 ## 1. Existant
 | Type | Outil | Où | Contenu |
 |---|---|---|---|
-| Unitaires | `node --test` (runner natif, `--experimental-strip-types`) | `tests/*.test.mjs` | `api` (17), `api-modules` (10), `forms` (11), `registration` (7), `navigation` (4), `receipt-image` (4), `roles` (3) |
+| Unitaires | `node --test` (runner natif, `--experimental-strip-types`) | `tests/*.test.mjs` | `api` (17), `api-modules` (10), `forms` (11), `registration` (7), `navigation` (4), `paiement-wave` (8, 2026-12-14), `roles` (3) ; `receipt-image` retiré avec l'envoi de reçus |
 | Types | `tsc --noEmit` | tout le projet | — |
 | Lint | ESLint 9 + `eslint-config-next` | tout le projet | — |
 | Build | `next build` | — | 24 routes statiques |
