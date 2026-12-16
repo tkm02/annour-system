@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Seminariste } from "@/lib/api"
+import { niveauSeminaire } from "@/lib/niveaux"
 import type { Column } from "@/components/common/data-table"
 
 /**
@@ -150,7 +151,7 @@ export function NiveauFilter({ value, onChange, niveaux }: {
       <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par niveau"><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="tous">Tous les niveaux</SelectItem>
-        {niveaux.map((niveau) => <SelectItem key={niveau} value={niveau}>{niveau}</SelectItem>)}
+        {niveaux.map((niveau) => <SelectItem key={niveau} value={niveau}>{niveauSeminaire(niveau)?.libelle ?? niveau}</SelectItem>)}
       </SelectContent>
     </Select>
   )
@@ -177,7 +178,7 @@ export function seminaristeColumns<T extends SeminaristeLigne>(): Column<T>[] {
     },
     {
       id: "niveau", header: "Niveau", sortValue: (s) => s.niveau, hideBelow: "sm",
-      cell: (s) => s.niveau ?? <span className="text-muted-foreground">Non classé</span>,
+      cell: (s) => niveauSeminaire(s.niveau)?.libelle ?? s.niveau ?? <span className="text-muted-foreground">Non classé</span>,
     },
   ]
 }

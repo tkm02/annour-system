@@ -47,6 +47,46 @@ export function centre(
   doc.setCharSpace(0)
 }
 
+/** Coupe un texte en deux lignes de largeurs proches (à une espace ou après un trait d'union) ; une ligne sinon. */
+export function deuxLignes(doc: jsPDF, texte: string, cs = 0): string[] {
+  let meilleure: string[] = [texte]
+  let mini = largeur(doc, texte, cs)
+  for (const m of texte.matchAll(/ +|-(?=\S)/g)) {
+    const coupe = m.index + (m[0] === "-" ? 1 : 0)
+    const lignes = [texte.slice(0, coupe), texte.slice(coupe).trimStart()]
+    const l = Math.max(...lignes.map((ligne) => largeur(doc, ligne, cs)))
+    if (l < mini) [meilleure, mini] = [lignes, l]
+  }
+  return meilleure
+}
+
+/**
+ * Nom d'une personne centré sur `cx`, toujours contenu dans `maxL` : une ligne réduite jusqu'à 70 % (comme `centre`),
+ * puis deux lignes, réduites autant que nécessaire. `decale` : descente de la seconde ligne sous `y` (mm) ; `k2` :
+ * taille de départ des deux lignes (la hauteur libre au-dessus du nom dépend du document).
+ */
+export function centreNom(
+  doc: jsPDF, nom: string, cx: number, y: number,
+  { maxL, taille, cs = 0, decale = 0, k2 = 0.7 }: { maxL: number; taille: number; cs?: number; decale?: number; k2?: number },
+): void {
+  const texte = nom.replace(/\s+/g, " ").trim()
+  doc.setFontSize(taille * 0.7 * PT)
+  if (largeur(doc, texte, cs * 0.7) <= maxL) {
+    doc.setFontSize(taille * PT)
+    return centre(doc, texte, cx, y, { maxL, cs, taille, minK: 0.68 })
+  }
+  const lignes = deuxLignes(doc, texte, cs * 0.7)
+  let k = lignes.length > 1 ? k2 : 0.7
+  doc.setFontSize(taille * k * PT)
+  while (k > 0.1 && lignes.some((ligne) => largeur(doc, ligne, cs * k) > maxL)) {
+    k -= 0.01
+    doc.setFontSize(taille * k * PT)
+  }
+  const interligne = taille * k * 1.08
+  lignes.forEach((ligne, i) =>
+    centre(doc, ligne, cx, y + (lignes.length > 1 ? decale : 0) - (lignes.length - 1 - i) * interligne, { cs: cs * k }))
+}
+
 /** Segment de texte d'une ligne composite (polices différentes sur une même ligne). */
 export interface Segment {
   texte: string

@@ -33,3 +33,16 @@ export function corpsModification<T extends Record<ChampSante, string>>(initial:
   }
   return corps
 }
+
+/** Valeurs signifiant « rien à signaler » (comme l'API : app/models/schemas.py, SANTE_SANS_OBJET ; un tiret seul reste « inconnu »). */
+const SANS_OBJET = new Set(["ras", "r.a.s", "r.a.s.", "neant", "aucun", "aucune", "non", "rien", "rien a signaler"])
+
+/**
+ * État d'une information de santé : « alerte » (à lire), « neant » (déclaré sans objet) ou « inconnu » (jamais
+ * renseigné : ne veut pas dire qu'il n'y a rien).
+ */
+export function etatSante(valeur: string | null | undefined): "alerte" | "neant" | "inconnu" {
+  const texte = (valeur ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+  if (!texte || texte === "-" || texte === "—") return "inconnu"
+  return SANS_OBJET.has(texte) ? "neant" : "alerte"
+}

@@ -34,7 +34,7 @@ export default function SantePage() {
       {error ? <ErrorState message={error} onRetry={load} /> : !stats ? (
         <div className="space-y-6">
           <StatGridSkeleton count={6} />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
             <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
           </div>
@@ -42,7 +42,7 @@ export default function SantePage() {
       ) : (
         <div className="space-y-6">
           <HealthStats stats={stats} />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <HealthDemographics stats={stats} />
             <RecentConsultations />
           </div>

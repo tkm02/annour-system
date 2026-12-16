@@ -2,7 +2,7 @@
 
 import type React from "react"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -11,9 +11,7 @@ import { AuthCard } from "@/components/auth/auth-shell"
 import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { authApi } from "@/lib/api"
 import { homeFor } from "@/lib/navigation"
-import { normalizeRole } from "@/lib/roles"
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
@@ -23,8 +21,13 @@ export default function LoginForm() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const { login } = useAuth()
+  const { login, user, isAuthenticated } = useAuth()
   const router = useRouter()
+
+  // Session déjà ouverte (retour à l'accueil, page 404…) ou connexion réussie : tableau de bord du rôle (F-F8)
+  useEffect(() => {
+    if (isAuthenticated && user) router.replace(homeFor(user.role))
+  }, [isAuthenticated, user, router])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,11 +46,6 @@ export default function LoginForm() {
 
       if (success) {
         toast.success("Connexion réussie")
-        // F-F8 : chaque rôle arrive sur son propre tableau de bord
-        const role = normalizeRole(authApi.getCurrentUser()?.role)
-        setTimeout(() => {
-          router.push(homeFor(role))
-        }, 500)
       } else {
         // Message affiché une seule fois, dans l'encadré role="alert" (plus de toast en double)
         setError("Identifiant ou mot de passe incorrect")

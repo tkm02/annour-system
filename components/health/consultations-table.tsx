@@ -8,6 +8,7 @@ import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
 import { EmptyState, errorText } from "@/components/common/states"
 import ConsultationModal from "@/components/health/consultation-modal"
+import HealthSeminaristModal from "@/components/health/health-seminarist-modal"
 import { Button } from "@/components/ui/button"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
@@ -25,6 +26,7 @@ export default function ConsultationsTable() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [fiche, setFiche] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -62,7 +64,7 @@ export default function ConsultationsTable() {
       ),
     },
     { id: "motif", header: "Motif", cell: (c) => c.motif_consultation, className: "max-w-xs truncate" },
-    { id: "medecin", header: "Médecin", cell: (c) => c.medecin_responsable ?? "—", hideBelow: "md" },
+    { id: "medecin", header: "Médecin", cell: (c) => c.medecin_responsable ?? "—", hideBelow: "lg" },
     { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },
   ]
 
@@ -109,7 +111,9 @@ export default function ConsultationsTable() {
       />
       {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
 
-      <ConsultationModal consultationId={selected} onClose={() => setSelected(null)} onChanged={load} />
+      <ConsultationModal consultationId={selected} onClose={() => setSelected(null)} onChanged={load}
+        onOpenFiche={(matricule) => { setSelected(null); setFiche(matricule) }} />
+      <HealthSeminaristModal matricule={fiche} onClose={() => setFiche(null)} />
     </>
   )
 }

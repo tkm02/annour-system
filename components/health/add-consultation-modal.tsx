@@ -5,15 +5,17 @@ import { useEffect, useState } from "react"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import AbandonConfirm from "@/components/common/abandon-confirm"
 import { errorText } from "@/components/common/states"
 import ConsultationFields from "@/components/health/consultation-fields"
+import DossierSante, { BandeauVital, type InfosVitales } from "@/components/health/dossier-sante"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/auth-context"
 import { isAdministration } from "@/lib/roles"
 import { ApiError, santeApi } from "@/lib/api"
 import { buildConsultation, validateConsultation, type ConsultationFormValues, type Errors } from "@/lib/consultation-form"
 import { nowLocalInput } from "@/lib/format"
+import { saisieModifiee } from "@/lib/saisie"
 
 const empty = (): ConsultationFormValues => ({
   date_consultation: nowLocalInput(),
@@ -24,24 +26,36 @@ const empty = (): ConsultationFormValues => ({
   medecin_responsable_id: "",
 })
 
-/** F-S4 : nouvelle consultation. Un admin doit désigner le médecin ; un utilisateur « sante » l'est par défaut. */
+/** F-S4 : nouvelle consultation, allergies et antécédents rappelés pendant la prescription. Un admin doit désigner le médecin ; un utilisateur « sante » l'est par défaut. */
 export default function AddConsultationModal({ patient, onClose, onCreated }: {
-  patient: { matricule: string; nom: string } | null
+  patient: { matricule: string; nom: string; infos: InfosVitales } | null
   onClose: () => void
   onCreated: () => void
 }) {
   const { user } = useAuth()
   const isAdmin = isAdministration(user?.role)
   const [values, setValues] = useState<ConsultationFormValues>(empty)
+  const [initial, setInitial] = useState<ConsultationFormValues>(values)
+  const [abandon, setAbandon] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
 
+  const matricule = patient?.matricule
   useEffect(() => {
-    if (patient) {
-      setValues(empty())
+    if (matricule) {
+      const vide = empty()
+      setInitial(vide)
+      setValues(vide)
       setErrors({})
+      setAbandon(false)
     }
-  }, [patient])
+  }, [matricule])
+
+  const requestClose = () => {
+    if (saving) return
+    if (saisieModifiee(initial, values)) setAbandon(true)
+    else onClose()
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -69,22 +83,25 @@ export default function AddConsultationModal({ patient, onClose, onCreated }: {
   }
 
   return (
-    <Dialog open={!!patient} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Nouvelle consultation</DialogTitle>
-          <DialogDescription>{patient ? `${patient.nom} — ${patient.matricule}` : ""}</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <ConsultationFields idPrefix="new-consultation" values={values} errors={errors} showMedecin={isAdmin}
-            onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))} />
-          {errors._form && <p className="text-sm text-destructive whitespace-pre-line" role="alert">{errors._form}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Enregistrer</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <DossierSante
+      open={!!patient}
+      onRequestClose={requestClose}
+      titre="Nouvelle consultation"
+      description={patient ? `${patient.nom} — ${patient.matricule}` : ""}
+      entete={patient && <BandeauVital infos={patient.infos} />}
+      pied={<>
+        <Button type="button" variant="outline" onClick={requestClose} disabled={saving}>Annuler</Button>
+        <Button type="submit" form="new-consultation-form" disabled={saving}>
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}Enregistrer
+        </Button>
+      </>}
+    >
+      <form id="new-consultation-form" onSubmit={submit} className="space-y-4" noValidate>
+        <ConsultationFields idPrefix="new-consultation" values={values} errors={errors} showMedecin={isAdmin}
+          onChange={(field, value) => setValues((v) => ({ ...v, [field]: value }))} />
+        {errors._form && <p className="text-sm text-destructive whitespace-pre-line" role="alert">{errors._form}</p>}
+      </form>
+      <AbandonConfirm open={abandon} onCancel={() => setAbandon(false)} onAbandon={() => { setAbandon(false); onClose() }} />
+    </DossierSante>
   )
 }

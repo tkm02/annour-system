@@ -23,13 +23,13 @@ export default function Pager({ page, limit, total, onPageChange, disabled }: Pa
       </p>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={disabled || page <= 1}>
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Précédent
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" /> <span className="max-[359px]:sr-only">Précédent</span>
         </Button>
-        <span className="text-sm">
+        <span className="whitespace-nowrap text-sm">
           Page {page} / {pages}
         </span>
         <Button variant="outline" size="sm" onClick={() => onPageChange(page + 1)} disabled={disabled || page >= pages}>
-          Suivant <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          <span className="max-[359px]:sr-only">Suivant</span> <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
     </div>

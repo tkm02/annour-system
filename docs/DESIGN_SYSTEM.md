@@ -68,3 +68,15 @@ charge pas ; `tone="print"` pour les aperçus papier). Les avatars bleus sont r�
 Photo par défaut seule : `components/common/id-photo-placeholder.tsx`. Avatars, géométrie de la silhouette neutre,
 lecture du sexe et couleurs d'impression communs avec les PDF (badges, bulletin) : `lib/silhouettes.ts` — ne jamais
 choisir un avatar ni dessiner une silhouette à part.
+
+**Dialogues de santé** (2026-12-15) : `components/health/dossier-sante.tsx` — en-tête fixe avec le logo An-Nour, mention
+« Confidentiel — accès tracé », bandeau d'alerte allergies / antécédents, parent à prévenir (numéro cliquable), « Non
+renseigné » pour un champ vide. Toute vue d'un dossier médical passe par lui.
+**Montants** : `lib/format.ts` (`formatMontant` → « 6 000 FCFA », espaces insécables ; `formatMontantPdf` pour jsPDF).
+`StatCard` réduit seul la taille d'un montant ; ne pas écrire « F » ni « F CFA ».
+**Graphiques** : barres horizontales de `bar-chart.tsx` (libellé et valeur écrits, lisibles sans la couleur).
+**Saisie** : `lib/saisie.ts` + `components/common/abandon-confirm.tsx` demandent confirmation avant de perdre un
+formulaire modifié. Deux boutons de pied de dialogue qui se remplacent (« Modifier » / « Enregistrer ») portent une
+`key` distincte, sinon le clic sur le premier envoie le formulaire du second (`tests/interface.test.mjs`).
+**Titres d'onglet** : un `layout.tsx` par route avec `lib/titre-page.ts` ; écrans pleine page (introuvable, erreur,
+accès refusé) : `components/layout/ecran-message.tsx`.

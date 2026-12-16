@@ -3,7 +3,7 @@
 // (deux lignes), le nom, le texte, la ville et la date, le signataire et la version dans le sceau. Plan : § 3.4, § 3.7.
 import { jsPDF } from "jspdf"
 
-import { centre, ligneComposite, lignesParagraphe, paragraphe, police } from "./dessin"
+import { centre, centreNom, ligneComposite, lignesParagraphe, paragraphe, police } from "./dessin"
 import type { DiplomeDonnees } from "./donnees"
 import { cadreDiplome, DIPLOME, type Cadre } from "./mise-en-page"
 import { enregistrerPolices, type PolicesChargees } from "./polices"
@@ -11,6 +11,7 @@ import { PROFILS } from "./profils"
 
 /** Textes de l'édition imprimés sur les diplômes (lib/edition.ts). */
 export interface TextesDiplome {
+  nomOfficiel: string
   version: string
   organisation: string
   theme: string
@@ -46,7 +47,7 @@ export function dessinerDiplome(
   police(doc, "Jakarta", "normal", T(2.5), "#555555")
   centre(doc, ed.organisation.toUpperCase(), X(148.9), Y(y.org), { cs: T(0.75), maxL: T(160), taille: T(2.5) })
   police(doc, "Jakarta", "bold", T(3), p.c2)
-  centre(doc, `SÉMINAIRE ISLAMIQUE ET MANAGÉRIAL AN-NOUR ${ed.version}`, X(148.7), Y(y.sem), { cs: T(0.42), maxL: T(170), taille: T(3) })
+  centre(doc, `${ed.nomOfficiel} · An-Nour ${ed.version}`.toUpperCase(), X(148.7), Y(y.sem), { cs: T(0.42), maxL: T(136), taille: T(3) })
   ligneComposite(doc, [
     { texte: "THÈME  ", famille: "Jakarta", style: "bold", taille: T(2.3), couleur: p.c2, cs: T(0.5) },
     { texte: `« ${ed.theme} »`, famille: "Cormorant", style: "semibolditalic", taille: T(4), couleur: p.c1 },
@@ -60,7 +61,7 @@ export function dessinerDiplome(
   police(doc, "Cormorant", "italic", T(6), p.c2)
   centre(doc, d.sousTitre, X(148.5), Y(79.9), { maxL: T(190), taille: T(6) })
   police(doc, "Cormorant", "semibolditalic", T(15.5), p.c1)
-  centre(doc, d.nom, X(148.5), Y(105.4), { maxL: T(178), taille: T(15.5) })
+  centreNom(doc, d.nom, X(148.5), Y(105.4), { maxL: T(178), taille: T(15.5), decale: T(0.5), k2: 0.44 })
   paragraphe(doc, d.texte, X(148.5), Y(TEXTE.haut), T(TEXTE.largeur), T(TEXTE.taille), "#2A2A2A", p.c1)
   if (d.mention) {
     police(doc, "Jakarta", "extrabold", T(3.3), p.c1)

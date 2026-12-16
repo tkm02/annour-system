@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { formatDate } from "@/lib/format"
 import { initials } from "@/lib/nav-ui"
 
 export interface RecentRegistration {
@@ -13,11 +14,6 @@ export interface RecentRegistration {
   dortoir?: string | null
   registration_date?: string | null
 }
-
-const formatDate = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : "—"
 
 /** Dernières inscriptions (liste déjà triée par l'appelant). */
 export default function RecentRegistrations({ rows }: { rows: RecentRegistration[] }) {
@@ -45,13 +41,13 @@ export default function RecentRegistrations({ rows }: { rows: RecentRegistration
                   {initials(`${r.prenom} ${r.nom}`)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{r.nom} {r.prenom}</p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="break-words text-sm font-medium text-foreground">{r.nom} {r.prenom}</p>
+                  <p className="text-xs text-muted-foreground">
                     <span className="font-mono">{r.matricule}</span> · {r.sexe === "M" ? "Garçon" : r.sexe === "F" ? "Fille" : "—"} · {r.dortoir || "Dortoir non attribué"}
                   </p>
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground" dateTime={r.registration_date ?? undefined}>
-                  {formatDate(r.registration_date)}
+                  {formatDate(r.registration_date, true)}
                 </time>
               </li>
             ))}

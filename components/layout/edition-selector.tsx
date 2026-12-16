@@ -3,9 +3,10 @@
 import { useSyncExternalStore } from "react"
 import { Archive } from "lucide-react"
 
+import { DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { EDITION_COURANTE, EDITIONS_ARCHIVES, anneeEdition, editionConsultee } from "@/lib/api"
-import { EDITION } from "@/lib/edition"
+import { useEdition } from "@/hooks/use-edition"
 import { canManageAccess } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,37 @@ export function useEditionArchive(): string | null {
   return useSyncExternalStore(sansAbonnement, () => editionConsultee.get(), () => null)
 }
 
+function choisirEdition(valeur: string) {
+  const code = valeur === EDITION_COURANTE ? null : valeur
+  if (code === editionConsultee.get()) return
+  editionConsultee.set(code)
+  // Toutes les données affichées appartiennent à l'édition précédente : rechargement complet de la page
+  window.location.reload()
+}
+
+/** Sous 1280 px, l'en-tête n'a pas la place d'afficher l'édition : elle est dans le menu utilisateur. */
+export function EditionMenu({ role }: { role?: string | null }) {
+  const archive = useEditionArchive()
+  const edition = useEdition()
+  const courante = `${edition.libelle} · ${edition.annee}`
+  return (
+    <div className="xl:hidden">
+      <DropdownMenuLabel className="text-xs text-muted-foreground">Édition</DropdownMenuLabel>
+      {canManageAccess(role) ? (
+        <DropdownMenuRadioGroup value={archive ?? EDITION_COURANTE} onValueChange={choisirEdition}>
+          <DropdownMenuRadioItem value={EDITION_COURANTE}>{courante} (en cours)</DropdownMenuRadioItem>
+          {EDITIONS_ARCHIVES.map((code) => (
+            <DropdownMenuRadioItem key={code} value={code}>Archive {anneeEdition(code)}</DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      ) : (
+        <p className="px-2 pb-1.5 text-sm">{courante}</p>
+      )}
+      <DropdownMenuSeparator />
+    </div>
+  )
+}
+
 /**
  * Édition affichée dans l'en-tête (correctif du 2026-11-29). Tous les rôles voient l'édition courante ; le
  * super_admin peut basculer vers une archive, signalée en couleur d'avertissement sur toutes les tailles d'écran.
@@ -24,8 +56,9 @@ export function useEditionArchive(): string | null {
  */
 export default function EditionSelector({ role }: { role?: string | null }) {
   const archive = useEditionArchive()
+  const edition = useEdition()
 
-  const courante = `${EDITION.libelle} · ${EDITION.annee}`
+  const courante = `${edition.libelle} · ${edition.annee}`
 
   if (!canManageAccess(role)) {
     return (
@@ -38,16 +71,8 @@ export default function EditionSelector({ role }: { role?: string | null }) {
     )
   }
 
-  const choisir = (valeur: string) => {
-    const code = valeur === EDITION_COURANTE ? null : valeur
-    if (code === archive) return
-    editionConsultee.set(code)
-    // Toutes les données affichées appartiennent à l'édition précédente : rechargement complet de la page
-    window.location.reload()
-  }
-
   return (
-    <Select value={archive ?? EDITION_COURANTE} onValueChange={choisir}>
+    <Select value={archive ?? EDITION_COURANTE} onValueChange={choisirEdition}>
       <SelectTrigger
         aria-label="Édition consultée"
         title={archive ? `Archive ${anneeEdition(archive)} : données de l'édition passée` : "Édition en cours"}

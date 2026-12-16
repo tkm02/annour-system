@@ -18,10 +18,9 @@ const jakarta = Plus_Jakarta_Sans({
 })
 
 export const metadata: Metadata = {
-  title: "An-Nour Admin",
-  description: "Administration du séminaire An-Nour",
-  generator: "Next.js",
-  icons: { icon: "/ANNOUR.png", apple: "/ANNOUR.png" },
+  // Titre de chaque page : `layout.tsx` de la route (lib/titre-page.ts). Icônes : app/icon.png et app/apple-icon.png
+  title: "An-Nour — Back-office",
+  description: "Back-office des comités du séminaire An-Nour",
 }
 
 export default function RootLayout({
@@ -36,8 +35,9 @@ export default function RootLayout({
           <AuthProvider>
             <Suspense fallback={null}>
               {children}
-              {/* Notifications : sonner seul (F-11, décision D6) ; suit le thème choisi (ADR 0003) */}
-              <SonnerToaster richColors closeButton position="top-right" />
+              {/* Notifications : sonner seul (F-11, décision D6) ; suit le thème choisi (ADR 0003). Pas de croix : son
+                  libellé anglais (« Close toast ») n'est pas réglable ; la notification part seule ou se glisse. */}
+              <SonnerToaster richColors position="top-right" />
             </Suspense>
           </AuthProvider>
         </ThemeProvider>

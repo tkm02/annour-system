@@ -28,23 +28,23 @@ export default function DemographicsTable({ rows }: { rows: NiveauStats[] }) {
                 <tr className="border-b border-border text-xs text-muted-foreground">
                   <th scope="col" className="py-2 pr-2 text-left font-semibold">Niveau</th>
                   <th scope="col" className="hidden w-2/5 py-2 font-semibold sm:table-cell"><span className="sr-only">Proportion</span></th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">Garçons</th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold">Filles</th>
+                  <th scope="col" className="px-1.5 py-2 text-right font-semibold sm:px-2">Garçons</th>
+                  <th scope="col" className="px-1.5 py-2 text-right font-semibold sm:px-2">Filles</th>
                   <th scope="col" className="py-2 pl-2 text-right font-semibold">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.niveau} className="border-b border-border last:border-0">
-                    <th scope="row" className="max-w-40 truncate py-2.5 pr-2 text-left font-medium" title={row.niveau}>{row.niveau}</th>
+                    <th scope="row" className="py-2.5 pr-2 text-left font-medium">{row.niveau}</th>
                     <td className="hidden py-2.5 sm:table-cell" aria-hidden="true">
-                      <div className="flex h-2 overflow-hidden rounded-full bg-muted" style={{ width: `${(row.total / max) * 100}%` }}>
+                      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-card" style={{ width: `${(row.total / max) * 100}%` }}>
                         <span className="bg-chart-1" style={{ width: `${row.total ? (row.garcons / row.total) * 100 : 0}%` }} />
                         <span className="bg-chart-4" style={{ width: `${row.total ? (row.filles / row.total) * 100 : 0}%` }} />
                       </div>
                     </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{row.garcons}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums">{row.filles}</td>
+                    <td className="px-1.5 py-2.5 text-right tabular-nums sm:px-2">{row.garcons}</td>
+                    <td className="px-1.5 py-2.5 text-right tabular-nums sm:px-2">{row.filles}</td>
                     <td className="py-2.5 pl-2 text-right font-semibold tabular-nums">{row.total}</td>
                   </tr>
                 ))}

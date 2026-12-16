@@ -7,6 +7,7 @@ import { activeHref, groupBySection } from "@/lib/nav-ui";
 import { homeFor, navigationFor, type IconName, type NavItem } from "@/lib/navigation";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { useEffect, useRef } from "react";
 import {
   CalendarCheck,
   Award,
@@ -18,6 +19,7 @@ import {
   FlaskConical,
   GraduationCap,
   Heart,
+  KeyRound,
   LayoutDashboard,
   MessageSquare,
   PanelLeftClose,
@@ -44,6 +46,7 @@ export const NAV_ICONS: Record<IconName, LucideIcon> = {
   certificate: Award,
   message: MessageSquare,
   settings: Settings,
+  access: KeyRound,
   finance: BarChart3,
   health: Heart,
   science: FlaskConical,
@@ -109,9 +112,20 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
   const items = navigationFor(user?.role);
   const active = activeHref(items, pathname);
   const sections = groupBySection(items);
+  const nav = useRef<HTMLElement>(null);
+
+  // La coquille est remontée à chaque page : l'entrée active est ramenée dans la partie visible du menu
+  useEffect(() => {
+    const zone = nav.current;
+    const actif = zone?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!zone || !actif) return;
+    const z = zone.getBoundingClientRect();
+    const a = actif.getBoundingClientRect();
+    if (a.top < z.top || a.bottom > z.bottom) zone.scrollTop += a.top - z.top - (z.height - a.height) / 2;
+  }, [active]);
 
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Navigation principale">
+    <nav ref={nav} className="flex-1 overflow-y-auto px-3 py-2" aria-label="Navigation principale">
       {sections.map((section, index) => (
         <div key={section.title} className={cn(index > 0 && "mt-4")}>
           {collapsed ? (

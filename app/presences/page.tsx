@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { CalendarCheck, CalendarPlus, Download, Loader2, Lock, RefreshCw, Unlock, UserCheck, UserX } from "lucide-react"
+import { CalendarCheck, CalendarPlus, Download, Loader2, Lock, RefreshCw, Search, Unlock, UserCheck, UserX } from "lucide-react"
 import { toast } from "sonner"
 
 import ConfirmDialog from "@/components/common/confirm-dialog"
@@ -26,6 +26,7 @@ import {
 import { formatDate } from "@/lib/format"
 import { niveauSeminaire, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 import { canWriteEvaluations } from "@/lib/roles"
+import { matchesSearch } from "@/lib/table"
 
 const niveauxTexte = (niveaux: string[]) =>
   niveaux.length ? niveaux.map((n) => niveauSeminaire(n)?.libelle ?? n).join(", ") : "Tous les niveaux"
@@ -60,7 +61,7 @@ function NouvelleSeanceDialog({ open, onClose, onCreated }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Nouvelle séance</DialogTitle>
           <DialogDescription>Les séminaristes des niveaux cochés sont attendus (aucun coché : tous).</DialogDescription>
@@ -120,7 +121,11 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
   const [cloture, setCloture] = useState(false)
   const [justifier, setJustifier] = useState<PersonneSeance | null>(null)
   const [motif, setMotif] = useState("")
+  const [recherche, setRecherche] = useState("")
+  // Retrait d'une présence ou d'une justification : confirmé au nom de la personne
+  const [retrait, setRetrait] = useState<{ type: "present" | "justifie"; personne: PersonneSeance } | null>(null)
   const f = feuille.data
+  const nomDe = (p: PersonneSeance) => `${p.nom} ${p.prenom}`
 
   const action = async (fn: () => Promise<unknown>, message: string) => {
     setBusy(true)
@@ -148,9 +153,16 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
     URL.revokeObjectURL(url)
   }
 
-  const liste = (personnes: PersonneSeance[], type: "present" | "justifie" | "absent") => personnes.length === 0 ? (
-    <p className="py-6 text-center text-sm text-muted-foreground">Personne dans cette liste.</p>
-  ) : (
+  const liste = (toutes: PersonneSeance[], type: "present" | "justifie" | "absent") => {
+    const personnes = toutes.filter((p) => matchesSearch(recherche, [p.nom, p.prenom, p.matricule]))
+    if (personnes.length === 0) {
+      return (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {toutes.length === 0 ? "Personne dans cette liste." : "Personne ne correspond à cette recherche dans cette liste."}
+        </p>
+      )
+    }
+    return (
     <ul className="divide-y divide-border rounded-md border border-border">
       {personnes.map((p) => (
         <li key={p.matricule} className="flex flex-wrap items-center justify-between gap-2 p-2.5 text-sm">
@@ -163,30 +175,32 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
             </p>
           </div>
           {peutSaisir && type === "absent" && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => { setJustifier(p); setMotif("") }}>
+            <Button size="sm" variant="outline" disabled={busy} aria-label={`Justifier l'absence de ${nomDe(p)}`}
+              onClick={() => { setJustifier(p); setMotif("") }}>
               Justifier
             </Button>
           )}
           {peutSaisir && type === "justifie" && (
-            <Button size="sm" variant="ghost" disabled={busy}
-              onClick={() => action(() => presencesApi.retirerJustification(seanceId, p.matricule), "Justification retirée")}>
-              Retirer
+            <Button size="sm" variant="ghost" disabled={busy} aria-label={`Retirer la justification de ${nomDe(p)}`}
+              onClick={() => setRetrait({ type: "justifie", personne: p })}>
+              Retirer la justification
             </Button>
           )}
           {peutSaisir && type === "present" && f?.statut === "ouverte" && (
-            <Button size="sm" variant="ghost" disabled={busy}
-              onClick={() => action(() => presencesApi.annulerPresence(seanceId, p.matricule), "Présence annulée")}>
-              Annuler
+            <Button size="sm" variant="ghost" disabled={busy} aria-label={`Retirer la présence de ${nomDe(p)}`}
+              onClick={() => setRetrait({ type: "present", personne: p })}>
+              Retirer la présence
             </Button>
           )}
         </li>
       ))}
     </ul>
-  )
+    )
+  }
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{f?.libelle ?? "Feuille de présence"}</DialogTitle>
           <DialogDescription>
@@ -206,6 +220,11 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
                 {f.presents} présent(s) sur {f.attendus} • {f.justifies} justifié(s) • {f.liste_absents.length} absent(s)
               </span>
             </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} className="pl-9"
+                aria-label="Rechercher dans la feuille" placeholder="Nom, prénom ou matricule" />
+            </div>
             <Tabs defaultValue="presents">
               <TabsList className="w-full">
                 <TabsTrigger value="presents">Présents ({f.liste_presents.length})</TabsTrigger>
@@ -216,21 +235,6 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
               <TabsContent value="absents">{liste(f.liste_absents, "absent")}</TabsContent>
               <TabsContent value="justifies">{liste(f.liste_justifies, "justifie")}</TabsContent>
             </Tabs>
-            {justifier && (
-              <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
-                <Field id="justif-motif" label={`Motif de l'absence de ${justifier.prenom} ${justifier.nom}`}
-                  hint="L'absence justifiée ne retire pas de point de conduite.">
-                  {(p) => <Input {...p} value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} autoFocus />}
-                </Field>
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={() => setJustifier(null)} disabled={busy}>Annuler</Button>
-                  <Button disabled={busy || motif.trim().length < 3} onClick={() => action(async () => {
-                    await presencesApi.justifier(seanceId, justifier.matricule, motif.trim())
-                    setJustifier(null)
-                  }, "Absence justifiée")}>Justifier</Button>
-                </div>
-              </div>
-            )}
           </div>
         ) : null}
 
@@ -247,6 +251,50 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
             </Button>
           ))}
         </DialogFooter>
+
+        <Dialog open={!!justifier} onOpenChange={(o) => !o && !busy && setJustifier(null)}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Justifier l&apos;absence</DialogTitle>
+              <DialogDescription>{justifier && `${nomDe(justifier)} — ${justifier.matricule}`}</DialogDescription>
+            </DialogHeader>
+            <form className="space-y-4" noValidate onSubmit={(e) => {
+              e.preventDefault()
+              if (!justifier || motif.trim().length < 3) return
+              void action(async () => {
+                await presencesApi.justifier(seanceId, justifier.matricule, motif.trim())
+                setJustifier(null)
+              }, "Absence justifiée")
+            }}>
+              <Field id="justif-motif" label="Motif *" hint="3 caractères au moins. Une absence justifiée ne retire pas de point de conduite.">
+                {(p) => <Input {...p} value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} />}
+              </Field>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setJustifier(null)} disabled={busy}>Annuler</Button>
+                <Button type="submit" disabled={busy || motif.trim().length < 3}>
+                  {busy && <Loader2 className="animate-spin" aria-hidden="true" />}Justifier l&apos;absence
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <ConfirmDialog
+          open={!!retrait}
+          title={retrait?.type === "present" ? `Retirer la présence de ${nomDe(retrait.personne)} ?`
+            : `Retirer la justification de ${retrait ? nomDe(retrait.personne) : ""} ?`}
+          description={retrait?.type === "present"
+            ? "La personne repassera dans la liste des absents. Elle pourra être scannée de nouveau tant que la séance est ouverte."
+            : "L'absence redeviendra non justifiée et retirera 2 points de conduite si la séance est clôturée."}
+          confirmLabel={retrait?.type === "present" ? "Retirer la présence" : "Retirer la justification"}
+          busy={busy}
+          onCancel={() => setRetrait(null)}
+          onConfirm={() => retrait && action(async () => {
+            if (retrait.type === "present") await presencesApi.annulerPresence(seanceId, retrait.personne.matricule)
+            else await presencesApi.retirerJustification(seanceId, retrait.personne.matricule)
+            setRetrait(null)
+          }, retrait.type === "present" ? "Présence retirée" : "Justification retirée")}
+        />
 
         <ConfirmDialog
           open={cloture}
@@ -281,7 +329,7 @@ export default function PresencesPage() {
       sortValue: (s) => s.date },
     { id: "libelle", header: "Séance", cell: (s) => <span className="font-medium">{s.libelle}</span>,
       sortValue: (s) => s.libelle },
-    { id: "niveaux", header: "Niveaux", cell: (s) => niveauxTexte(s.niveaux), hideBelow: "md" },
+    { id: "niveaux", header: "Niveaux", cell: (s) => niveauxTexte(s.niveaux), hideBelow: "lg" },
     {
       id: "presents", header: "Présents", sortValue: (s) => tauxSeance(s),
       cell: (s) => (

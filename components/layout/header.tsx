@@ -28,7 +28,7 @@ import { breadcrumbFor, initials, SUB_PAGE_LABELS } from "@/lib/nav-ui"
 import { navigationFor } from "@/lib/navigation"
 import { roleLabel } from "@/lib/roles"
 import CommandMenu from "./command-menu"
-import EditionSelector from "./edition-selector"
+import EditionSelector, { EditionMenu } from "./edition-selector"
 import ThemeToggle from "./theme-toggle"
 
 interface HeaderProps {
@@ -111,6 +111,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
             <span className="block text-xs text-muted-foreground">{user ? roleLabel(user.role) : ""}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <EditionMenu role={user?.role} />
           <DropdownMenuItem onSelect={() => setConfirmAll(true)}>
             <MonitorSmartphone aria-hidden="true" />
             Déconnecter tous mes appareils

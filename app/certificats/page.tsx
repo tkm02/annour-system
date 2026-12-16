@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
+import { useEdition } from "@/hooks/use-edition"
 import { useListe } from "@/hooks/use-liste"
 import { formateursApi, recensementCoApi, scientificApi, standsApi, type Seminariste } from "@/lib/api"
 import { sansExpirees } from "@/lib/expiration-inscriptions"
@@ -31,7 +32,7 @@ import { qualiteLabel } from "@/lib/recensement-co"
 
 const NOTES = [
   "A4 paysage, un document par page, rendu à 94 % (marges pour l'imprimante de bureau)",
-  "Thème, organisation, signataire, ville et date : variables d'environnement de l'édition",
+  "Thème, organisation, signataire, ville et date : écran « Paramètres de l'édition » (super administrateur)",
   `Texte limité à ${LIGNES_MAX} lignes : un document plus long est signalé et non généré`,
   "Sans QR code de vérification tant que la page publique n'existe pas",
 ]
@@ -52,8 +53,6 @@ async function generer(liste: DiplomeDonnees[], options: { etape: (e: Etape) => 
   }
 }
 
-/** Textes de l'édition (constantes de build) utilisés dans les textes des diplômes. */
-const TEXTES: EditionTextes = { version: EDITION.version, dates: EDITION.dates, ville: EDITION.ville }
 const CODE_EDITION = codeEditionAnnee(EDITION.annee)
 
 const CRITERES_SEM: Critere[] = [
@@ -81,7 +80,7 @@ function ChoixSignature() {
         <div className="flex items-start gap-2">
           <RadioGroupItem value="scannee" id="signature-scannee" disabled />
           <Label htmlFor="signature-scannee" className="font-normal leading-snug text-muted-foreground">
-            Signature scannée — disponible quand l&apos;API la fournira aux seuls comptes autorisés
+            Signature scannée — pas encore disponible
           </Label>
         </div>
       </RadioGroup>
@@ -91,6 +90,9 @@ function ChoixSignature() {
 
 export default function DiplomesPage() {
   const blocage = useBlocageDocuments("diplomes")
+  const { version, dates, ville } = useEdition()
+  /** Textes de l'édition utilisés dans les textes des diplômes */
+  const textes = useMemo<EditionTextes>(() => ({ version, dates, ville }), [version, dates, ville])
   const seminaristes = useListe(chargerSeminaristes, "Impossible de charger les séminaristes.")
   const co = useListe(chargerCO, "Impossible de charger les fiches CO validées.")
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
@@ -101,30 +103,30 @@ export default function DiplomesPage() {
     const pep: LigneDocument<DiplomeDonnees>[] = []
     for (const s of seminaristes.donnees) {
       const ligne = {
-        donnees: diplomeSeminariste(s, TEXTES),
+        donnees: diplomeSeminariste(s, textes),
         identifiant: s.matricule,
         criteres: { niveau: niveauSeminaire(s.niveau)?.libelle ?? "Non classé", dortoir: s.dortoir ?? "" },
       }
       ;(estPepiniere(s) ? pep : sem).push(ligne)
     }
     return [sem, pep]
-  }, [seminaristes.donnees])
+  }, [seminaristes.donnees, textes])
 
   const lignesCO = useMemo(() => co.donnees.map((p) => ({
-    donnees: diplomeMembreCO(p, TEXTES),
+    donnees: diplomeMembreCO(p, textes),
     identifiant: identifiantCO(p.id, CODE_EDITION),
     criteres: { commission: p.commission ?? "", qualite: p.qualite ? qualiteLabel(p.qualite) : "" },
-  })), [co.donnees])
+  })), [co.donnees, textes])
 
   const lignesFormateurs = useMemo(() => formateurs.donnees.map((f) => ({
-    donnees: diplomeFormateur(f, TEXTES), identifiant: `FORM-${CODE_EDITION}-${f.id.slice(-6).toUpperCase()}`,
+    donnees: diplomeFormateur(f, textes), identifiant: `FORM-${CODE_EDITION}-${f.id.slice(-6).toUpperCase()}`,
     criteres: { module: f.module ?? "" },
-  })), [formateurs.donnees])
+  })), [formateurs.donnees, textes])
 
   // un certificat par exposant de l'offre (titulaire, puis second exposant du grand stand)
-  const lignesExposants = useMemo(() => stands.donnees.flatMap((r) => diplomesExposant(r, TEXTES).map((donnees, i) => ({
+  const lignesExposants = useMemo(() => stands.donnees.flatMap((r) => diplomesExposant(r, textes).map((donnees, i) => ({
     donnees, identifiant: i === 0 ? r.reference : `${r.reference}-E2`, criteres: { stand: numerosStand(r) },
-  }))), [stands.donnees])
+  }))), [stands.donnees, textes])
 
   const commun = {
     type: "diplomes" as const, generer, blocage, notes: NOTES, options: <ChoixSignature />,
@@ -170,7 +172,7 @@ export default function DiplomesPage() {
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
-            description="Certificat de participation du titulaire de chaque réservation de stand validée."
+            description="Certificat de participation de chaque exposant des réservations de stand validées (second exposant compris)."
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
             criteres={CRITERES_EXPOSANTS} />
         </TabsContent>

@@ -23,6 +23,7 @@ import {
 } from "@/lib/api"
 import PDFGenerator, { type SeminaristData } from "@/lib/pdf-generator"
 import { creerJetonFormulaire, formulaireExpire } from "@/lib/jeton-formulaire"
+import { formatMontant } from "@/lib/format"
 import { messageStatutWave } from "@/lib/paiement-wave"
 import {
   COMMUNE_AUTRE, EMPTY_REGISTRATION_FORM, buildRegistrationPayload, computeAge, mapServerFieldErrors,
@@ -411,7 +412,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           <CardDescription>
             Matricule : <span className="font-mono font-semibold text-foreground">{registration.matricule}</span>
             {" — "}
-            {registration.prenom} {registration.nom}
+            {registration.nom} {registration.prenom}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6" aria-live="polite">
@@ -435,7 +436,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
               <Clock className="h-4 w-4" aria-hidden="true" />
               <AlertTitle>Paiement en attente</AlertTitle>
               <AlertDescription className="text-warning-strong">
-                Lancez le paiement Wave ({status ? `${status.fee.toLocaleString("fr-FR")} F` : "tarif de l'édition"}).
+                Lancez le paiement Wave ({status ? `${formatMontant(status.fee)}` : "tarif de l'édition"}).
                 Paiement en espèces : à faire valider par la commission Finances (Finances › Paiements).
               </AlertDescription>
             </Alert>
@@ -505,7 +506,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
           {mode === "public" ? "INSCRIPTION AU SÉMINAIRE" : "Fiche d'inscription"}
         </CardTitle>
         <CardDescription>
-          Frais d&apos;inscription{status ? ` : ${status.fee.toLocaleString("fr-FR")} F` : ""}, payés en ligne avec Wave
+          Frais d&apos;inscription{status ? ` : ${formatMontant(status.fee)}` : ""}, payés en ligne avec Wave
           juste après l&apos;enregistrement : le paiement est confirmé automatiquement.
         </CardDescription>
       </CardHeader>

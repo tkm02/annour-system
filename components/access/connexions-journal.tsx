@@ -49,11 +49,17 @@ export default function ConnexionsJournal() {
   const compte = (e: EvenementConnexion) =>
     e.username ?? (e.user_id ? "compte supprimé" : <span className="font-sans text-muted-foreground">identifiant inconnu</span>)
 
+  // Adresse IP et navigateur : colonnes sur grand écran, seconde ligne en dessous de 1024 px
+  const origine = (e: EvenementConnexion) => `IP ${e.ip_address ?? "inconnue"} · ${navigateurCourt(e.user_agent)}`
+
   const colonnes: Column<EvenementConnexion>[] = [
     { id: "date", header: "Date", cell: (e) => formatDate(e.created_at, true), className: "whitespace-nowrap text-sm" },
     { id: "evenement", header: "Événement", cell: (e) => <StatusBadge tone={tonEvenement(e.type)}>{libelleEvenement(e.type)}</StatusBadge> },
-    { id: "compte", header: "Compte", cell: compte, className: "font-mono text-sm" },
-    { id: "ip", header: "Adresse IP", cell: (e) => e.ip_address ?? "—", hideBelow: "md", className: "font-mono text-xs" },
+    {
+      id: "compte", header: "Compte", className: "font-mono text-sm",
+      cell: (e) => <>{compte(e)}<span className="block font-sans text-xs text-muted-foreground lg:hidden">{origine(e)}</span></>,
+    },
+    { id: "ip", header: "Adresse IP", cell: (e) => e.ip_address ?? "—", hideBelow: "lg", className: "font-mono text-xs" },
     {
       id: "navigateur", header: "Navigateur", hideBelow: "lg", className: "text-sm",
       cell: (e) => <span title={e.user_agent ?? undefined}>{navigateurCourt(e.user_agent)}</span>,
@@ -90,6 +96,16 @@ export default function ConnexionsJournal() {
           loading={!items && !erreur}
           error={erreur}
           onRetry={() => { setErreur(null); setItems(null); charger() }}
+          renderCard={(e) => (
+            <div className="space-y-1.5 rounded-lg border border-border bg-card p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatusBadge tone={tonEvenement(e.type)}>{libelleEvenement(e.type)}</StatusBadge>
+                <span className="text-xs text-muted-foreground">{formatDate(e.created_at, true)}</span>
+              </div>
+              <p className="break-all font-mono">{compte(e)}</p>
+              <p className="break-words text-xs text-muted-foreground">{origine(e)}</p>
+            </div>
+          )}
           empty={
             <EmptyState
               icon={History}

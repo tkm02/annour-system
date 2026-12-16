@@ -5,7 +5,7 @@ import type { UserRole } from "./roles"
 export type IconName =
   | "dashboard" | "users" | "badge" | "certificate" | "message" | "settings" | "finance" | "health"
   | "science" | "assign" | "file" | "wallet" | "trending-up" | "trending-down" | "report" | "teacher" | "visitor"
-  | "stethoscope" | "census" | "store" | "attendance"
+  | "stethoscope" | "census" | "store" | "attendance" | "access"
 
 export interface NavItem {
   name: string
@@ -32,6 +32,8 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/certificats", [SUPER, ADMIN]],
   ["/feedback", [SUPER, ADMIN]],
   ["/acces", [SUPER]],
+  // Nom officiel, dates, signataire, téléphones de l'édition : écriture super_admin seul (API : 403 sinon)
+  ["/parametres-edition", [SUPER]],
   ["/visiteurs", [SUPER, ADMIN]],
   ["/stands", [SUPER, ADMIN]],
   // Membres CO 2025 : édition passée, données de santé comprises → super_admin seul, comme l'API (2026-12-15)
@@ -118,7 +120,8 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
   super_admin: [
     ...insererApres(insererApres(NAV_ADMINISTRATION, "/recensement-co", [NAV_MEMBRES_CO_2025]),
       "/finance/paiements", [NAV_WAVE]),
-    { name: "Gérer les accès", href: "/acces", icon: "settings", section: "Administration" },
+    { name: "Gérer les accès", href: "/acces", icon: "access", section: "Administration" },
+    { name: "Paramètres de l'édition", href: "/parametres-edition", icon: "settings", section: "Administration" },
   ],
   admin: NAV_ADMINISTRATION,
   scientifique: [

@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CreditCard,
@@ -17,13 +18,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import AbandonConfirm from "@/components/common/abandon-confirm";
 import ConfirmDialog from "@/components/common/confirm-dialog";
 import { DataTable, type Column } from "@/components/common/data-table";
 import Field from "@/components/common/field";
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, LoadingState, errorText } from "@/components/common/states";
-import { StatusBadge } from "@/components/common/status-badge";
 import PaymentStatusBadge from "@/components/finance/payment-status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,6 +59,7 @@ import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
 import { isAdministration } from "@/lib/roles";
+import { saisieModifiee } from "@/lib/saisie";
 import { corpsModification, santeFormulaire } from "@/lib/seminariste-sante";
 import {
   EMPTY_SEMINARISTE_FILTERS,
@@ -75,20 +77,6 @@ const PAGE_SIZE = 25;
 
 const GENRE_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" };
 const genreLabel = (sexe: string) => GENRE_LABELS[sexe] ?? sexe;
-
-const EMPTY_FORM: CreateSeminariste = {
-  nom: "",
-  prenom: "",
-  sexe: "M",
-  age: 0,
-  commune_habitation: "",
-  niveau_academique: "",
-  dortoir_code: "",
-  contact_parent: "",
-  contact_seminariste: "",
-  allergie: "RAS",
-  antecedent_medical: "Néant",
-};
 
 interface SeminaristesTableProps {
   seminaristes: Seminariste[];
@@ -124,11 +112,10 @@ export default function SeminaristesTable({
   const [metadata, setMetadata] = useState<StaticMetadata | null>(null);
   const [loadingMetadata, setLoadingMetadata] = useState(false);
 
-  // Formulaire unifié (création / modification)
-  const [showFormModal, setShowFormModal] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
+  // Modification (l'ajout a sa propre page, avec le paiement Wave : /seminaristes/ajouter)
   const [editingMatricule, setEditingMatricule] = useState<string | null>(null);
-  const [formData, setFormData] = useState<CreateSeminariste>(EMPTY_FORM);
+  const [formData, setFormData] = useState<CreateSeminariste | null>(null);
+  const [abandon, setAbandon] = useState(false);
   // Valeurs à l'ouverture de l'édition : base du corps du PUT (F-42)
   const [initialFormData, setInitialFormData] = useState<CreateSeminariste | null>(null);
   const [saving, setSaving] = useState(false);
@@ -182,24 +169,25 @@ export default function SeminaristesTable({
     };
   };
 
-  const openCreateModal = () => {
-    setIsEditMode(false);
-    setEditingMatricule(null);
-    setFormData(EMPTY_FORM);
-    setShowFormModal(true);
-  };
-
   const openEditModal = (seminarist: Seminariste) => {
     if (!metadata) {
       toast.error("Métadonnées non chargées");
       return;
     }
-    setIsEditMode(true);
     setEditingMatricule(seminarist.matricule);
     const initial = mapSeminaristeToFormData(seminarist);
     setInitialFormData(initial);
     setFormData(initial);
-    setShowFormModal(true);
+  };
+
+  const closeEdit = () => {
+    setAbandon(false);
+    setEditingMatricule(null);
+  };
+  const requestCloseEdit = () => {
+    if (saving) return;
+    if (initialFormData && formData && saisieModifiee(initialFormData, formData)) setAbandon(true);
+    else closeEdit();
   };
 
   const confirmDelete = (seminarist: Seminariste) => {
@@ -289,7 +277,7 @@ export default function SeminaristesTable({
   const addChip = (key: keyof SeminaristeFilters, label: string, value: string) => {
     if (filters[key] !== TOUS) activeFilters.push({ label: `${label} : ${value}`, onRemove: () => setFilter(key)(TOUS) });
   };
-  addChip("genre", "Genre", genreLabel(filters.genre));
+  addChip("genre", "Sexe", genreLabel(filters.genre));
   addChip("niveau", "Niveau", filters.niveau);
   // Statut de paiement : admin et super_admin seulement (l'API ne l'envoie pas aux autres rôles)
   if (isAdmin) addChip("paiement", "Paiement", paymentStatusInfo(filters.paiement).label);
@@ -318,36 +306,23 @@ export default function SeminaristesTable({
   };
 
   const handleInputChange = (field: keyof CreateSeminariste, value: string) => {
-    setFormData((prev) => ({
-      ...prev,
-      [field]: field === "age" ? parseInt(value) || 0 : value,
-    }));
+    setFormData((prev) => (prev ? { ...prev, [field]: field === "age" ? parseInt(value) || 0 : value } : prev));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingMatricule || !formData) return;
 
     try {
       setSaving(true);
-
-      if (isEditMode && editingMatricule) {
-        // F-42 : champs santé envoyés seulement s'ils ont été modifiés (l'API ignore les champs absents)
-        const corps = initialFormData ? corpsModification(initialFormData, formData) : formData;
-        await scientificApi.updateSeminariste(editingMatricule, corps);
-        toast.success("Séminariste modifié");
-      } else {
-        const cree = await scientificApi.createSeminariste(formData);
-        // Décision du 2026-11-28 : créé par l'administration, le paiement reste à valider par la commission Finance
-        toast.success(cree?.payment_status === "en_attente"
-          ? "Séminariste ajouté — paiement à valider par la commission Finance"
-          : "Séminariste ajouté");
-      }
-
+      // F-42 : champs santé envoyés seulement s'ils ont été modifiés (l'API ignore les champs absents)
+      await scientificApi.updateSeminariste(editingMatricule, initialFormData ? corpsModification(initialFormData, formData) : formData);
+      toast.success("Séminariste modifié");
       scientificApi.invalidateCache();
       onRefresh();
-      setShowFormModal(false);
+      closeEdit();
     } catch (err) {
-      toast.error(errorText(err, `Erreur ${isEditMode ? "modification" : "ajout"}`));
+      toast.error(errorText(err, "Modification impossible"));
     } finally {
       setSaving(false);
     }
@@ -394,8 +369,6 @@ export default function SeminaristesTable({
     </div>
   );
 
-  const genreBadge = (s: Seminariste) => <StatusBadge tone="neutral" icon={null}>{genreLabel(s.sexe)}</StatusBadge>;
-
   const paiementBadge = (s: Seminariste) => (
     <>
       <PaymentStatusBadge status={s.payment_status} />
@@ -420,7 +393,7 @@ export default function SeminaristesTable({
         </div>
       ),
     },
-    { id: "genre", header: "Genre", cell: genreBadge, hideBelow: "xl" },
+    { id: "genre", header: "Sexe", cell: (s) => genreLabel(s.sexe), hideBelow: "xl" },
     { id: "age", header: "Âge", cell: (s) => s.age, sortValue: (s) => s.age, align: "right", hideBelow: "xl" },
     { id: "niveau", header: "Niveau", cell: (s) => s.niveau_academique, sortValue: (s) => s.niveau_academique, hideBelow: "lg" },
     {
@@ -477,9 +450,11 @@ export default function SeminaristesTable({
               </Button>
             )}
             {isAdmin && (
-              <Button className="gap-2" onClick={openCreateModal}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Ajouter un séminariste
+              <Button className="gap-2" asChild>
+                <Link href="/seminaristes/ajouter">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Ajouter un séminariste
+                </Link>
               </Button>
             )}
           </>
@@ -494,9 +469,9 @@ export default function SeminaristesTable({
         filters={
           <>
             <Select value={filters.genre} onValueChange={setFilter("genre")}>
-              <SelectTrigger className={selectClass} aria-label="Filtrer par genre"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={selectClass} aria-label="Filtrer par sexe"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value={TOUS}>Tous les genres</SelectItem>
+                <SelectItem value={TOUS}>Tous les sexes</SelectItem>
                 <SelectItem value="M">Masculin</SelectItem>
                 <SelectItem value="F">Féminin</SelectItem>
               </SelectContent>
@@ -569,7 +544,7 @@ export default function SeminaristesTable({
             action={filteredOut
               ? <Button variant="outline" onClick={resetFilters}>Réinitialiser les filtres</Button>
               : isAdmin
-                ? <Button className="gap-2" onClick={openCreateModal}><Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un séminariste</Button>
+                ? <Button className="gap-2" asChild><Link href="/seminaristes/ajouter"><Plus className="h-4 w-4" aria-hidden="true" /> Ajouter un séminariste</Link></Button>
                 : undefined}
           />
         }
@@ -590,19 +565,14 @@ export default function SeminaristesTable({
         />
       )}
 
-      {/* Formulaire unifié : création / modification */}
-      <Dialog open={showFormModal} onOpenChange={setShowFormModal}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <Dialog open={!!editingMatricule} onOpenChange={(ouvert) => !ouvert && requestCloseEdit()}>
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{isEditMode ? "Modifier le séminariste" : "Nouvelle inscription"}</DialogTitle>
-            <DialogDescription>
-              {isEditMode
-                ? `Modifiez les informations du séminariste ${editingMatricule}.`
-                : "Remplissez toutes les informations pour inscrire un nouveau séminariste."}
-            </DialogDescription>
+            <DialogTitle>Modifier le séminariste</DialogTitle>
+            <DialogDescription>{initialFormData && `${initialFormData.nom} ${initialFormData.prenom} — ${editingMatricule}`}</DialogDescription>
           </DialogHeader>
 
-          {loadingMetadata ? (
+          {loadingMetadata || !formData ? (
             <LoadingState label="Chargement des options…" />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -617,7 +587,7 @@ export default function SeminaristesTable({
                     {(p) => <Input {...p} required value={formData.prenom} placeholder="Prénom(s)"
                       onChange={(e) => handleInputChange("prenom", e.target.value)} />}
                   </Field>
-                  <Field id="seminariste-sexe" label="Genre *">
+                  <Field id="seminariste-sexe" label="Sexe *">
                     {(p) => (
                       <Select value={formData.sexe} onValueChange={(value) => handleInputChange("sexe", value)}>
                         <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
@@ -632,7 +602,7 @@ export default function SeminaristesTable({
                     {(p) => <Input {...p} required type="number" min={5} max={35} placeholder="12"
                       value={formData.age || ""} onChange={(e) => handleInputChange("age", e.target.value)} />}
                   </Field>
-                  <Field id="seminariste-niveau" label="Niveau académique *">
+                  <Field id="seminariste-niveau" label="Niveau d'étude *">
                     {(p) => (
                       <Select value={formData.niveau_academique}
                         onValueChange={(value) => handleInputChange("niveau_academique", value)}>
@@ -720,32 +690,20 @@ export default function SeminaristesTable({
               </fieldset>
 
               <DialogFooter className="gap-2 border-t border-border pt-4">
-                <Button type="button" variant="outline" onClick={() => setShowFormModal(false)}>
+                <Button type="button" variant="outline" onClick={requestCloseEdit} disabled={saving}>
                   Annuler
                 </Button>
                 <Button type="submit" disabled={saving} className="gap-2">
-                  {saving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      {isEditMode ? "Modification…" : "Ajout…"}
-                    </>
-                  ) : isEditMode ? (
-                    <>
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                      Enregistrer les modifications
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      Inscrire le séminariste
-                    </>
-                  )}
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Enregistrer les modifications
                 </Button>
               </DialogFooter>
             </form>
           )}
         </DialogContent>
       </Dialog>
+
+      <AbandonConfirm open={abandon} onCancel={() => setAbandon(false)} onAbandon={closeEdit} />
 
       <Dialog open={!!lienPaiement} onOpenChange={(ouvert) => !ouvert && setLienPaiement(null)}>
         <DialogContent>
