@@ -22,6 +22,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Note, scientificApi, Seminariste } from "@/lib/api";
+import { sansExpirees } from "@/lib/expiration-inscriptions"
 import { countLabel, matchesSearch } from "@/lib/table";
 import NotesEntryModal from "./notes-entry-modal";
 
@@ -77,7 +78,7 @@ export default function NotesManagement() {
       });
 
       // Associer les notes aux séminaristes
-      const semWithNotes: SeminaristeWithNotes[] = semResponse.data.map((sem: Seminariste) => ({
+      const semWithNotes: SeminaristeWithNotes[] = sansExpirees(semResponse.data as Seminariste[]).map((sem) => ({
         ...sem,
         notesMap: notesByMatricule[sem.matricule] || {}
       }));

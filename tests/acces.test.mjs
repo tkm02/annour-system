@@ -60,7 +60,9 @@ test("bascule par ligne (F-19) : jamais sur son propre compte ni sur un compte e
 
 test("journal : libellé et ton de chaque type de l'API", () => {
   const typesApi = ["login_ok", "login_echec", "login_bloque", "login_inactif", "activation", "reset_demande",
-    "reset_ok", "lien_envoye", "lien_renvoye", "email_echec", "compte_genere", "compte_cree"];
+    "reset_ok", "lien_envoye", "lien_renvoye", "email_echec", "compte_genere", "compte_cree",
+    "role_modifie", "email_modifie", "mot_de_passe_admin", "compte_active", "compte_desactive", "compte_modifie",
+    "sessions_fermees"];
   assert.deepEqual(Object.keys(LIBELLES_EVENEMENTS).sort(), [...typesApi].sort());
   assert.equal(libelleEvenement("type_futur"), "type_futur");
   assert.equal(tonEvenement("login_echec"), "danger");

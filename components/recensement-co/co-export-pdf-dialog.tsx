@@ -14,7 +14,6 @@ import {
   chargerRessourcesFichesCO, fichesCoPDF, grouperParCommission, nomFichierFichesCO, type GroupeCommission,
 } from "@/lib/documents/fiches-co"
 import { telecharger } from "@/lib/documents/generer"
-import { toutesLesPages } from "@/lib/documents/sources"
 import { EDITION } from "@/lib/edition"
 import { ALL, buildFilterParams, filtresActifsDetail, type FiltresCO } from "@/lib/recensement-co"
 import { apiErrorMessage } from "./co-shared"
@@ -51,8 +50,8 @@ export default function CoExportPdfDialog({ open, onOpenChange, commissions, fil
   const generer = async () => {
     setEtape("Chargement des fiches…")
     try {
-      const params = buildFilterParams({ ...filtres, commission })
-      const fiches = await toutesLesPages((skip, limit) => recensementCoApi.list({ ...params, skip, limit }))
+      // Route d'export dédiée : l'API journalise l'extraction comme les exports CSV et Excel
+      const { data: fiches } = await recensementCoApi.exportFiches(buildFilterParams({ ...filtres, commission }))
       if (fiches.length === 0) {
         toast.warning("Aucune fiche ne correspond : aucun PDF généré.")
         return

@@ -4,6 +4,75 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — expiration des inscriptions impayées après 5 jours (2026-12-15, à déployer après l'API)
+- Finances › Paiements : échéances proches, inscriptions payées sans place et simulation tant que la règle est désactivée
+  sur le serveur ; échéance de chaque inscription ; filtre et statut « Expirée ».
+- Séminaristes : « Copier le lien de paiement » redonne 5 jours et, si l'inscription a expiré, sa place ; mention « Sans
+  place ». Les inscriptions expirées n'ont ni badge, ni certificat, ni notes, ni bulletin.
+
+### Sécurité — éditions passées du CO réservées au super_admin (2026-12-15)
+- Page « Membres CO 2025 (archives) », onglet correspondant des anciens badges et « Historique des éditions » d'une
+  fiche CO : affichés au super_admin seulement, comme l'API.
+
+### Supprimé — composants inutilisés (revue du 2026-12-15, lot D)
+- 23 composants `components/ui/*` et `hooks/use-mobile.ts` jamais importés, et leurs 19 dépendances npm.
+
+### Sécurité — en-têtes et dépendances (revue du 2026-12-15, lot C)
+- En-têtes HTTP sur toutes les pages (`lib/entetes-securite.mjs`) : Content-Security-Policy en production (aucun
+  script d'un autre domaine, API limitée à `NEXT_PUBLIC_API_URL`), `nosniff`, anti-cadre, Referrer-Policy,
+  Permissions-Policy ; `X-Powered-By` retiré. `dompurify` mis à jour (alerte élevée).
+
+### Sécurité — inscriptions et comptes (revue du 2026-12-15, lot B, à déployer après l'API)
+- Formulaire public `/inscription` : jeton anti-robot (`lib/jeton-formulaire.ts`, renouvelé une fois s'il est refusé)
+  et champ piège. Séminaristes : « Copier le lien de paiement » pour une inscription non payée (admin, super_admin).
+- Journal des comptes : libellés des changements de rôle, d'email, de mot de passe, d'état et des sessions fermées.
+
+### Corrigé — paiements (revue du 2026-12-15, lot A)
+- Validation manuelle : choix du mode réellement encaissé (repris en Finance) ; en espèces, plus d'ID de transaction
+  exigé. Compte Wave : « Vérifier » aussi sur une session payée (termine une confirmation interrompue), nouvel écart
+  « Payé, inscription ou stand pas à jour ».
+
+### Ajouté — paiement Wave en ligne (2026-12-14)
+- Page **Compte Wave** (`/finance/wave`, finances et super_admin) : solde réel du compte Wave Business (historique
+  des lectures), import du relevé (31 jours au plus), comparaisons solde Wave / solde comptable, relevé / Finance
+  (mode Wave), attendu / encaissé (inscriptions et stands), frais Wave, rapprochement sessions ↔ relevé avec action
+  attendue par écart ; sessions de paiement avec « Vérifier » (notification Wave manquée) et « Rembourser »
+  (super_admin, motif obligatoire). Carte du solde sur le tableau de bord Finance, nouvelle source « Stands ».
+- Stands (paiement à l'envoi, avant validation) : colonne et filtre « Paiement » (payé, non payé, à rembourser ;
+  export compris), compteurs « À valider (payées) », « À rembourser » et montant encaissé ; « Valider » grisé tant que
+  la demande n'est pas payée ; refus d'une demande payée possible, elle passe « Payé — à rembourser » ; « Copier le
+  lien de paiement » pour une demande non payée et non refusée.
+- Compte Wave : carte « Stands refusés à rembourser » dans les comparaisons, avec « Rembourser » (super_admin).
+- Paiements : colonne « Méthode » (Wave en ligne, reçu, validation manuelle), statut « Remboursé ».
+
+### Modifié — ajout d'un séminariste sans reçu (2026-12-14)
+- Plus d'ID de transaction ni de capture du reçu : l'inscription est enregistrée puis le paiement Wave est lancé
+  (onglet Wave, code QR) ; l'écran passe à « validé » seulement quand l'API confirme le paiement. Paiement en
+  espèces : validation par la commission Finances (Finances › Paiements).
+- Retirés : `registrationsApi.submitReceipt`, `lib/receipt-image.ts` et son test.
+
+### Ajouté — lot 7 : évaluations 8.0, présences et reçu v2 (2026-12-14)
+- Page **Évaluations et attributions** (`/attributions`, menu « Évaluations ») : tableau `GET /terrain/evaluations`
+  (test d'entrée, Coran, conduite calculée, test de sortie, moyenne et mention), indicateurs `GET /terrain/effectifs`,
+  filtres niveau et statut (dont « à reclasser » pour les notes de l'ancien barème), détail avec historique et
+  corrections motivées (scientifique et super_admin ; administration en lecture). Le niveau est attribué **par le
+  serveur** (barème du 2026-12-14 : 0–8 Primaire, 9–12 Secondaire, 13–15 Supérieur, 16+ Universitaire dès 14 ans,
+  équilibre A/B) : l'ancien calcul dans le navigateur (0–6 / 7–11 / 12–15) est retiré.
+- Page **Présences** (`/presences`) : séances de l'édition, création, feuille (présents, absents, justifiés), absences
+  justifiées, clôture confirmée, réouverture, export CSV protégé contre les formules.
+- **Reçu d'inscription v2** (`lib/pdf-generator.ts`, règles `lib/recu.ts`) : charte du lot 6, QR du matricule généré
+  localement (plus grand, légende), statut de paiement réel, photo si disponible, mode d'emploi ; **plus aucune donnée
+  de santé** sur le reçu.
+- Tests : `evaluations.test.mjs`, `recu.test.mjs`. Nécessite le Backend du lot 7 (`/terrain`, `/presences`) :
+  **déployer le Backend d'abord**.
+
+### Modifié — export PDF des fiches CO journalisé par l'API (2026-12-13)
+- L'export PDF lit ses données par la route dédiée `GET /admin/co/export/fiches` (un seul appel, sans pagination) au
+  lieu de la liste paginée : l'API journalise chaque extraction (`action=exporter format=pdf`), comme les exports
+  CSV et Excel. « Un fichier par commission » = une seule extraction, donc une seule ligne d'audit.
+- Nécessite le Backend avec `GET /admin/co/export/fiches` : **déployer le Backend d'abord**.
+- Test : route, filtres transmis et jeton (`api-modules.test.mjs`).
+
 ### Ajouté — export PDF des fiches du recensement CO (2026-12-13)
 - **Fiches** : bouton **« Exporter en PDF »** (à côté de CSV et Excel). Fenêtre de choix : une commission (un PDF),
   ou toutes les commissions, soit en **un seul document classé par commission** (récapitulatif des effectifs et page

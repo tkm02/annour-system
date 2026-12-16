@@ -1,6 +1,9 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
 import { EDITION } from "./edition";
+import type {
+  Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
+} from "./evaluations";
 
 // URL de l'API configurable par environnement (voir .env.example). Jamais de repli sur l'API de production (F-17) :
 // variable obligatoire en production (Vercel Production et Preview), API locale du Backend (port 8000) sinon.
@@ -46,7 +49,9 @@ export interface Seminariste {
   niveau: string | null;              // ✅ NIVEAU TEST
   dortoir: string;
   photo_url: string | null;
-  payment_status?: string;            // en_attente, verifie, rejete, erreur, completed
+  payment_status?: string;            // en_attente, verifie, rejete, erreur, completed, rembourse, expiree
+  /** Payée après expiration dans un dortoir complet, ou expirée : n'occupe aucune place */
+  sans_place?: boolean;
   commune_habitation?: string;
   contact_parent?: string;
   contact_seminariste?: string;
@@ -485,7 +490,8 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/scientific/seminaristes", "/scientific/notes", "/scientific/bulletins", "/scientific/stats/scientifiques",
   "/sante/consultations", "/sante/statistiques",
   "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
-  "/finances/paiements", "/finances/sync/status",
+  "/finances/paiements", "/finances/sync/status", "/finances/wave/comparaison",
+  "/terrain/evaluations", "/terrain/effectifs", "/presences/seances",
 ]);
 
 const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
@@ -607,8 +613,10 @@ export interface RegistrationPayload {
   };
   dormitoryInfo: { dortoir: string; dortoirId: string };
   healthInfo: { allergie: string; antecedentMedical: string };
-  // amount est ignoré par le serveur (tarif fixé côté serveur) mais reste requis par le schéma
-  paymentInfo: { transactionId: string; amount: number };
+  // Plus de paymentInfo (2026-12-14) : le paiement se fait en ligne avec Wave après la création
+  /** Formulaire public : jeton anti-robot (lib/jeton-formulaire.ts) et champ piège (absent s'il est vide) */
+  jeton_formulaire?: string;
+  site_web?: string;
 }
 
 export interface RegistrationCreated {
@@ -624,17 +632,153 @@ export interface RegistrationCreated {
   allergie?: string | null;
   antecedent_medical?: string | null;
   payment_status: string;
-  /** Jeton d'envoi du reçu : à garder en mémoire uniquement (jamais journalisé ni stocké) */
-  verification_token: string;
+  /** Jeton de paiement Wave (5 jours) : en mémoire uniquement, jamais journalisé ni stocké ; il ne permet que de
+   * payer et de lire le statut du paiement de cette inscription */
+  jeton_paiement: string;
 }
 
-export type ReceiptStatus = "verifie" | "rejete" | "erreur" | "en_attente";
+// ✅ PAIEMENT WAVE (2026-12-14) — contrat : dépôt Backend, docs/features/PAIEMENT_WAVE.md
+/** POST /paiements/wave/sessions : "ouvert" → payer sur wave_launch_url ; "paye" → déjà payé */
+export interface SessionWave {
+  statut: "ouvert" | "paye" | string;
+  objet: "inscription" | "stand" | string;
+  reference: string;
+  montant: number;
+  wave_launch_url: string | null;
+  expire_at: string | null;
+}
 
-export interface ReceiptResult {
-  matricule: string;
-  statut: ReceiptStatus | string;
+/** GET /paiements/wave/statut : seul "paye" signifie un paiement confirmé par le serveur */
+export interface StatutPaiementWave {
+  objet: "inscription" | "stand" | string;
+  reference: string;
+  montant: number;
+  statut: "paye" | "en_attente" | "echec" | "expire" | "aucun" | string;
   message: string | null;
 }
+
+export const paiementWaveApi = {
+  creerSession: (jetonPaiement: string) =>
+    apiRequest<SessionWave>("/paiements/wave/sessions", {
+      method: "POST",
+      body: JSON.stringify({ jeton_paiement: jetonPaiement }),
+    }),
+  statut: (jetonPaiement: string) =>
+    apiRequest<StatutPaiementWave>(`/paiements/wave/statut${toQuery({ jeton: jetonPaiement })}`),
+};
+
+export type StatutSessionWave = "ouvert" | "paye" | "echec" | "expire" | "rembourse" | "doublon" | "anomalie";
+
+export interface SessionWaveFinance {
+  id: string;
+  objet: "inscription" | "stand";
+  reference: string;
+  montant: number;
+  statut: StatutSessionWave | string;
+  session_id: string;
+  transaction_id: string | null;
+  erreur: string | null;
+  created_at: string;
+  paye_at: string | null;
+  expire_at: string | null;
+  rembourse_par: string | null;
+  rembourse_at: string | null;
+}
+
+export interface SoldeWave {
+  montant: number;
+  devise: string;
+  consulte_at: string;
+  source: "wave" | "cache";
+  historique: { montant: number; consulte_at: string }[];
+  /** Simulateur (testbed) : jamais un vrai solde */
+  simulation: boolean;
+}
+
+export interface ImportReleveWave {
+  du: string;
+  au: string;
+  nouvelles: number;
+  mises_a_jour: number;
+}
+
+export type CasEcartWave =
+  | "montant_different" | "absent_du_releve" | "paye_chez_wave_non_confirme" | "inconnu_en_base" | "doublon" | "anomalie";
+
+export interface EcartWave {
+  cas: CasEcartWave | string;
+  paiement_id: string | null;
+  objet: string | null;
+  reference: string | null;
+  session_id: string | null;
+  statut: string | null;
+  montant_base: number | null;
+  montant_wave: number | null;
+  transaction_id: string | null;
+  date: string | null;
+}
+
+export interface AttenduWave {
+  nombre: number;
+  payees?: number;
+  payes?: number;
+  attendu: number;
+  encaisse: number;
+  reste: number;
+}
+
+export interface ComparaisonWave {
+  edition: string;
+  periode: { debut: string; fin: string | null };
+  solde_wave: { montant: number; consulte_at: string } | null;
+  solde_comptable: number;
+  ecart_solde: number | null;
+  comptabilite_wave: { entrees: number; sorties: number; par_categorie: Record<string, number> };
+  releve: {
+    operations: number;
+    jours_importes: number;
+    premier_jour: string | null;
+    dernier_jour: string | null;
+    entrees_brutes: number;
+    frais: number;
+    entrees_nettes: number;
+    sorties: number;
+    variation: number;
+    par_type: Record<string, { nombre: number; montant: number; frais: number }>;
+    dernier_solde_releve: number | null;
+  };
+  ecart_releve_compta: number;
+  attendu: { inscriptions: AttenduWave; stands: AttenduWave };
+  rapprochement: { sessions: number; rapproches: number; ecarts: EcartWave[] };
+  controle_recus: { total: number; trouves: number; introuvables: string[]; fiable: boolean };
+  /** Réservations de stand refusées après paiement : à rembourser par le super_admin */
+  stands_a_rembourser?: {
+    reference: string; entreprise: string; montant: number | null; paiement_id: string | null; montant_paye: number | null;
+  }[];
+  categorie_stand: string;
+}
+
+/** Back-office Wave : finances et super_admin (remboursement : super_admin seul) ; l'API applique les droits */
+export const waveFinanceApi = {
+  solde: (forcer = false) => apiRequest<SoldeWave>(`/finances/wave/solde${toQuery({ forcer: forcer || undefined })}`),
+  importerReleve: (du: string, au: string) =>
+    apiRequest<ImportReleveWave>("/finances/wave/releve/import", { method: "POST", body: JSON.stringify({ du, au }) }),
+  comparaison: () => apiRequest<ComparaisonWave>("/finances/wave/comparaison"),
+  sessions: (filtres: { statut?: string; objet?: string; reference?: string; page?: number; limit?: number } = {}) => {
+    const limit = filtres.limit ?? 20;
+    const skip = ((filtres.page ?? 1) - 1) * limit;
+    return apiRequest<{ total: number; data: SessionWaveFinance[] }>(
+      `/finances/wave/sessions${toQuery({ statut: filtres.statut, objet: filtres.objet, reference: filtres.reference, skip, limit })}`
+    );
+  },
+  verifier: (id: string) =>
+    apiRequest<SessionWaveFinance>(`/finances/wave/sessions/${encodeURIComponent(id)}/verifier`, { method: "POST" }),
+  rembourser: (id: string, motif: string) =>
+    apiRequest<SessionWaveFinance>(
+      `/finances/wave/sessions/${encodeURIComponent(id)}/rembourser`,
+      { method: "POST", body: JSON.stringify({ motif }) }
+    ),
+};
 
 export interface RegistrationsStatus {
   open: boolean;
@@ -644,6 +788,10 @@ export interface RegistrationsStatus {
 export const registrationsApi = {
   getStatus: () => apiRequest<RegistrationsStatus>("/registrations/status"),
 
+  /** Jeton anti-robot du formulaire public d'inscription */
+  getJetonFormulaire: () =>
+    apiRequest<{ ouvert: boolean; jeton_formulaire: string }>("/registrations/reinscription/configuration"),
+
   getDortoirs: (sexe: "M" | "F") =>
     apiRequest<Dortoir[]>(`/registrations/dortoirs?sexe=${encodeURIComponent(sexe)}`),
 
@@ -652,17 +800,6 @@ export const registrationsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-
-  /** Envoi (ou renvoi) du reçu pour une inscription déjà créée : ne recrée jamais l'inscription. */
-  submitReceipt: (matricule: string, token: string, file: Blob, filename = "recu.jpg") => {
-    const form = new FormData();
-    form.append("token", token);
-    form.append("file", file, filename);
-    return apiRequest<ReceiptResult>(`/registrations/${encodeURIComponent(matricule)}/receipt`, {
-      method: "POST",
-      body: form,
-    });
-  },
 };
 
 // ✅ SCIENTIFIC API - UNIFIÉ
@@ -740,6 +877,15 @@ export const scientificApi = {
       body: JSON.stringify(data),
     });
   },
+  /** Nouveau lien personnel de paiement Wave (5 jours) : redonne sa place à une inscription expirée ; 409 si elle est
+   * payée ou si son dortoir est complet, 503 si Wave est désactivé. POST : l'appel repousse la date limite. */
+  lienPaiement: async (matricule: string) => {
+    const reponse = await apiRequest<{ reference: string; lien: string }>(
+      `/admin/seminaristes/${encodeURIComponent(matricule)}/lien-paiement`, { method: "POST" });
+    cachedSeminaristes = null;   // le statut a pu changer (expirée → en attente)
+    return reponse;
+  },
+
   deleteSeminariste: async (matricule: string) => {
     return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}`, {
       method: 'DELETE',
@@ -1218,6 +1364,12 @@ export const recensementCoApi = {
     ),
   /** Export CSV / Excel authentifié (sans données médicales) ; paramètres : buildExportParams */
   export: (params: QueryParams) => apiBlob(`/admin/co/export${toQuery(params)}`),
+  /**
+   * Données de l'export PDF : toutes les fiches filtrées, sans pagination ni données médicales ; l'extraction est
+   * journalisée par l'API (`action=exporter format=pdf`). Paramètres : buildFilterParams.
+   */
+  exportFiches: (params: QueryParams) =>
+    apiRequest<{ total: number; data: ParticipationCOListe[] }>(`/admin/co/export/fiches${toQuery(params)}`),
 };
 
 // ✅ ADMINISTRATION : export, sessions
@@ -1333,6 +1485,11 @@ export interface ReservationStand {
   decision_par: string | null;
   decision_at: string | null;
   created_at: string;
+  /** Paiement Wave à l'envoi du formulaire (2026-12-14) : null (ancienne demande) ou "non_paye" = non payé ;
+   * "a_rembourser" = refusée après paiement (remboursement super_admin) ; "rembourse" après remboursement */
+  statut_paiement: "non_paye" | "paye" | "a_rembourser" | "rembourse" | null;
+  paye_at: string | null;
+  transaction_id: string | null;
 }
 
 export interface FiltresStands {
@@ -1341,6 +1498,7 @@ export interface FiltresStands {
   /** Chaque mot dans les exposants, l'enseigne, le téléphone, la référence ou le numéro de stand */
   q?: string;
   offre?: "petit" | "grand";
+  paiement?: "paye" | "non_paye" | "a_rembourser";
 }
 
 export const standsApi = {
@@ -1368,6 +1526,10 @@ export const standsApi = {
     }),
   exporter: (params: FiltresStands & { format?: "xlsx" | "csv" } = {}) =>
     apiBlob(`/admin/stands/export${toQuery({ ...params })}`),
+  /** Lien personnel de paiement Wave d'une demande non payée et non refusée (paiement non abouti à l'envoi du
+   * formulaire), à renvoyer à l'exposant ; 503 si Wave désactivé */
+  lienPaiement: (id: string) =>
+    apiRequest<{ reference: string; lien: string }>(`/admin/stands/${encodeURIComponent(id)}/lien-paiement`),
 };
 
 // ✅ BULLETINS (F-A4) : liste paginée et recalcul
@@ -1392,7 +1554,7 @@ export const bulletinsApi = {
 };
 
 // ✅ PAIEMENTS DES INSCRIPTIONS (F-F6, rôles finances et admin)
-export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed";
+export type PaymentStatus = "en_attente" | "verifie" | "rejete" | "erreur" | "completed" | "rembourse" | "expiree";
 
 export interface PaiementListItem {
   matricule: string;
@@ -1404,7 +1566,27 @@ export interface PaiementListItem {
   transaction_id: string | null;
   payment_status: PaymentStatus | string;
   payment_message: string | null;
+  /** "wave" (paiement en ligne), "ocr" / "manuel" (anciens reçus, validation Finances) ; null si non payé */
+  payment_method?: string | null;
   registration_date: string;
+  /** Après cette date, l'inscription impayée expire ; null : elle n'expire pas */
+  paiement_limite_at?: string | null;
+  /** Payée après expiration, dortoir complet : à replacer ou à rembourser */
+  sans_place?: boolean;
+}
+
+/** GET /finances/paiements/expirations : échéances de l'édition en cours ; simulation si la règle est désactivée */
+export interface ExpirationsInscriptions {
+  actif: boolean;
+  depuis: string | null;
+  simulation: boolean;
+  delai_jours: number;
+  total_echues: number;
+  total_bientot: number;
+  total_sans_place: number;
+  echues: PaiementListItem[];
+  bientot: PaiementListItem[];
+  sans_place: PaiementListItem[];
 }
 
 export interface PaymentHistoryEntry {
@@ -1432,6 +1614,8 @@ export interface PaymentDetail {
 
 export interface PaymentDecision {
   decision: "verifie" | "rejete";
+  /** Mode réellement encaissé, repris dans l'entrée Finance ; en espèces, aucun ID de transaction */
+  mode_paiement?: string;
   transaction_id?: string;
   motif: string;
 }
@@ -1441,6 +1625,7 @@ export const paymentsApi = {
     apiRequest<ApiResponse<PaiementListItem>>(
       `/finances/paiements${toQuery({ statut: filters.statut, search: filters.search, page: filters.page ?? 1, limit: filters.limit ?? 20 })}`
     ),
+  expirations: () => apiRequest<ExpirationsInscriptions>("/finances/paiements/expirations"),
   get: (matricule: string) => apiRequest<PaymentDetail>(`/registrations/${encodeURIComponent(matricule)}/paiement`),
   decide: (matricule: string, decision: PaymentDecision) =>
     apiRequest<{ matricule: string; statut: string; message: string }>(
@@ -1496,6 +1681,8 @@ export interface DashboardFinance {
   inscriptions: CountAmount;
   dons: CountAmount;
   ventes: CountAmount;
+  /** Réservations de stand payées en ligne (catégorie « Stand ») ; absent d'une API antérieure */
+  stands?: CountAmount;
   autres_entrees: CountAmount;
   sorties: CountAmount;
   total_entrees: number;
@@ -1726,7 +1913,52 @@ export const santeApi = {
 // ✅ EXPORTS
 
 
+// ============================================
+// LOT 7 — ÉVALUATIONS 8.0 ET PRÉSENCES (types et règles : lib/evaluations.ts)
+// ============================================
+
+export const evaluationsApi = {
+  /** Tableau des évaluations (notes, conduite calculée, moyenne) ; filtres et pagination côté serveur. */
+  list: (params: { page?: number; limit?: number; search?: string; niveau?: string; statut?: string } = {}) =>
+    apiRequest<{ total: number; page: number; limit: number; data: LigneEvaluation[] }>(
+      `/terrain/evaluations${toQuery(params)}`),
+  effectifs: () => apiRequest<Effectifs>("/terrain/effectifs"),
+  historique: (matricule: string) =>
+    apiRequest<HistoriqueEvaluation[]>(`/terrain/seminaristes/${encodeURIComponent(matricule)}/historique`),
+  /** Note entière 0–20 ; le serveur attribue le niveau (barème, âge, équilibre A/B). Motif exigé pour corriger. */
+  saisirTestEntree: (matricule: string, note: number, motif?: string) =>
+    apiRequest<{ niveau: string; ancien_niveau: string | null; test_entree: number; age_declare: boolean }>(
+      `/terrain/seminaristes/${encodeURIComponent(matricule)}/test-entree`,
+      { method: "PUT", body: JSON.stringify(motif ? { note, motif } : { note }) }),
+  saisirTestSortie: (matricule: string, note: number, motif?: string) =>
+    apiRequest<{ test_sortie: number }>(`/terrain/seminaristes/${encodeURIComponent(matricule)}/test-sortie`,
+      { method: "PUT", body: JSON.stringify(motif ? { note, motif } : { note }) }),
+  ajusterConduite: (matricule: string, points: number, motif: string) =>
+    apiRequest(`/terrain/seminaristes/${encodeURIComponent(matricule)}/conduite/ajustements`,
+      { method: "POST", body: JSON.stringify({ points, motif }) }),
+};
+
+export const presencesApi = {
+  seances: (statut?: string) => apiRequest<Seance[]>(`/presences/seances${toQuery({ statut })}`),
+  feuille: (id: string) => apiRequest<FeuilleSeance>(`/presences/seances/${encodeURIComponent(id)}`),
+  creer: (data: { libelle: string; date: string; creneau: string; niveaux: string[] }) =>
+    apiRequest<Seance>("/presences/seances", { method: "POST", body: JSON.stringify(data) }),
+  modifier: (id: string, data: { libelle?: string; statut?: "ouverte" | "cloturee" }) =>
+    apiRequest<Seance>(`/presences/seances/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  justifier: (id: string, matricule: string, motif: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/justifications/${encodeURIComponent(matricule)}`,
+      { method: "PUT", body: JSON.stringify({ motif }) }),
+  retirerJustification: (id: string, matricule: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/justifications/${encodeURIComponent(matricule)}`,
+      { method: "DELETE" }),
+  annulerPresence: (id: string, matricule: string) =>
+    apiRequest(`/presences/seances/${encodeURIComponent(id)}/presences/${encodeURIComponent(matricule)}`,
+      { method: "DELETE" }),
+};
+
 export default {
+  evaluationsApi,
+  presencesApi,
   scientificApi,
   dashboardApi,
   authApi,
@@ -1740,6 +1972,8 @@ export default {
   visiteursApi,
   formateursApi,
   standsApi,
+  paiementWaveApi,
+  waveFinanceApi,
   bulletinsApi,
   paymentsApi,
   financeApi,

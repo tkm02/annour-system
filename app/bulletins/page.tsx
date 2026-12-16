@@ -1,5 +1,6 @@
 "use client";
 import { EDITION } from "@/lib/edition";
+import { sansExpirees } from "@/lib/expiration-inscriptions"
 import { ApiError, bulletinsApi } from "@/lib/api";
 
 import { DataTable, type Column } from "@/components/common/data-table";
@@ -97,7 +98,7 @@ export default function BulletinGenerationPage() {
       });
 
       // Associer les notes aux séminaristes
-      const semWithNotes = semResponse.data.map((sem: Seminariste) => ({
+      const semWithNotes = sansExpirees(semResponse.data as Seminariste[]).map((sem) => ({
         ...sem,
         notes: notesByMatricule[sem.matricule] || {},
       }));

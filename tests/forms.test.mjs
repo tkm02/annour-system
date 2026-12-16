@@ -54,6 +54,8 @@ test("validation manuelle : motif 3 à 500 caractères, transaction obligatoire 
   assert.ok(validateDecision({ decision: "verifie", motif: "ok" }));
   assert.ok(validateDecision({ decision: "verifie", motif: "Relevé contrôlé" }));
   assert.equal(validateDecision({ decision: "verifie", motif: "Relevé contrôlé", transaction_id: "TX-FICTIF" }), null);
+  assert.equal(validateDecision({ decision: "verifie", mode_paiement: "Espèces", motif: "Reçu au bureau" }), null);
+  assert.ok(validateDecision({ decision: "verifie", mode_paiement: "Virement", motif: "Relevé contrôlé" }));
   assert.equal(validateDecision({ decision: "rejete", motif: "Reçu falsifié" }), null);
   assert.ok(validateDecision({ decision: "rejete", motif: "x".repeat(501) }));
 });

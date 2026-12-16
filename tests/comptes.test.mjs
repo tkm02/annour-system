@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   contientInfoPersonnelle, jetonDepuisRecherche, reglesMotDePasse, reglesRespectees, sansJeton, sansJetonAnalytics,
 } from "../lib/mot-de-passe.ts";
+import { libelleEvenement, tonEvenement } from "../lib/comptes.ts";
 
 const store = new Map();
 globalThis.localStorage = {
@@ -35,6 +36,16 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 // Règles de mot de passe (affichage ; l'API reste seule juge)
 // ---------------------------------------------------------------------------
+
+test("journal : événements d'administration des comptes libellés, changements d'accès signalés", () => {
+  for (const type of ["role_modifie", "email_modifie", "mot_de_passe_admin", "compte_active", "compte_desactive",
+    "compte_modifie", "sessions_fermees"]) {
+    assert.notEqual(libelleEvenement(type), type, type);
+  }
+  assert.equal(tonEvenement("role_modifie"), "warning");
+  assert.equal(tonEvenement("compte_active"), "success");
+  assert.equal(tonEvenement("sessions_fermees"), "neutral");
+});
 
 test("règles : longueur 10, informations personnelles, confirmation", () => {
   const etat = (mot, conf = mot) => Object.fromEntries(reglesMotDePasse(mot, conf, ["kawa", "Awa Fatou"]).map((r) => [r.id, r.ok]));

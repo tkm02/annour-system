@@ -3,6 +3,7 @@
 import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  CreditCard,
   Download,
   FileSpreadsheet,
   Link2,
@@ -14,7 +15,6 @@ import {
   Unlink,
   Users,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/common/confirm-dialog";
@@ -53,11 +53,12 @@ import {
   StaticMetadata,
 } from "@/lib/api";
 import { downloadBlob } from "@/lib/format";
-import { PAYMENT_STATUS_FILTERS, paymentStatusInfo } from "@/lib/payment-status";
+import { DELAI_PAIEMENT_JOURS, STATUT_EXPIREE } from "@/lib/expiration-inscriptions";
+import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
 import { isAdministration } from "@/lib/roles";
-import { corpsModification, santeAffichee, santeFormulaire } from "@/lib/seminariste-sante";
+import { corpsModification, santeFormulaire } from "@/lib/seminariste-sante";
 import {
   EMPTY_SEMINARISTE_FILTERS,
   TOUS,
@@ -136,6 +137,10 @@ export default function SeminaristesTable({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [seminaristeToDelete, setSeminaristeToDelete] = useState<Seminariste | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Lien personnel de paiement : affiché seulement si la copie automatique est impossible, jamais stocké
+  const [lienEnCours, setLienEnCours] = useState<string | null>(null);
+  const [lienPaiement, setLienPaiement] = useState<{ matricule: string; lien: string } | null>(null);
 
   const fetchMetadata = useCallback(async () => {
     try {
@@ -220,6 +225,24 @@ export default function SeminaristesTable({
     }
   };
 
+  const copierLienPaiement = async (matricule: string) => {
+    setLienEnCours(matricule);
+    try {
+      const { lien } = await scientificApi.lienPaiement(matricule);
+      try {
+        await navigator.clipboard.writeText(lien);
+        toast.success(`Lien de paiement de ${matricule} copié (valable ${DELAI_PAIEMENT_JOURS} jours)`);
+      } catch {
+        setLienPaiement({ matricule, lien });
+      }
+      if (seminaristes.some((s) => s.matricule === matricule && s.payment_status === STATUT_EXPIREE)) onRefresh();
+    } catch (err) {
+      toast.error(errorText(err, "Lien de paiement indisponible"));
+    } finally {
+      setLienEnCours(null);
+    }
+  };
+
   const handleDownloadReceipt = async (seminarist: Seminariste) => {
     try {
       toast.info("Génération du reçu en cours...");
@@ -233,24 +256,19 @@ export default function SeminaristesTable({
           age: seminarist.age,
           communeHabitation: seminarist.commune_habitation || "",
           niveauAcademique: seminarist.niveau_academique,
-          contact: seminarist.contact_seminariste,
+          contactParent: seminarist.contact_parent,
         },
+        photoUrl: seminarist.photo_url,
         // Statut réel du paiement sur la fiche (plus de « PAIEMENT VALIDE » par défaut)
         paymentStatus: seminarist.payment_status ?? "en_attente",
         dormitoryInfo: {
           dortoir: seminarist.dortoir,
           matricule: seminarist.matricule,
         },
-        healthInfo: {
-          allergie: santeAffichee(seminarist.allergie, "allergie"),
-          antecedentMedical: santeAffichee(seminarist.antecedent_medical, "antecedent_medical"),
-        },
       };
 
-      const qrData = seminarist.matricule;
-      const qrCodeUrl = await QRCode.toDataURL(qrData);
-
-      await PDFGenerator.generateRegistrationPDF(pdfData, qrCodeUrl);
+      // Reçu v2 (lot 7) : QR du matricule généré par le générateur, aucune donnée de santé imprimée
+      await PDFGenerator.generateRegistrationPDF(pdfData);
       toast.success("Reçu téléchargé");
     } catch {
       toast.error("Erreur lors du téléchargement du reçu");
@@ -346,6 +364,15 @@ export default function SeminaristesTable({
         aria-label={`Télécharger le reçu de ${s.matricule}`} onClick={() => handleDownloadReceipt(s)}>
         <Download className="h-4 w-4" aria-hidden="true" />
       </Button>
+      {!isPaymentVerified(s.payment_status) && (
+        <Button size="icon" variant="ghost" className="size-8" title="Copier le lien de paiement"
+          aria-label={`Copier le lien de paiement de ${s.matricule}`} disabled={lienEnCours === s.matricule}
+          onClick={() => copierLienPaiement(s.matricule)}>
+          {lienEnCours === s.matricule
+            ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            : <CreditCard className="h-4 w-4" aria-hidden="true" />}
+        </Button>
+      )}
       {s.matricule_precedent ? (
         <Button size="icon" variant="ghost" className="size-8" title="Délier de l'inscription de l'an dernier"
           aria-label={`Délier ${s.matricule} de l'inscription de l'an dernier`}
@@ -368,6 +395,15 @@ export default function SeminaristesTable({
   );
 
   const genreBadge = (s: Seminariste) => <StatusBadge tone="neutral" icon={null}>{genreLabel(s.sexe)}</StatusBadge>;
+
+  const paiementBadge = (s: Seminariste) => (
+    <>
+      <PaymentStatusBadge status={s.payment_status} />
+      {s.sans_place && isPaymentVerified(s.payment_status) && (
+        <p className="mt-1 text-xs font-medium text-destructive">Sans place : changer de dortoir</p>
+      )}
+    </>
+  );
 
   const columns: Column<Seminariste>[] = [
     {
@@ -394,7 +430,7 @@ export default function SeminaristesTable({
     ...(isAdmin
       ? [{
         id: "paiement", header: "Paiement", sortValue: (s: Seminariste) => paymentStatusInfo(s.payment_status).label,
-        cell: (s: Seminariste) => <PaymentStatusBadge status={s.payment_status} />,
+        cell: paiementBadge,
       }]
       : []),
     ...(isAdmin
@@ -410,7 +446,7 @@ export default function SeminaristesTable({
           <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
           <ReinscriptionBadge seminariste={s} />
         </div>
-        {isAdmin && <PaymentStatusBadge status={s.payment_status} />}
+        {isAdmin && <div className="text-right">{paiementBadge(s)}</div>}
       </div>
       <p className="text-sm text-muted-foreground">
         {genreLabel(s.sexe)} · {s.age} ans · {s.niveau_academique || "—"} · {s.dortoir || "—"}
@@ -708,6 +744,19 @@ export default function SeminaristesTable({
               </DialogFooter>
             </form>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!lienPaiement} onOpenChange={(ouvert) => !ouvert && setLienPaiement(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Lien de paiement de {lienPaiement?.matricule}</DialogTitle>
+            <DialogDescription>
+              Copie automatique impossible : copiez ce lien personnel (valable {DELAI_PAIEMENT_JOURS} jours) et envoyez-le à l&apos;inscrit.
+            </DialogDescription>
+          </DialogHeader>
+          <Input readOnly value={lienPaiement?.lien ?? ""} aria-label="Lien de paiement"
+            onFocus={(e) => e.target.select()} />
         </DialogContent>
       </Dialog>
 

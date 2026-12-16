@@ -12,19 +12,22 @@
 | Séminaristes (`/seminaristes`, `/seminaristes/ajouter`) | admin, scientifique | `/registrations`, `/admin/seminaristes`, export XLSX | `registration.test.mjs`, `reinscription.test.mjs` | stable (réinscription : lot 2, recette à faire) |
 | Badges (`/badges`) | admin | `/registrations` + génération client (PDF, QR) | — | à risque (2 817 l., non testé) |
 | Certificats (`/certificats`) | admin | génération client | — | à risque (non testé) |
-| Membres CO (`/membres-co`) | admin | `/admin/membres-co` | `api-modules.test.mjs` | partiel |
+| Membres CO 2025 (`/membres-co`) | super_admin | `/admin/membres-co` | `api-modules.test.mjs` | partiel |
 | Recensement CO (`/recensement-co`) | admin | `/admin/co/*` (+ `/co/configuration` pour les commissions) | `recensement-co.test.mjs`, `api-modules.test.mjs`, `navigation.test.mjs` | nouveau (recette navigateur à faire) |
 | Visiteurs (`/visiteurs`) | admin | `/visiteurs` | — | partiel |
 | Avis (`/feedback`) | admin | `/admin/feedback`, analytique | — | partiel |
 | Gestion des accès (`/acces`) : comptes, génération des comptes CO, journal des connexions | **super_admin** | `/admin/users`, `/admin/auth/register` (sans mot de passe : lien d'activation), révocation, `/admin/comptes-co/apercu` et `/generer`, `/admin/comptes/{id}/envoyer-lien`, `/admin/comptes/journal` | `roles.test.mjs`, `acces.test.mjs`, `comptes.test.mjs` | modifié, TAF lot 3 (recette navigateur à faire) |
-| Inscription (`/inscription`) | (hors menu) | `/registrations` | `registration.test.mjs` | partiel |
+| Inscription (`/inscription`, `/seminaristes/ajouter`) | (hors menu) | `/registrations`, `/paiements/wave/sessions`, `/paiements/wave/statut` | `registration.test.mjs`, `api.test.mjs` | partiel ; plus de reçu (2026-12-14) : paiement Wave lancé après l'enregistrement, validé seulement sur « paye » de l'API |
 | Finances — tableau de bord (`/finance`) | admin (lecture seule depuis le lot 3), finances | `/finances/dashboard` | — | partiel |
 | Finances — entrées / sorties (`/finance/entrees`, `/finance/sorties`) | finances (admin via `/finance`) | `/finances/entrees`, `/finances/sorties`, corbeille | `forms.test.mjs` | partiel |
-| Finances — paiements (`/finance/paiements`) | admin (consultation), finances (décision) | `/finances/paiements`, `/registrations/{matricule}/paiement` | `receipt-image.test.mjs` | partiel |
+| Finances — paiements (`/finance/paiements`) | admin (consultation), finances (décision) | `/finances/paiements`, `/registrations/{matricule}/paiement` | `paiement-wave.test.mjs` | partiel ; colonne méthode (Wave / reçu / manuel), statut « remboursé » ; validation manuelle conservée pour les cas exceptionnels (espèces) |
+| Finances — compte Wave (`/finance/wave`, 2026-12-14) | finances, super_admin (remboursement : super_admin) | `/finances/wave/solde`, `/releve/import`, `/comparaison`, `/sessions`, `/sessions/{id}/verifier`, `/sessions/{id}/rembourser` | `paiement-wave.test.mjs`, `api.test.mjs`, `navigation.test.mjs` | nouveau ; recette navigateur (testbed simulé puis vrai compte) à faire |
 | Finances — rapports (`/finance/rapports`) | finances | `/finances/rapports` + PDF client | — | partiel |
 | Santé (`/sante`, `/sante/seminaristes`, `/sante/consultations`) | admin, sante | `/sante/*` | `forms.test.mjs` | partiel |
 | Scientifique (`/scientifique`) | scientifique | `/scientific/stats/scientifiques` | — | partiel |
-| Attributions (`/attributions`) | scientifique | — | — | à confirmer |
+| Évaluations et attributions (`/attributions`, lot 7) | scientifique, super_admin (saisie) ; admin (lecture) | `GET /terrain/evaluations`, `GET /terrain/effectifs`, `GET /terrain/seminaristes/{m}/historique`, `PUT …/test-entree`, `PUT …/test-sortie`, `POST …/conduite/ajustements` | `evaluations.test.mjs` | nouveau ; recette navigateur à faire |
+| Présences (`/presences`, lot 7) | scientifique, super_admin (saisie) ; admin (lecture) | `/presences/seances…` (liste, création, feuille, clôture, justification) | `evaluations.test.mjs` (CSV) | nouveau ; recette navigateur à faire |
+| Reçu d'inscription v2 (fiche séminariste, ajout) | admin, super_admin | — (QR local) | `recu.test.mjs` | nouveau ; rendu PDF à valider visuellement |
 | Notes (`/notes`) | scientifique | `/scientific/notes`, `/test-entree` | — | partiel |
 | Bulletins (`/bulletins`) | scientifique | `/scientific/bulletins` + PDF | — | partiel (1 088 l.) |
 | Formateurs (`/formateurs`) | scientifique | `/scientific/formateurs`, `/Ajouter-formateur` | — | partiel |

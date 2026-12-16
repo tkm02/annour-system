@@ -9,6 +9,7 @@ import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
+import ExpirationsPanel from "@/components/finance/expirations-panel"
 import PaymentStatusBadge from "@/components/finance/payment-status-badge"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -25,9 +26,11 @@ import {
   ApiError, paymentsApi, type PaiementListItem, type PaymentDecision, type PaymentDetail,
 } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
-import { MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
+import { echeancePaiement } from "@/lib/expiration-inscriptions"
+import { ESPECES, MODES_PAIEMENT, MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
 import { formatDate } from "@/lib/format"
+import { methodePaiement } from "@/lib/paiement-wave"
 import { isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status"
 import { countLabel } from "@/lib/table"
 
@@ -39,11 +42,14 @@ const STATUT_OPTIONS = [
   { value: "erreur", label: "Erreurs de vérification" },
   { value: "verifie", label: "Vérifiés" },
   { value: "completed", label: "Vérifiés (historique)" },
+  { value: "rembourse", label: "Remboursés" },
+  { value: "expiree", label: "Expirés (non payés)" },
 ]
 
 function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () => void }) {
   const [decision, setDecision] = useState<"verifie" | "rejete">("verifie")
   const [transactionId, setTransactionId] = useState(detail.transaction_id ?? "")
+  const [mode, setMode] = useState("Wave")
   const [motif, setMotif] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -52,7 +58,8 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
   const payload: PaymentDecision = {
     decision,
     motif: motif.trim(),
-    ...(decision === "verifie" ? { transaction_id: transactionId.trim() } : {}),
+    ...(decision === "verifie" ? { mode_paiement: mode } : {}),
+    ...(decision === "verifie" && mode !== ESPECES ? { transaction_id: transactionId.trim() } : {}),
   }
 
   const askConfirmation = (event: React.FormEvent) => {
@@ -92,16 +99,29 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
         </div>
       </RadioGroup>
       {decision === "verifie" && (
-        <div className="space-y-2">
-          <Label htmlFor="decision-transaction">ID de transaction Wave (contrôlé sur le relevé) *</Label>
-          <Input id="decision-transaction" value={transactionId} maxLength={100}
-            onChange={(e) => setTransactionId(e.target.value)} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="decision-mode">Mode de paiement encaissé *</Label>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger id="decision-mode" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MODES_PAIEMENT.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {mode !== ESPECES && (
+            <div className="space-y-2">
+              <Label htmlFor="decision-transaction">ID de transaction (contrôlé sur le relevé) *</Label>
+              <Input id="decision-transaction" value={transactionId} maxLength={100}
+                onChange={(e) => setTransactionId(e.target.value)} />
+            </div>
+          )}
         </div>
       )}
       <div className="space-y-2">
         <Label htmlFor="decision-motif">Motif *</Label>
         <Textarea id="decision-motif" value={motif} maxLength={MOTIF_MAX} rows={3}
-          placeholder="Ex. Relevé Wave contrôlé le 27/10" onChange={(e) => setMotif(e.target.value)} />
+          placeholder={mode === ESPECES ? "Ex. Espèces reçues au bureau le 27/10" : "Ex. Relevé contrôlé le 27/10"} onChange={(e) => setMotif(e.target.value)} />
         <p className="text-xs text-muted-foreground">{motif.trim().length}/{MOTIF_MAX}</p>
       </div>
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
@@ -119,7 +139,7 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
             </AlertDialogTitle>
             <AlertDialogDescription>
               {decision === "verifie"
-                ? `Inscription ${detail.matricule}, transaction ${payload.transaction_id}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
+                ? `Inscription ${detail.matricule}, ${payload.transaction_id ? `${mode}, transaction ${payload.transaction_id}` : "règlement en espèces"}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
                 : `Inscription ${detail.matricule}. Le rejet sera tracé avec votre motif.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -181,7 +201,7 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
               <div><dt className="text-muted-foreground">Statut</dt><dd><PaymentStatusBadge status={detail.statut} /></dd></div>
               <div><dt className="text-muted-foreground">Transaction</dt><dd className="font-mono">{detail.transaction_id ?? "—"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-muted-foreground">Dernier message</dt><dd>{detail.message ?? "—"}</dd></div>
-              <div><dt className="text-muted-foreground">Méthode</dt><dd>{detail.methode ?? "—"}</dd></div>
+              <div><dt className="text-muted-foreground">Méthode</dt><dd>{methodePaiement(detail.methode)}</dd></div>
               <div><dt className="text-muted-foreground">Vérifié par / le</dt><dd>{detail.verified_by ?? "—"} {detail.verified_at ? `— ${formatDate(detail.verified_at, true)}` : ""}</dd></div>
             </dl>
 
@@ -196,7 +216,7 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
                       <div className="flex flex-wrap items-center gap-2">
                         <PaymentStatusBadge status={h.statut} />
                         <span className="text-muted-foreground">{formatDate(h.created_at, true)}</span>
-                        <span>— {h.methode === "manuel" ? `manuel (${h.verified_by})` : "lecture automatique du reçu"}</span>
+                        <span>— {h.methode === "manuel" || h.statut === "rembourse" ? `${methodePaiement(h.methode)} (${h.verified_by})` : methodePaiement(h.methode)}</span>
                       </div>
                       {h.transaction_id && <p>Transaction : <span className="font-mono">{h.transaction_id}</span></p>}
                       {h.motif && <p>Motif : {h.motif}</p>}
@@ -206,7 +226,11 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
               )}
             </div>
 
-            {isPaymentVerified(detail.statut) ? (
+            {detail.statut === "rembourse" ? (
+              <p className="text-sm text-muted-foreground" role="note">
+                Paiement remboursé (page Compte Wave) : aucune décision possible.
+              </p>
+            ) : isPaymentVerified(detail.statut) ? (
               <p className="flex items-center gap-2 text-sm text-success-strong">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Paiement déjà vérifié : aucune décision possible.
               </p>
@@ -235,6 +259,7 @@ export default function PaymentsManager() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)   // échéances relues après chaque décision
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -267,20 +292,29 @@ export default function PaymentsManager() {
     </Button>
   )
 
-  const statusCell = (item: PaiementListItem) => (
-    <>
-      <PaymentStatusBadge status={item.payment_status} />
-      {item.payment_message && !isPaymentVerified(item.payment_status) && (
-        <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.payment_message}</p>
-      )}
-    </>
-  )
+  const statusCell = (item: PaiementListItem) => {
+    const echeance = echeancePaiement(item.paiement_limite_at)
+    return (
+      <>
+        <PaymentStatusBadge status={item.payment_status} />
+        {item.payment_message && (!isPaymentVerified(item.payment_status) || item.sans_place) && (
+          <p className="mt-1 max-w-xs text-xs text-muted-foreground">{item.payment_message}</p>
+        )}
+        {echeance && (
+          <p className={`mt-1 text-xs ${echeance.urgent ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+            {echeance.texte}
+          </p>
+        )}
+      </>
+    )
+  }
 
   const columns: Column<PaiementListItem>[] = [
     { id: "matricule", header: "Matricule", cell: (item) => <span className="font-mono text-xs">{item.matricule}</span> },
     { id: "nom", header: "Nom et prénoms", cell: (item) => <span className="font-medium">{item.nom} {item.prenom}</span> },
     { id: "dortoir", header: "Dortoir", cell: (item) => item.dortoir_name ?? item.dortoir_code, hideBelow: "md" },
-    { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "md" },
+    { id: "methode", header: "Méthode", cell: (item) => methodePaiement(item.payment_method), hideBelow: "md" },
+    { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "lg" },
     { id: "statut", header: "Statut", cell: statusCell },
     { id: "inscription", header: "Inscription", cell: (item) => <span className="whitespace-nowrap">{formatDate(item.registration_date)}</span>, hideBelow: "lg" },
     { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },
@@ -288,6 +322,7 @@ export default function PaymentsManager() {
 
   return (
     <section aria-label="Paiements des inscriptions">
+      <ExpirationsPanel version={version} />
       <form
         role="search"
         aria-label="Rechercher un paiement"
@@ -335,7 +370,8 @@ export default function PaymentsManager() {
       />
       {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
 
-      <PaymentDetailDialog matricule={selected} onClose={() => setSelected(null)} onChanged={load} />
+      <PaymentDetailDialog matricule={selected} onClose={() => setSelected(null)}
+        onChanged={() => { load(); setVersion((v) => v + 1) }} />
     </section>
   )
 }

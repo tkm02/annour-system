@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDownRight, ArrowUpRight, Gift, Info, Inbox, Receipt, Scale, ShoppingCart, Wallet } from "lucide-react"
+import Link from "next/link"
+import { ArrowDownRight, ArrowUpRight, Gift, Info, Inbox, Receipt, Scale, ShoppingCart, Smartphone, Store, Wallet } from "lucide-react"
 
 import SimpleBarChart, { recordToBars } from "@/components/common/bar-chart"
 import { DataTable, type Column } from "@/components/common/data-table"
@@ -11,8 +12,11 @@ import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, ErrorState, ListSkeleton, LoadingState, errorText } from "@/components/common/states"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { financeApi, type DashboardFinance, type SyncStatus } from "@/lib/api"
+import { useAuth } from "@/contexts/auth-context"
+import { ApiError, financeApi, waveFinanceApi, type DashboardFinance, type SoldeWave, type SyncStatus } from "@/lib/api"
+import { canViewWave } from "@/lib/roles"
 import { formatDate, formatMontant } from "@/lib/format"
 
 type Recente = DashboardFinance["transactions_recentes"][number]
@@ -84,7 +88,45 @@ function SyncCard() {
   )
 }
 
+/** Solde réel du compte Wave Business (finances et super_admin ; l'API refuse les autres). */
+function SoldeWaveCard() {
+  const [solde, setSolde] = useState<SoldeWave | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    waveFinanceApi.solde().then(setSolde).catch((err) => setMessage(
+      err instanceof ApiError && err.status === 503 ? "Paiement en ligne Wave désactivé" : errorText(err, "Solde indisponible")))
+  }, [])
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Smartphone className="h-4 w-4" aria-hidden="true" /> Compte Wave Business
+        </CardTitle>
+        <CardDescription>Solde réel lu chez Wave{solde?.simulation ? " (simulateur du testbed)" : ""}.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {message ? (
+          <p className="text-sm text-muted-foreground" role="status">{message}</p>
+        ) : !solde ? (
+          <LoadingState />
+        ) : (
+          <>
+            <p className="text-2xl font-bold tabular-nums">{formatMontant(solde.montant)}</p>
+            <p className="text-xs text-muted-foreground">Lu le {formatDate(solde.consulte_at, true)}</p>
+          </>
+        )}
+        <Button asChild size="sm" variant="outline">
+          <Link href="/finance/wave">Comparaisons et paiements en ligne</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
 export default function FinanceDashboardPage() {
+  const { user } = useAuth()
   const [data, setData] = useState<DashboardFinance | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -134,6 +176,9 @@ export default function FinanceDashboardPage() {
             <StatCard label="Inscriptions" value={formatMontant(data.inscriptions.montant)} icon={Receipt} hint={operations(data.inscriptions.count)} />
             <StatCard label="Dons" value={formatMontant(data.dons.montant)} icon={Gift} hint={operations(data.dons.count)} />
             <StatCard label="Ventes" value={formatMontant(data.ventes.montant)} icon={ShoppingCart} hint={operations(data.ventes.count)} />
+            {data.stands && (
+              <StatCard label="Stands" value={formatMontant(data.stands.montant)} icon={Store} hint={operations(data.stands.count)} />
+            )}
             <StatCard label="Autres entrées" value={formatMontant(data.autres_entrees.montant)} icon={Wallet} hint={operations(data.autres_entrees.count)} />
           </StatGrid>
 
@@ -177,7 +222,10 @@ export default function FinanceDashboardPage() {
                 />
               </CardContent>
             </Card>
-            <SyncCard />
+            <div className="space-y-6">
+              {canViewWave(user?.role) && <SoldeWaveCard />}
+              <SyncCard />
+            </div>
           </div>
         </div>
       )}

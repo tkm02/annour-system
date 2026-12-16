@@ -50,3 +50,17 @@ export function canWriteFinance(role?: string | null): boolean {
   const value = normalizeRole(role)
   return value === "finances" || value === "super_admin"
 }
+
+/** Compte Wave (solde, relevé, rapprochement, vérification d'une session) : finances et super_admin (API : 403 sinon). */
+export const canViewWave = canWriteFinance
+
+/** Remboursement d'un paiement Wave : super_admin seul (API : 403 sinon). */
+export function canRefundWave(role?: string | null): boolean {
+  return normalizeRole(role) === "super_admin"
+}
+
+/** Saisies du lot 7 (tests, conduite, séances et présences) : commission scientifique et super_admin (API : 403 sinon). */
+export function canWriteEvaluations(role?: string | null): boolean {
+  const value = normalizeRole(role)
+  return value === "scientifique" || value === "super_admin"
+}

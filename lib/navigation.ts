@@ -5,7 +5,7 @@ import type { UserRole } from "./roles"
 export type IconName =
   | "dashboard" | "users" | "badge" | "certificate" | "message" | "settings" | "finance" | "health"
   | "science" | "assign" | "file" | "wallet" | "trending-up" | "trending-down" | "report" | "teacher" | "visitor"
-  | "stethoscope" | "census" | "store"
+  | "stethoscope" | "census" | "store" | "attendance"
 
 export interface NavItem {
   name: string
@@ -34,14 +34,18 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/acces", [SUPER]],
   ["/visiteurs", [SUPER, ADMIN]],
   ["/stands", [SUPER, ADMIN]],
-  ["/membres-co", [SUPER, ADMIN]],
+  // Membres CO 2025 : édition passée, données de santé comprises → super_admin seul, comme l'API (2026-12-15)
+  ["/membres-co", [SUPER]],
   ["/recensement-co", [SUPER, ADMIN]],
   ["/scientifique", [SUPER, ADMIN, SCI]],
   ["/attributions", [SUPER, ADMIN, SCI]],
+  ["/presences", [SUPER, ADMIN, SCI]],
   ["/notes", [SUPER, ADMIN, SCI]],
   ["/bulletins", [SUPER, ADMIN, SCI]],
   ["/formateurs", [SUPER, ADMIN, SCI]],
   ["/sante", [SUPER, ADMIN, SANTE]],
+  // Compte Wave (solde, relevé, rapprochement) : API réservée aux finances et au super_admin (2026-12-14)
+  ["/finance/wave", [SUPER, FIN]],
   ["/finance", [SUPER, ADMIN, FIN]],
 ]
 
@@ -80,12 +84,12 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Badges", href: "/badges", icon: "badge", section: "Séminaristes" },
   { name: "Certificats", href: "/certificats", icon: "certificate", section: "Séminaristes" },
   { name: "Recensement CO", href: "/recensement-co", icon: "census", section: "Comité d'organisation" },
-  { name: "Membres CO 2025 (archives)", href: "/membres-co", icon: "users", section: "Comité d'organisation" },
   { name: "Visiteurs", href: "/visiteurs", icon: "visitor", section: "Accueil" },
   { name: "Stands", href: "/stands", icon: "store", section: "Accueil" },
   { name: "Avis", href: "/feedback", icon: "message", section: "Accueil" },
   { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
-  { name: "Attributions", href: "/attributions", icon: "assign", section: "Pédagogie" },
+  { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
+  { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
   { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
   { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
   { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
@@ -100,9 +104,20 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
 ]
 
+const NAV_MEMBRES_CO_2025: NavItem =
+  { name: "Membres CO 2025 (archives)", href: "/membres-co", icon: "users", section: "Comité d'organisation" }
+const NAV_WAVE: NavItem = { name: "Compte Wave", href: "/finance/wave", icon: "wallet", section: "Finances" }
+
+/** Insère des entrées après celle de `href` (garde les sections contiguës). */
+const insererApres = (items: NavItem[], href: string, ajouts: NavItem[]) => {
+  const index = items.findIndex((item) => item.href === href)
+  return [...items.slice(0, index + 1), ...ajouts, ...items.slice(index + 1)]
+}
+
 export const NAVIGATION: Record<UserRole, NavItem[]> = {
   super_admin: [
-    ...NAV_ADMINISTRATION,
+    ...insererApres(insererApres(NAV_ADMINISTRATION, "/recensement-co", [NAV_MEMBRES_CO_2025]),
+      "/finance/paiements", [NAV_WAVE]),
     { name: "Gérer les accès", href: "/acces", icon: "settings", section: "Administration" },
   ],
   admin: NAV_ADMINISTRATION,
@@ -110,7 +125,8 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Tableau de bord", href: "/dashboard", icon: "dashboard", section: "Pilotage" },
     { name: "Séminaristes", href: "/seminaristes", icon: "users", section: "Séminaristes" },
     { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
-    { name: "Attributions", href: "/attributions", icon: "assign", section: "Pédagogie" },
+    { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
+    { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
     { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
     { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
     { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
@@ -120,6 +136,7 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Entrées", href: "/finance/entrees", icon: "trending-up", section: "Finances" },
     { name: "Sorties", href: "/finance/sorties", icon: "trending-down", section: "Finances" },
     { name: "Paiements", href: "/finance/paiements", icon: "wallet", section: "Finances" },
+    NAV_WAVE,
     { name: "Rapports", href: "/finance/rapports", icon: "report", section: "Finances" },
   ],
   sante: [
