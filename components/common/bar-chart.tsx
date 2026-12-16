@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, 
 /**
  * Barres d'une seule série (une teinte : bleu de marque, contraste ≥ 3:1 sur fond clair ;
  * le vert de marque #AACD06 échoue à 1,8:1). Pas de légende : le titre nomme la série.
- * Valeurs écrites au bout des barres + tableau accessible (lecteurs d'écran).
+ * Valeurs toujours écrites ; la vue verticale ajoute un tableau pour les lecteurs d'écran.
  */
 export interface BarDatum {
   label: string
@@ -52,40 +52,42 @@ export default function SimpleBarChart({
   if (data.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">Aucune donnée pour le moment.</p>
   }
-  const horizontal = orientation === "horizontal"
-  const chartHeight = height ?? (horizontal ? Math.max(120, data.length * 40 + 24) : 240)
+  // Barres horizontales : libellé et valeur au-dessus de chaque barre, pour garder toute la largeur à la barre
+  if (orientation === "horizontal") {
+    const max = Math.max(...data.map((d) => d.value), 0)
+    return (
+      <ul role="list" aria-label={seriesName} className="space-y-3">
+        {data.map((d) => (
+          <li key={d.label}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 break-words text-muted-foreground">{d.label}</span>
+              <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{formatValue(d.value)}</span>
+            </div>
+            <div className="mt-1 h-3" aria-hidden="true">
+              <div className="h-full min-w-0.5 rounded-r" style={{ width: max > 0 ? `${(d.value / max) * 100}%` : 0, background: MARK }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
 
   return (
     <div>
-      <div aria-hidden="true" style={{ height: chartHeight }}>
+      <div aria-hidden="true" style={{ height: height ?? 240 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            layout={horizontal ? "vertical" : "horizontal"}
-            margin={{ top: 8, right: horizontal ? 72 : 8, bottom: 0, left: 0 }}
-            barCategoryGap={horizontal ? 10 : "25%"}
-          >
-            <CartesianGrid stroke="var(--border)" strokeDasharray="0" horizontal={!horizontal} vertical={horizontal} />
-            {horizontal ? (
-              <>
-                <XAxis type="number" hide domain={[0, "dataMax"]} />
-                <YAxis type="category" dataKey="label" width={120} tickLine={false} axisLine={false}
-                  tick={{ fill: INK_MUTED, fontSize: 12 }} />
-              </>
-            ) : (
-              <>
-                <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--border)" }} tick={{ fill: INK_MUTED, fontSize: 12 }} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tick={{ fill: INK_MUTED, fontSize: 12 }} />
-              </>
-            )}
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="25%">
+            <CartesianGrid stroke="var(--border)" strokeDasharray="0" vertical={false} />
+            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--border)" }} tick={{ fill: INK_MUTED, fontSize: 12 }} />
+            <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} tick={{ fill: INK_MUTED, fontSize: 12 }} />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.5 }}
               content={<ChartTooltip seriesName={seriesName} formatValue={formatValue} />}
             />
-            <Bar dataKey="value" fill={MARK} radius={horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]} maxBarSize={28}>
+            <Bar dataKey="value" fill={MARK} radius={[4, 4, 0, 0]} maxBarSize={28}>
               <LabelList
                 dataKey="value"
-                position={horizontal ? "right" : "top"}
+                position="top"
                 formatter={(v: unknown) => formatValue(Number(v))}
                 style={{ fill: "var(--foreground)", fontSize: 12 }}
               />

@@ -72,7 +72,15 @@ export default function SanteJournal() {
 
   const colonnes: Column<AccesSante>[] = [
     { id: "date", header: "Date", cell: (e) => formatDate(e.created_at, true), className: "whitespace-nowrap text-sm" },
-    { id: "action", header: "Action", cell: (e) => libelleActionSante(e.action), className: "text-sm" },
+    {
+      id: "action", header: "Action", className: "text-sm",
+      cell: (e) => (
+        <>
+          {libelleActionSante(e.action)}
+          {e.champs.length > 0 && <span className="block text-xs text-muted-foreground lg:hidden">Champs : {e.champs.join(", ")}</span>}
+        </>
+      ),
+    },
     {
       id: "fiche", header: "Fiche", className: "font-mono text-sm",
       cell: (e) => <span title={e.cible}>{libelleCibleSante(e.cible)}</span>,
@@ -82,11 +90,13 @@ export default function SanteJournal() {
       cell: (e) => (
         <>
           <span className="font-mono">{libelleActeurSante(e)}</span>
-          <span className="block text-xs text-muted-foreground">{libelleRole(e.role)}</span>
+          <span className="block text-xs text-muted-foreground">
+            {libelleRole(e.role)}<span className="lg:hidden"> · IP {e.ip_address ?? "inconnue"}</span>
+          </span>
         </>
       ),
     },
-    { id: "champs", header: "Champs", cell: (e) => (e.champs.length ? e.champs.join(", ") : "—"), hideBelow: "md", className: "text-xs" },
+    { id: "champs", header: "Champs", cell: (e) => (e.champs.length ? e.champs.join(", ") : "—"), hideBelow: "lg", className: "text-xs" },
     { id: "ip", header: "Adresse IP", cell: (e) => e.ip_address ?? "—", hideBelow: "lg", className: "font-mono text-xs" },
   ]
 

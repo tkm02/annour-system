@@ -170,10 +170,9 @@ contrôlée par le backend (variable `REGISTRATIONS_OPEN`, route `GET /registrat
 
 ### Nouvelle édition du séminaire
 
-Les dates, le lieu, le numéro d'édition et l'année des bulletins utilisés dans les certificats, bulletins et
-fiches PDF, ainsi que les textes des badges et diplômes, sont regroupés dans `lib/edition.ts` (source unique, aucune
-variable d'environnement).
-**À mettre à jour avant chaque édition** ; `anneeScolaire` doit rester identique pendant toute l'édition
+Le nom officiel, les dates, le lieu, le thème, le signataire et les téléphones se modifient sur la page « Paramètres de
+l'édition » (super_admin), sans redéploiement. `lib/edition.ts` garde l'année, la clé des bulletins et les valeurs de
+repli : **à mettre à jour avant chaque édition** ; `anneeScolaire` doit rester identique pendant toute l'édition
 (clé des rangs des bulletins côté serveur).
 
 ## 📝 Notes de Développement

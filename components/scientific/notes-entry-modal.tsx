@@ -26,9 +26,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { scientificApi, Seminariste, CreateNote } from "@/lib/api";
+import { scientificApi, Seminariste } from "@/lib/api";
+import { sansExpirees } from "@/lib/expiration-inscriptions";
+import {
+  analyserSaisies,
+  enregistrerChangements,
+  indexerNotes,
+  libelleColonne,
+  valeurCellule,
+  type Erreur,
+  type IndexNotes,
+  type Saisies,
+} from "@/lib/saisie-notes";
 import { Loader2, Save, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 interface NotesEntryModalProps {
@@ -36,10 +47,6 @@ interface NotesEntryModalProps {
   onClose: () => void;
   onSuccess: () => void;
   currentNoteColumns: number;
-}
-
-interface SeminaristeForNotes extends Seminariste {
-  noteValues: { [key: string]: number | null };
 }
 
 export default function NotesEntryModal({
@@ -51,7 +58,11 @@ export default function NotesEntryModal({
   const [step, setStep] = useState<"level" | "notes">("level");
   const [selectedNiveau, setSelectedNiveau] = useState("");
   const [availableLevels, setAvailableLevels] = useState<string[]>([]);
-  const [seminaristes, setSeminaristes] = useState<SeminaristeForNotes[]>([]);
+  const [seminaristes, setSeminaristes] = useState<Seminariste[]>([]);
+  const [index, setIndex] = useState<IndexNotes>({});
+  const [doublons, setDoublons] = useState(0);
+  const [saisies, setSaisies] = useState<Saisies>({});
+  const [erreurs, setErreurs] = useState<Erreur[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -61,6 +72,8 @@ export default function NotesEntryModal({
       setStep("level");
       setSelectedNiveau("");
       setSeminaristes([]);
+      setSaisies({});
+      setErreurs([]);
     }
   }, [open]);
 
@@ -89,31 +102,15 @@ export default function NotesEntryModal({
       setLoading(true);
       const response = await scientificApi.getSeminaristes(1, 10000);
       
-      const filtered = response.data.filter(
-        (s: Seminariste) => s.niveau === selectedNiveau
-      );
+      const filtered = sansExpirees(response.data as Seminariste[]).filter((s) => s.niveau === selectedNiveau);
+      const niveau = new Set(filtered.map((s) => s.matricule));
 
-      const allNotes = await scientificApi.getNotes();
-      const notesByMatricule: Record<string, Record<string, number>> = {};
-      
-      allNotes.forEach((n: any) => {
-        if (!notesByMatricule[n.matricule]) {
-          notesByMatricule[n.matricule] = {};
-        }
-        notesByMatricule[n.matricule][n.libelle] = n.note;
-      });
-
-      const semWithNotes: SeminaristeForNotes[] = filtered.map((sem: Seminariste) => ({
-        ...sem,
-        noteValues: {
-          note1: notesByMatricule[sem.matricule]?.note1 ?? null,
-          note2: notesByMatricule[sem.matricule]?.note2 ?? null,
-          note3: notesByMatricule[sem.matricule]?.note3 ?? null,
-          note4: notesByMatricule[sem.matricule]?.note4 ?? null,
-        },
-      }));
-
-      setSeminaristes(semWithNotes);
+      const notes = indexerNotes((await scientificApi.getNotes()).filter((n) => niveau.has(n.matricule)));
+      setIndex(notes.index);
+      setDoublons(notes.doublons);
+      setSaisies({});
+      setErreurs([]);
+      setSeminaristes(filtered);
       setStep("notes");
     } catch (error: any) {
       console.error("Erreur chargement séminaristes:", error);
@@ -123,69 +120,73 @@ export default function NotesEntryModal({
     }
   };
 
+  const analyse = useMemo(() => analyserSaisies(saisies, index), [saisies, index]);
+
   const handleNoteChange = (matricule: string, libelle: string, value: string) => {
-    const numValue = value === "" ? null : parseFloat(value);
-    setSeminaristes((prev) =>
-      prev.map((sem) =>
-        sem.matricule === matricule
-          ? { ...sem, noteValues: { ...sem.noteValues, [libelle]: numValue } }
-          : sem
-      )
-    );
+    setSaisies((prev) => ({ ...prev, [matricule]: { ...prev[matricule], [libelle]: value } }));
+    setErreurs((prev) => prev.filter((e) => e.matricule !== matricule || e.libelle !== libelle));
   };
 
+  // Seules les cellules modifiées sont envoyées ; le dialogue reste ouvert tant qu'une note n'est pas enregistrée.
   const handleSaveNotes = async () => {
-    try {
-      setSaving(true);
-      let savedCount = 0;
-
-      for (const sem of seminaristes) {
-        for (let i = 1; i <= currentNoteColumns; i++) {
-          const libelle = `note${i}`;
-          const noteValue = sem.noteValues[libelle];
-          
-          if (noteValue !== null && noteValue !== undefined) {
-            const noteData: CreateNote = {
-              matricule: sem.matricule,
-              note: noteValue,
-              type_evaluation: "EVALUATION",
-              libelle: libelle,
-              observation: "",
-            };
-            
-            try {
-              await scientificApi.createNote(noteData);
-              savedCount++;
-            } catch (err) {
-              // Note might already exist, continue
-            }
-          }
-        }
-      }
-
-      toast.success(`${savedCount} notes enregistrées`);
+    if (analyse.erreurs.length > 0) {
+      setErreurs(analyse.erreurs);
+      return;
+    }
+    if (analyse.changements.length === 0) {
+      toast.info("Aucune note modifiée");
+      return;
+    }
+    setSaving(true);
+    setErreurs([]);
+    const { enregistrees, echecs } = await enregistrerChangements(analyse.changements, {
+      creer: (matricule, libelle, note) =>
+        scientificApi.createNote({ matricule, libelle, note, type_evaluation: "EVALUATION" }),
+      modifier: (id, note) => scientificApi.updateNote(id, { note }),
+    });
+    if (enregistrees.length > 0) {
+      toast.success(`${enregistrees.length} note${enregistrees.length > 1 ? "s enregistrées" : " enregistrée"}`);
       onSuccess();
+    }
+    if (echecs.length === 0) {
+      setSaving(false);
       onClose();
-    } catch (error: any) {
-      console.error("Erreur sauvegarde:", error);
-      toast.error(error.message || "Erreur sauvegarde notes");
+      return;
+    }
+    setErreurs(echecs);
+    setIndex((prev) => {
+      const suivant = { ...prev };
+      for (const n of enregistrees) suivant[n.matricule] = { ...suivant[n.matricule], [n.libelle as string]: n };
+      return suivant;
+    });
+    try {
+      // Une note créée entre-temps par quelqu'un d'autre doit être connue avant un nouvel essai
+      setIndex(indexerNotes(await scientificApi.getNotes()).index);
+    } catch {
+      // Lecture impossible (réseau) : l'index local, déjà à jour des notes enregistrées, est conservé
     } finally {
       setSaving(false);
     }
   };
 
-  const renderNoteInputs = (sem: SeminaristeForNotes) => {
+  const nomDe = (matricule: string) => {
+    const s = seminaristes.find((x) => x.matricule === matricule);
+    return s ? `${s.nom} ${s.prenom ?? ""}`.trim() : matricule;
+  };
+
+  const renderNoteInputs = (sem: Seminariste) => {
     const inputs = [];
     for (let i = 1; i <= currentNoteColumns; i++) {
-      const libelle = `note${i}`;
+      const libelle = libelleColonne(i);
+      const enErreur = erreurs.some((e) => e.matricule === sem.matricule && e.libelle === libelle);
       inputs.push(
         <TableCell key={libelle}>
           <Input
-            type="number"
-            min={0}
-            max={20}
-            step={0.5}
-            value={sem.noteValues[libelle] ?? ""}
+            inputMode="decimal"
+            maxLength={5}
+            disabled={saving}
+            aria-invalid={enErreur || undefined}
+            value={valeurCellule(saisies, index, sem.matricule, libelle)}
             onChange={(e) => handleNoteChange(sem.matricule, libelle, e.target.value)}
             className="w-16 text-center"
             placeholder="—"
@@ -210,8 +211,12 @@ export default function NotesEntryModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={(ouvert) => !ouvert && !saving && onClose()}>
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
+        // Un clic à côté du dialogue ne doit pas effacer une saisie en cours
+        onInteractOutside={(e) => step === "notes" && e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>
             {step === "level" ? "Sélectionner le niveau (test d'entrée)" : `Saisie des notes — ${selectedNiveau}`}
@@ -279,10 +284,32 @@ export default function NotesEntryModal({
                 variant="ghost"
                 size="sm"
                 onClick={() => setStep("level")}
+                disabled={saving || analyse.changements.length > 0}
               >
                 Changer de niveau
               </Button>
             </div>
+
+            {doublons > 0 && (
+              <p className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning-strong">
+                {doublons} note{doublons > 1 ? "s de ce niveau sont enregistrées" : " de ce niveau est enregistrée"} en double.
+                La plus récente est affichée ici, mais le bulletin peut en compter une autre : signalez-le à l&apos;administration.
+              </p>
+            )}
+            {erreurs.length > 0 && (
+              <div role="alert" className="rounded-md border border-destructive/20 bg-destructive-soft px-4 py-3 text-sm text-destructive-strong">
+                <p className="font-semibold">
+                  {erreurs.length} note{erreurs.length > 1 ? "s" : ""} non enregistrée{erreurs.length > 1 ? "s" : ""} :
+                </p>
+                <ul className="mt-1 max-h-32 list-disc space-y-0.5 overflow-y-auto pl-5">
+                  {erreurs.map((e) => (
+                    <li key={`${e.matricule}-${e.libelle}`}>
+                      {nomDe(e.matricule)}, Note {e.libelle.replace("note", "")} : {e.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {seminaristes.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
@@ -293,20 +320,20 @@ export default function NotesEntryModal({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-12">N°</TableHead>
-                      <TableHead>Matricule</TableHead>
+                      <TableHead className="hidden w-12 sm:table-cell">N°</TableHead>
+                      <TableHead className="hidden sm:table-cell">Matricule</TableHead>
                       <TableHead>Nom et prénom</TableHead>
-                      <TableHead className="w-16">Genre</TableHead>
+                      <TableHead className="hidden w-16 sm:table-cell">Sexe</TableHead>
                       {renderNoteHeaders()}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {seminaristes.map((sem, index) => (
                       <TableRow key={sem.matricule}>
-                        <TableCell className="font-mono text-muted-foreground">
+                        <TableCell className="hidden font-mono text-muted-foreground sm:table-cell">
                           {index + 1}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="hidden font-mono text-xs sm:table-cell">
                           {sem.matricule}
                         </TableCell>
                         <TableCell>
@@ -314,8 +341,9 @@ export default function NotesEntryModal({
                           <div className="text-sm text-muted-foreground">
                             {sem.prenom}
                           </div>
+                          <div className="font-mono text-xs text-muted-foreground sm:hidden">{sem.matricule}</div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           {sem.sexe}
                         </TableCell>
                         {renderNoteInputs(sem)}
@@ -343,7 +371,7 @@ export default function NotesEntryModal({
                 ) : (
                   <>
                     <Save className="mr-2 h-4 w-4" />
-                    Enregistrer les notes
+                    Enregistrer{analyse.changements.length > 0 ? ` (${analyse.changements.length})` : " les notes"}
                   </>
                 )}
               </Button>

@@ -56,7 +56,7 @@ export function FilterBar({
             />
           </div>
         )}
-        {filters && <div className="flex flex-wrap items-center gap-2">{filters}</div>}
+        {filters && <div className="flex flex-wrap items-center gap-2 [&_[data-slot=select-trigger]]:bg-card">{filters}</div>}
         {actions && <div className="flex flex-wrap items-center gap-2 lg:ml-auto">{actions}</div>}
       </div>
 
@@ -73,14 +73,14 @@ export function FilterBar({
                 type="button"
                 onClick={filter.onRemove}
                 aria-label={`Retirer le filtre ${filter.label}`}
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="-my-0.5 inline-flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </span>
           ))}
           {hasActive && onReset && (
-            <Button type="button" variant="link" size="sm" onClick={onReset} className="h-auto px-1 py-0">
+            <Button type="button" variant="link" size="sm" onClick={onReset} className="h-6 px-1 py-0">
               Réinitialiser les filtres
             </Button>
           )}

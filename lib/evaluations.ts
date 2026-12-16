@@ -203,3 +203,17 @@ export function nomFichierFeuille(feuille: Pick<Seance, "date" | "creneau" | "li
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "seance"
   return `presences_${feuille.date.slice(0, 10)}_${feuille.creneau}_${slug}.csv`
 }
+
+type PageEvaluations = { total: number; data: LigneEvaluation[] }
+
+/** Toutes les lignes du tableau des évaluations (500 au plus par page côté serveur). */
+export async function toutesLesEvaluations(
+  lister: (params: { page: number; limit: number }) => Promise<PageEvaluations>,
+): Promise<LigneEvaluation[]> {
+  const lignes: LigneEvaluation[] = []
+  for (let page = 1; ; page++) {
+    const { total, data } = await lister({ page, limit: 500 })
+    lignes.push(...data)
+    if (data.length === 0 || lignes.length >= total) return lignes
+  }
+}

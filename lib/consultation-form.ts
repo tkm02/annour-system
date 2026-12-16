@@ -87,10 +87,10 @@ export interface InfosFormValues {
 export function diffInformations(
   original: { contact_parent: string; allergies: string | null; antecedents_medicaux: string | null; date_naissance: string | null },
   values: InfosFormValues,
-): { update: Record<string, string | null>; error: string | null } {
+): { update: Record<string, string | null>; error: string | null; champ?: keyof InfosFormValues } {
   const update: Record<string, string | null> = {}
   const contact = values.contact_parent.trim()
-  if (!contact) return { update, error: "Le contact du parent ne peut pas être vide" }
+  if (!contact) return { update, error: "Le contact du parent ne peut pas être vide", champ: "contact_parent" }
   if (contact !== original.contact_parent) update.contact_parent = contact
   for (const field of ["allergies", "antecedents_medicaux"] as const) {
     const value = values[field].trim() || null

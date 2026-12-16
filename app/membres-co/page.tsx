@@ -73,7 +73,7 @@ function EditDialog({ membre, onClose, onSaved }: { membre: MembreCO | null; onC
 
   return (
     <Dialog open={!!membre} onOpenChange={(o) => !o && !saving && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Modifier le membre</DialogTitle>
           <DialogDescription>{membre ? `${membre.nom} ${membre.prenoms}` : ""}</DialogDescription>

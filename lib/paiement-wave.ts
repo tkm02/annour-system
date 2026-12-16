@@ -50,6 +50,18 @@ export function methodePaiement(methode: string | null | undefined): string {
   }
 }
 
+/** Type d'opération du relevé (code de Wave) en français ; un code inconnu est montré tel quel. */
+const OPERATIONS_WAVE: Record<string, string> = {
+  api_checkout: "Paiements en ligne",
+  api_checkout_refund: "Remboursements",
+  merchant_payment: "Paiements au comptoir",
+  merchant_payment_refund: "Remboursements au comptoir",
+  api_payout: "Versements envoyés",
+  bulk_payment: "Paiements groupés",
+  user_transfer: "Transferts",
+}
+export const operationWave = (type: string) => OPERATIONS_WAVE[type] ?? type
+
 /** Cas d'écart du rapprochement sessions ↔ relevé, avec l'action attendue. */
 export const CAS_ECART_WAVE: Record<string, { label: string; action: string }> = {
   montant_different: {
@@ -82,7 +94,7 @@ export const casEcartWave = (cas: string) => CAS_ECART_WAVE[cas] ?? { label: cas
 export const tonEcart = (ecart: number | null | undefined): Ton =>
   ecart === null || ecart === undefined ? "neutral" : ecart === 0 ? "success" : "warning"
 
-/** Montant signé lisible : « + 1 500 F », « − 300 F », « 0 F ». */
+/** Montant signé lisible : « + 1 500 FCFA », « − 300 FCFA », « 0 FCFA ». */
 export function montantSigne(valeur: number | null | undefined, formater: (n: number) => string): string {
   if (valeur === null || valeur === undefined) return "—"
   if (valeur === 0) return formater(0)

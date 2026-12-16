@@ -1,27 +1,13 @@
-"use client";
-import { useAuth } from "@/contexts/auth-context"
-import { isAdministration } from "@/lib/roles"
-import { useRouter } from "next/navigation"
-import { useEffect } from "react"
+"use client"
+
 import { PageHeader } from "@/components/common/page-header"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import AddSeminaristForm from "@/components/seminaristes/add-seminarist-form"
 
+// L'accès (Administration, super admin) est contrôlé par DashboardLayout avec la matrice lib/navigation.ts, puis par
+// l'API. La page rend toujours la même structure : un rendu vide avant la lecture de la session provoquait une erreur
+// d'hydratation.
 export default function AjouterSeminaristePage() {
-  const router = useRouter()
-  const { user } = useAuth()
-
-  useEffect(() => {
-    // Rediriger si l'utilisateur n'est pas de l'administration
-    if (user && !isAdministration(user.role)) {
-      router.push("/seminaristes")
-    }
-  }, [user, router])
-
-  // Si pas admin, ne rien afficher
-  if (!user || !isAdministration(user.role)) {
-    return null
-  }
   return (
     <DashboardLayout>
       <PageHeader

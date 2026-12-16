@@ -14,7 +14,7 @@ import { ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import { Button } from "@/components/ui/button"
 import { anneeEdition, dashboardApi } from "@/lib/api"
 import { computeDashboardStats, recentRegistrations, type SeminaristeResume } from "@/lib/dashboard-stats"
-import { EDITION } from "@/lib/edition"
+import { useEdition } from "@/hooks/use-edition"
 import { useRemoteData } from "@/hooks/use-remote-data"
 
 type Row = SeminaristeResume & RecentRegistration
@@ -30,6 +30,7 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => computeDashboardStats(rows, total), [rows, total])
   const recent = useMemo(() => recentRegistrations(rows, 8), [rows])
+  const edition = useEdition()
   const archive = useEditionArchive()   // archive consultée par le super_admin, sinon null
 
   return (
@@ -38,7 +39,7 @@ export default function DashboardPage() {
         title="Tableau de bord"
         description={archive
           ? `Archive ${anneeEdition(archive)} : vue d'ensemble de l'édition passée du séminaire An-Nour`
-          : `Vue d'ensemble de la ${EDITION.libelle} du séminaire An-Nour`}
+          : `Vue d'ensemble de la ${edition.libelle} du séminaire An-Nour`}
         actions={
           <Button variant="outline" onClick={reload} disabled={loading}>
             <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
@@ -52,7 +53,7 @@ export default function DashboardPage() {
       ) : firstLoad ? (
         <div className="space-y-6">
           <StatGridSkeleton />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
             <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
           </div>
@@ -60,7 +61,7 @@ export default function DashboardPage() {
       ) : (
         <div className="space-y-6">
           <DashboardStats stats={stats} />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
             <DemographicsTable rows={stats.parNiveau} />
             <RecentRegistrations rows={recent} />
           </div>

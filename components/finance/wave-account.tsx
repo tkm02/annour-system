@@ -6,7 +6,7 @@ import type React from "react"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 import {
-  AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, Download, Landmark, Loader2, Receipt, RefreshCw,
+  AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, Download, Info, Landmark, Loader2, Receipt, RefreshCw,
   Scale, Search, Store, Undo2, Wallet,
 } from "lucide-react"
 
@@ -31,7 +31,7 @@ import {
 } from "@/lib/api"
 import { formatDate, formatMontant } from "@/lib/format"
 import {
-  MOTIF_REMBOURSEMENT_MAX, STATUTS_SESSION_FILTRES, casEcartWave, estRemboursable, estVerifiable, montantSigne,
+  MOTIF_REMBOURSEMENT_MAX, STATUTS_SESSION_FILTRES, casEcartWave, estRemboursable, estVerifiable, montantSigne, operationWave,
   periodeParDefaut, statutSessionWave, tauxEncaissement, tonEcart, validerMotifRemboursement, validerPeriodeImport,
   type Ton,
 } from "@/lib/paiement-wave"
@@ -54,12 +54,12 @@ function SoldeCard({ solde, erreur, chargement, onActualiser }: {
 }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle className="text-base">Solde du compte Wave Business</CardTitle>
           <CardDescription>Lu chez Wave (une minute de cache) ; chaque lecture est conservée dans l&apos;historique.</CardDescription>
         </div>
-        <Button type="button" size="sm" variant="outline" className="gap-2" onClick={onActualiser} disabled={chargement}>
+        <Button type="button" size="sm" variant="outline" className="gap-2 self-start" onClick={onActualiser} disabled={chargement}>
           <RefreshCw className={chargement ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" /> Actualiser
         </Button>
       </CardHeader>
@@ -71,7 +71,7 @@ function SoldeCard({ solde, erreur, chargement, onActualiser }: {
         ) : (
           <>
             {solde.simulation && (
-              <StatusBadge tone="warning" icon={AlertTriangle}>Simulateur (testbed) : ce n&apos;est pas un vrai solde</StatusBadge>
+              <StatusBadge tone="warning" icon={AlertTriangle} className="whitespace-normal">Simulateur (testbed) : ce n&apos;est pas un vrai solde</StatusBadge>
             )}
             <p className="text-3xl font-bold tabular-nums">{formatMontant(solde.montant)}</p>
             <p className="text-xs text-muted-foreground">
@@ -79,10 +79,10 @@ function SoldeCard({ solde, erreur, chargement, onActualiser }: {
             </p>
             {solde.historique.length > 1 && (
               <details className="text-sm">
-                <summary className="cursor-pointer text-muted-foreground">Historique des soldes ({solde.historique.length})</summary>
+                <summary className="cursor-pointer py-1.5 text-muted-foreground">Historique des soldes ({solde.historique.length})</summary>
                 <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-                  {[...solde.historique].reverse().map((h) => (
-                    <li key={h.consulte_at} className="flex justify-between gap-3 tabular-nums">
+                  {[...solde.historique].reverse().map((h, index) => (
+                    <li key={`${h.consulte_at}-${index}`} className="flex justify-between gap-3 tabular-nums">
                       <span className="text-muted-foreground">{formatDate(h.consulte_at, true)}</span>
                       <span>{formatMontant(h.montant)}</span>
                     </li>
@@ -130,7 +130,7 @@ function ImportReleve({ onImporte }: { onImporte: () => void }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={importer} className="flex flex-col gap-3 sm:flex-row sm:items-end" noValidate>
+        <form onSubmit={importer} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end" noValidate>
           <div className="space-y-1">
             <Label htmlFor="releve-du">Du</Label>
             <Input id="releve-du" type="date" value={periode.du} onChange={(e) => setPeriode((p) => ({ ...p, du: e.target.value }))} />
@@ -170,7 +170,7 @@ function AttenduCard({ titre, icone: Icone, donnees }: {
       <CardContent className="space-y-2 text-sm">
         <Progress value={taux} aria-label={`${taux} % encaissé`} />
         <p className="tabular-nums">{payes} / {donnees.nombre} payé(s) — {taux} %</p>
-        <dl className="grid grid-cols-3 gap-2 tabular-nums">
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums">
           <div><dt className="text-xs text-muted-foreground">Attendu</dt><dd>{formatMontant(donnees.attendu)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Encaissé</dt><dd>{formatMontant(donnees.encaisse)}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Reste</dt><dd>{formatMontant(donnees.reste)}</dd></div>
@@ -267,7 +267,7 @@ function Comparaisons({ donnees, peutRembourser, onRembourser }: {
             <CardTitle className="text-base">Relevé importé</CardTitle>
             <CardDescription>
               {sansReleve ? "Aucune opération importée pour cette édition."
-                : `Du ${releve.premier_jour} au ${releve.dernier_jour} (${releve.jours_importes} jour(s) importé(s)).`}
+                : `Du ${formatDate(releve.premier_jour)} au ${formatDate(releve.dernier_jour)} (${releve.jours_importes} jour(s) importé(s)).`}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -283,7 +283,7 @@ function Comparaisons({ donnees, peutRembourser, onRembourser }: {
               <ul className="mt-3 space-y-1 text-sm">
                 {Object.entries(releve.par_type).map(([type, ligne]) => (
                   <li key={type} className="flex justify-between gap-3 tabular-nums">
-                    <span className="font-mono text-xs">{type}</span>
+                    <span>{operationWave(type)}</span>
                     <span>{ligne.nombre} · {signe(ligne.montant)}</span>
                   </li>
                 ))}
@@ -321,10 +321,16 @@ function Comparaisons({ donnees, peutRembourser, onRembourser }: {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {rapprochement.ecarts.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-success-strong">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Aucun écart{sansReleve ? " (relevé non importé)" : ""}.
+          {rapprochement.ecarts.length === 0 ? (sansReleve ? (
+            // Contrôle non fait : jamais présenté comme un contrôle réussi
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Info className="h-4 w-4 shrink-0" aria-hidden="true" /> Rapprochement impossible : importez d&apos;abord le relevé Wave.
             </p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-success-strong">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Aucun écart.
+            </p>
+          )
           ) : (
             <ul className="space-y-2">
               {rapprochement.ecarts.map((e, index) => (
@@ -513,7 +519,7 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
     { id: "montant", header: "Montant", align: "right", cell: (s) => <span className="whitespace-nowrap tabular-nums">{formatMontant(s.montant)}</span> },
     { id: "statut", header: "Statut", cell: statutCellule },
     { id: "transaction", header: "Transaction", hideBelow: "lg", cell: (s) => <span className="font-mono text-xs">{s.transaction_id ?? "—"}</span> },
-    { id: "paye", header: "Payée le", hideBelow: "md", cell: (s) => <span className="whitespace-nowrap">{formatDate(s.paye_at, true)}</span> },
+    { id: "paye", header: "Payée le", hideBelow: "lg", cell: (s) => <span className="whitespace-nowrap">{formatDate(s.paye_at, true)}</span> },
     { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
   ]
 

@@ -91,9 +91,9 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{ligne.prenom} {ligne.nom}</DialogTitle>
+          <DialogTitle>{ligne.nom} {ligne.prenom}</DialogTitle>
           <DialogDescription>
             <span className="font-mono">{ligne.matricule}</span> • {ligne.age} ans •{" "}
             {niveauSeminaire(ligne.niveau)?.libelle ?? "Non classé"}
@@ -150,7 +150,7 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
             {saisie && (
               <div className="space-y-3">
                 {saisie === "conduite" && (
-                  <div className="flex gap-2" role="radiogroup" aria-label="Sens de l'ajustement">
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sens de l'ajustement">
                     {([[-1, "Retirer"], [1, "Ajouter"]] as const).map(([v, l]) => (
                       <Button key={v} type="button" size="sm" role="radio" aria-checked={sens === v}
                         variant={sens === v ? "default" : "outline"} onClick={() => setSens(v)}>{l} des points</Button>

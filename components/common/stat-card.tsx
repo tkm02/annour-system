@@ -1,3 +1,4 @@
+import { isValidElement } from "react"
 import type React from "react"
 import type { LucideIcon } from "lucide-react"
 
@@ -14,6 +15,14 @@ const ICON_TONES: Record<Tone, string> = {
   warning: "bg-warning-soft text-warning-strong",
   danger: "bg-destructive-soft text-destructive-strong",
   info: "bg-info-soft text-info-strong",
+}
+
+/** Taille de la valeur : les montants (« 140 160 000 FCFA ») sont réduits pour tenir sur une ligne dans la carte. */
+function tailleValeur(value: React.ReactNode): string {
+  const texte = isValidElement<{ children?: React.ReactNode }>(value) ? value.props.children : value
+  if (typeof texte !== "string" || !texte.endsWith("FCFA")) return "text-2xl md:text-[28px] md:leading-9"
+  if (texte.length > 12) return "text-xl md:leading-9 xl:text-lg xl:leading-9 2xl:text-xl 2xl:leading-9"
+  return "text-xl md:leading-9"
 }
 
 /**
@@ -39,7 +48,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "default", act
     >
       <div className="min-w-0">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground md:text-[28px] md:leading-9">{value}</p>
+        <p className={cn("mt-1 font-semibold tabular-nums text-foreground", tailleValeur(value))}>{value}</p>
         {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         {action && (
           <button

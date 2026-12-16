@@ -1,8 +1,6 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { format } from "date-fns"
-import { fr } from "date-fns/locale"
 import { Eye, MessageSquare, Star, ThumbsDown, ThumbsUp, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 
@@ -19,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Feedback, FeedbackAnalytics, feedbackApi } from "@/lib/api"
+import { formatDate } from "@/lib/format"
 import { countLabel } from "@/lib/table"
 
 const SEXE_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" }
@@ -141,13 +140,13 @@ export default function FeedbackPage() {
   ]
 
   const displayName = (f: Feedback) => f.nom || "Anonyme"
-  const shortDate = (f: Feedback) => format(new Date(f.created_at), "dd MMM HH:mm", { locale: fr })
+  const shortDate = (f: Feedback) => formatDate(f.created_at, true)
 
   const nameButton = (f: Feedback) => (
     <button
       type="button"
       onClick={() => openDetails(f)}
-      className="rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
+      className="min-h-6 rounded-sm text-left font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
     >
       {displayName(f)}
     </button>
@@ -173,15 +172,15 @@ export default function FeedbackPage() {
   const columns: Column<Feedback>[] = [
     { id: "date", header: "Date", cell: (f) => <span className="whitespace-nowrap">{shortDate(f)}</span> },
     { id: "nom", header: "Nom", cell: nameButton },
-    { id: "sexe", header: "Sexe", cell: (f) => <StatusBadge icon={null}>{f.sexe}</StatusBadge>, hideBelow: "lg" },
+    { id: "sexe", header: "Sexe", cell: (f) => SEXE_LABELS[f.sexe] ?? f.sexe, hideBelow: "lg" },
     {
       id: "globale", header: "Note globale", align: "center",
       cell: (f) => <span className="font-semibold tabular-nums">{f.note_globale}</span>,
     },
     { id: "organisation", header: "Organisation", align: "center", cell: (f) => <NoteBadge note={f.note_organisation} /> },
-    { id: "contenu", header: "Contenu", align: "center", cell: (f) => <NoteBadge note={f.qualite_formations} /> },
-    { id: "dortoir", header: "Confort dortoir", align: "center", cell: (f) => <NoteBadge note={f.confort_dortoirs} />, hideBelow: "lg" },
-    { id: "repas", header: "Qualité repas", align: "center", cell: (f) => <NoteBadge note={f.qualite_nourriture} />, hideBelow: "lg" },
+    { id: "formations", header: "Formations", align: "center", cell: (f) => <NoteBadge note={f.qualite_formations} /> },
+    { id: "dortoir", header: "Dortoirs", align: "center", cell: (f) => <NoteBadge note={f.confort_dortoirs} />, hideBelow: "lg" },
+    { id: "repas", header: "Nourriture", align: "center", cell: (f) => <NoteBadge note={f.qualite_nourriture} />, hideBelow: "lg" },
     { id: "actions", header: <span className="sr-only">Actions</span>, cell: rowActions, align: "right" },
   ]
 
@@ -285,9 +284,9 @@ export default function FeedbackPage() {
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <NoteCardItem label="Organisation" note={f.note_organisation} />
-                  <NoteCardItem label="Contenu" note={f.qualite_formations} />
-                  <NoteCardItem label="Confort dortoir" note={f.confort_dortoirs} />
-                  <NoteCardItem label="Qualité repas" note={f.qualite_nourriture} />
+                  <NoteCardItem label="Formations" note={f.qualite_formations} />
+                  <NoteCardItem label="Dortoirs" note={f.confort_dortoirs} />
+                  <NoteCardItem label="Nourriture" note={f.qualite_nourriture} />
                 </dl>
               </div>
             )}
@@ -300,12 +299,12 @@ export default function FeedbackPage() {
 
       {/* Détail d'un avis */}
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Détails de l&apos;avis</DialogTitle>
             <DialogDescription>
               {selectedFeedback
-                ? `Envoyé le ${format(new Date(selectedFeedback.created_at), "dd MMMM yyyy à HH:mm", { locale: fr })}`
+                ? `Envoyé le ${formatDate(selectedFeedback.created_at, true)}`
                 : ""}
             </DialogDescription>
           </DialogHeader>
@@ -318,7 +317,7 @@ export default function FeedbackPage() {
                 </div>
                 <div>
                   <dt className="font-medium text-muted-foreground">Sexe</dt>
-                  <dd className="mt-0.5 text-foreground">{selectedFeedback.sexe === "M" ? "Masculin" : "Féminin"}</dd>
+                  <dd className="mt-0.5 text-foreground">{SEXE_LABELS[selectedFeedback.sexe] ?? selectedFeedback.sexe}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-muted-foreground">Recommande</dt>

@@ -11,6 +11,7 @@ import { useCallback, useMemo, useState } from "react"
 import { Check, Copy, Download, Link2, Loader2, Store, X } from "lucide-react"
 import { toast } from "sonner"
 
+import ConfirmDialog from "@/components/common/confirm-dialog"
 import { DataTable, type Column } from "@/components/common/data-table"
 import Field from "@/components/common/field"
 import { FilterBar } from "@/components/common/filter-bar"
@@ -19,7 +20,7 @@ import { EmptyState, errorText } from "@/components/common/states"
 import { StatusBadge } from "@/components/common/status-badge"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { StatCard } from "@/components/common/stat-card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -41,17 +42,6 @@ import { countLabel, matchesSearch } from "@/lib/table"
 
 const TOUS = "tous"
 const chargerReservations = () => toutesLesPages((skip, limit) => standsApi.list({ skip, limit }))
-
-function Compteur({ libelle, valeur }: { libelle: string; valeur: React.ReactNode }) {
-  return (
-    <Card className="gap-1 py-4">
-      <CardContent className="px-4">
-        <p className="text-xs text-muted-foreground">{libelle}</p>
-        <p className="text-2xl font-semibold tabular-nums">{valeur}</p>
-      </CardContent>
-    </Card>
-  )
-}
 
 export default function StandsPage() {
   const { user } = useAuth()
@@ -123,7 +113,7 @@ export default function StandsPage() {
         </div>
       ),
     },
-    { id: "domaine", header: "Domaine", hideBelow: "md", sortValue: (r) => r.domaine, cell: (r) => r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine },
+    { id: "domaine", header: "Domaine", hideBelow: "lg", sortValue: (r) => r.domaine, cell: (r) => r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine },
     {
       id: "stands", header: "Stand", sortValue: (r) => r.stands_attribues.join(",") || "~",
       cell: (r) => r.stands_attribues.length ? <span className="font-medium">{r.stands_attribues.join(", ")}</span> : <span className="text-muted-foreground">À attribuer</span>,
@@ -138,9 +128,11 @@ export default function StandsPage() {
     { id: "date", header: "Reçue le", hideBelow: "xl", sortValue: (r) => r.created_at, cell: (r) => formatDate(r.created_at) },
     {
       id: "actions", header: <span className="sr-only">Actions</span>, align: "right",
-      cell: (r) => <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Ouvrir</Button>,
+      cell: (r) => <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Voir</Button>,
     },
   ]
+
+  const reinitialiser = () => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS); setOffre(TOUS); setPaiement(TOUS) }
 
   const filtresActifs = [
     ...(statut !== TOUS ? [{ label: `Statut : ${STATUTS_STAND[statut as StatutStand].libelle}`, onRemove: () => setStatut(TOUS) }] : []),
@@ -161,15 +153,15 @@ export default function StandsPage() {
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-        <Compteur libelle="Demandes" valeur={totaux.demandes} />
-        <Compteur libelle="En attente" valeur={totaux.enAttente} />
-        <Compteur libelle="À valider (payées)" valeur={aValider} />
-        <Compteur libelle="Validées" valeur={totaux.validees} />
-        <Compteur libelle="Montant des demandes validées" valeur={formaterPrix(totaux.montantValide)} />
-        <Compteur libelle="Payées (Wave)" valeur={payees.length} />
-        <Compteur libelle="Montant encaissé" valeur={formaterPrix(montantEncaisse)} />
-        <Compteur libelle="À rembourser" valeur={aRembourser} />
+      <div className="mb-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4 md:gap-4">
+        <StatCard label="Demandes" value={totaux.demandes} />
+        <StatCard label="En attente" value={totaux.enAttente} />
+        <StatCard label="À valider (payées)" value={aValider} />
+        <StatCard label="Validées" value={totaux.validees} />
+        <StatCard label="Montant des demandes validées" value={formaterPrix(totaux.montantValide)} />
+        <StatCard label="Payées (Wave)" value={payees.length} />
+        <StatCard label="Montant encaissé" value={formaterPrix(montantEncaisse)} />
+        <StatCard label="À rembourser" value={aRembourser} />
       </div>
       <FilterBar
         search={recherche}
@@ -211,7 +203,7 @@ export default function StandsPage() {
           </>
         }
         activeFilters={filtresActifs}
-        onReset={() => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS); setOffre(TOUS); setPaiement(TOUS) }}
+        onReset={reinitialiser}
         count={reservations.length ? countLabel(filtrees.length, reservations.length, "réservation", "réservations") : undefined}
       />
       <DataTable
@@ -223,7 +215,32 @@ export default function StandsPage() {
         error={liste.erreur}
         onRetry={liste.recharger}
         pageSize={25}
-        empty={<EmptyState icon={Store} title="Aucune réservation" message="Aucune demande de stand ne correspond, ou le formulaire n'a pas encore reçu de demande." />}
+        empty={reservations.length > 0 ? (
+          <EmptyState icon={Store} title="Aucun résultat" message="Aucune demande ne correspond à ces filtres."
+            action={<Button variant="outline" onClick={reinitialiser}>Réinitialiser les filtres</Button>} />
+        ) : (
+          <EmptyState icon={Store} title="Aucune réservation" message="Le formulaire du site n'a pas encore reçu de demande de stand." />
+        )}
+        renderCard={(r) => (
+          <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="break-words font-medium">{r.entreprise}</p>
+                <p className="break-words text-muted-foreground">{r.nom_prenoms}</p>
+              </div>
+              <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge>
+            </div>
+            <p>{libelleOffre(r.offre)} · <span className="tabular-nums">{formaterPrix(r.prix)}</span></p>
+            <p className="text-muted-foreground">
+              Stand : {r.stands_attribues.length ? r.stands_attribues.join(", ") : "à attribuer"} · reçue le {formatDate(r.created_at)}
+              <span className="block font-mono text-xs">{r.reference}</span>
+            </p>
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge tone={paiementStand(r.statut_paiement).tone}>{paiementStand(r.statut_paiement).label}</StatusBadge>
+              <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Voir<span className="sr-only"> la demande de {r.entreprise}</span></Button>
+            </div>
+          </div>
+        )}
       />
       {selection && (
         <FicheReservation key={selection.id} reservation={selection} superAdmin={superAdmin}
@@ -258,6 +275,7 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
   const [erreurs, setErreurs] = useState<Record<string, string>>({})
   const [enCours, setEnCours] = useState<string | null>(null)
   const [lien, setLien] = useState<string | null>(null)
+  const [confirmeRefus, setConfirmeRefus] = useState(false)
   const paye = standPaye(r.statut_paiement)
   const validable = standValidable(r.statut, r.statut_paiement)
 
@@ -301,7 +319,12 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
   }
   const refuser = () => {
     if (motif.trim().length < 5) return setErreurs({ refuser: "Motif obligatoire (5 caractères au moins)." })
-    agir("refuser", () => standsApi.refuser(r.id, motif.trim()), r.email ? "Réservation refusée, email envoyé" : "Réservation refusée")
+    setErreurs({})
+    setConfirmeRefus(true)
+  }
+  const confirmerRefus = async () => {
+    await agir("refuser", () => standsApi.refuser(r.id, motif.trim()), r.email ? "Réservation refusée, email envoyé" : "Réservation refusée")
+    setConfirmeRefus(false)
   }
   const grand = offre === "grand"
   const corrigerOffre = () => {
@@ -415,7 +438,7 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
             </Button>
           </div>
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Corriger l&apos;offre (le prix est recalculé par l&apos;API)</legend>
+            <legend className="text-sm font-medium">Corriger l&apos;offre (le prix suit l&apos;offre choisie)</legend>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
               <Field id="stand-offre" label="Offre" error={erreurs.offre}
                 hint={grand ? "Le grand stand compte un second exposant." : "Passer au petit stand retire le second exposant."}>
@@ -465,6 +488,18 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
         <DialogFooter>
           <Button variant="outline" onClick={onFermer}>Fermer</Button>
         </DialogFooter>
+        <ConfirmDialog
+          open={confirmeRefus}
+          title={`Refuser la demande de ${r.entreprise} ?`}
+          description={[
+            r.email ? "Un email avec le motif est envoyé à l'exposant." : "L'exposant n'a pas donné d'email : prévenez-le vous-même.",
+            paye && r.statut !== "refusee" ? "La demande est payée : elle passe « à rembourser »." : "",
+          ].filter(Boolean).join(" ")}
+          confirmLabel="Refuser la demande"
+          busy={enCours === "refuser"}
+          onCancel={() => setConfirmeRefus(false)}
+          onConfirm={confirmerRefus}
+        />
       </DialogContent>
     </Dialog>
   )

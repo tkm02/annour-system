@@ -196,8 +196,7 @@ function DeleteDialog({ target, onClose, onDeleted }: { target: TransactionRespo
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={saving}>Annuler</AlertDialogCancel>
-          <AlertDialogAction onClick={(e) => { e.preventDefault(); confirm() }} disabled={saving}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+          <AlertDialogAction onClick={(e) => { e.preventDefault(); confirm() }} disabled={saving} variant="destructive">
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Supprimer
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -225,7 +224,7 @@ function AuditDialog({ reference, onClose }: { reference: string | null; onClose
 
   return (
     <Dialog open={!!reference} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Historique — {reference}</DialogTitle>
           <DialogDescription>Toutes les actions tracées sur cette opération.</DialogDescription>
@@ -332,7 +331,7 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
     { id: "reference", header: "Référence", cell: (t) => <span className="font-mono text-xs">{t.reference}</span> },
     { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
     { id: "libelle", header: "Libellé", cell: (t) => t.libelle },
-    { id: "beneficiaire", header: "Bénéficiaire", cell: (t) => t.beneficiaire ?? "—", hideBelow: "md" },
+    { id: "beneficiaire", header: "Bénéficiaire", cell: (t) => t.beneficiaire ?? "—", hideBelow: "lg" },
     { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
     { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
   ]

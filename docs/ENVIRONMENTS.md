@@ -15,17 +15,17 @@ tout appel avec un message « Configuration incomplète » ; hors production (`n
 ## 2. Variables (référence : `.env.example`)
 `NEXT_PUBLIC_API_URL` (URL de l'API avec `/api/v1`, sans slash final). Publique.
 
-**Données de l'édition** : ce ne sont **pas** des variables d'environnement (variables `NEXT_PUBLIC_EDITION_*`
-supprimées le 2026-12-13). Elles sont toutes regroupées dans l'objet `EDITION` de `lib/edition.ts` : numéro, version,
-année (qui donne aussi le code de l'édition courante, ex. `ANNOUR26`), dates, lieu, ville, contacts, année des
-bulletins, et les textes des badges et diplômes (thème, organisation, signataire, téléphone de l'accueil). Nouvelle
-édition : modifier ce seul fichier, commit, PR, redéploiement. Les variables `NEXT_PUBLIC_EDITION_*` encore présentes
-sur Vercel sont ignorées et peuvent être supprimées.
+**Données de l'édition** : ce ne sont **pas** des variables d'environnement. Le super_admin les modifie sur la page
+« Paramètres de l'édition » (`/parametres-edition`) : nom officiel, numéro, thème, dates, lieu, signataire, téléphones.
+L'API les enregistre ; `lib/parametres-edition.ts` les applique à l'objet `EDITION` de `lib/edition.ts`, lu par les
+documents. Les valeurs écrites dans `lib/edition.ts` ne servent que de repli (API injoignable, rien en mémoire).
 
-**Badges et diplômes** (lot 6) : `telAccueil` (badges) et `theme`, `organisation`, `signataireNom`,
-`signataireTitre` (diplômes) sont obligatoires : tant que l'un est vide (`""`), les pages Badges et Diplômes refusent
-de générer et nomment le champ (aucun texte provisoire imprimé). `themeSousTitre` est facultatif. La signature
-scannée n'est jamais stockée dans le code du back-office (elle serait téléchargeable par tous).
+Restent propres au code, à modifier pour une **nouvelle édition** : `annee` (donne le code `ANNOUR26`) et
+`anneeScolaire` (clé des bulletins, identique pendant toute l'édition), plus les valeurs de repli.
+
+**Badges et diplômes** : `telAccueil` (badges) et `theme`, `organisation`, `signataireNom`, `signataireTitre`
+(diplômes) sont obligatoires ; une édition passée consultée bloque aussi la génération. La signature scannée n'est
+jamais stockée dans le code du back-office (elle serait téléchargeable par tous).
 
 ## 3. Cible
 | Environnement | Utilisation | Données | À mettre en place |

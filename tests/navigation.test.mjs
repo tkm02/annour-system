@@ -35,7 +35,7 @@ test("TAF lot 3 : gestion des accès réservée au super_admin, qui garde toutes
   assert.ok(!navigationFor("admin").some((i) => i.href === "/acces"));
   const admin = navigationFor("admin").map((i) => i.href);
   // Le super_admin a en plus le compte Wave (2026-12-14) et l'archive des membres CO 2025 (2026-12-15)
-  const enPlus = ["/acces", "/finance/wave", "/membres-co"];
+  const enPlus = ["/acces", "/finance/wave", "/membres-co", "/parametres-edition"];
   assert.deepEqual(navigationFor("super_admin").map((i) => i.href).filter((h) => !enPlus.includes(h)), admin);
   for (const href of enPlus) assert.ok(!admin.includes(href), href);
   for (const [prefix] of [["/dashboard"], ["/finance"], ["/sante"], ["/scientifique"], ["/badges"]]) {

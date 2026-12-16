@@ -28,7 +28,7 @@ formateurs : homme). Sexe inconnu, ou avatar impossible à charger : silhouette 
 - **Formateur** : titre devant les prénoms (« Dr Moussa »), tuile « Module », photo si enregistrée ; certificat « formateur du module « … » ».
 - **Exposant** (réservation validée, offres du 2026-12-07) : un badge nominatif par exposant de l'offre — titulaire (`EXP-{EDITION}-{réf}`), puis second exposant du grand stand (`…-E2`) — et `badges_supplementaires` badges « Exposant » sans nom, numérotés (`…-{n}`) ; logo posé **entier** sur fond blanc dans le cadre photo ; un certificat de participation par exposant de l'offre.
 - **Visiteur** nominatif : numéro (ordre d'inscription), nom, prénoms ; vierge : numéro seul.
-- **Textes d'édition** : objet `EDITION` de `lib/edition.ts` (`docs/ENVIRONMENTS.md`) ; génération refusée si un
+- **Textes d'édition** : page « Paramètres de l'édition », objet `EDITION` de `lib/edition.ts` (`docs/ENVIRONMENTS.md`) ; génération refusée si un
   champ obligatoire est vide ou si une édition archivée est consultée.
 - **Signature** : ligne vide (manuscrite ou cachet). La signature scannée attend une route d'API réservée aux comptes
   autorisés (plan, BK10) ; aucun QR de vérification sur les diplômes tant que la page publique n'existe pas (BK8).
@@ -43,4 +43,5 @@ formateurs : homme). Sexe inconnu, ou avatar impossible à charger : silhouette 
 `lib/documents/` : `mise-en-page.ts` (dimensions, positions), `donnees.ts` (API → données), `badges.ts`,
 `diplomes.ts`, `dessin.ts` (jsPDF), `polices.ts`, `images.ts` (photos en JPEG recadré, logos entiers, cache par adresse), `sources.ts` (listes `{total, data}` complètes), `generer.ts` (navigateur). Règles des stands : `lib/stands.ts` (tests `tests/stands.test.mjs`).
 Fonds neutres : `public/documents/fonds/` (JPEG 300 dpi, générés par `moteur-fonds.js` du pack avec
-`neutre=1&verification=0`) ; polices : `public/documents/fonts/` (OFL). Tests : `tests/documents.test.mjs`.
+`neutre=1&verification=0`). Depuis le 2026-12-15 ils ne contiennent **plus le nom du séminaire** : il est écrit par jsPDF
+(`EDITION.nomOfficiel`), donc modifiable dans « Paramètres de l'édition ». Polices : `public/documents/fonts/` (OFL). Tests : `tests/documents.test.mjs`.

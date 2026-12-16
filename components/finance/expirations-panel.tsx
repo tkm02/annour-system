@@ -35,7 +35,7 @@ export default function ExpirationsPanel({ version }: { version: number }) {
       <div className="mt-2 divide-y divide-border">
         {listes.map((liste) => (
           <details key={liste.cle} className="py-2">
-            <summary className="cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <summary className="cursor-pointer rounded py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {liste.titre}
             </summary>
             <p className="mt-1 text-sm text-muted-foreground">{liste.aide}</p>

@@ -2,14 +2,13 @@
 
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { Edit, Loader2, RefreshCw, Search } from "lucide-react";
+import { Edit, FileText, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import Pager from "@/components/common/pager";
-import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states";
-import { Badge } from "@/components/ui/badge";
+import { DataTable, type Column } from "@/components/common/data-table";
+import { FilterBar } from "@/components/common/filter-bar";
+import { EmptyState, errorText } from "@/components/common/states";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -21,12 +20,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { scientificApi, type Note, type UpdateNote } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { TOUTES_EVALUATIONS, filtrerNotes } from "@/lib/notes";
-
-const PAGE_SIZE = 20;
+import { countLabel } from "@/lib/table";
 
 /** « note1 » → « Évaluation 1 » ; type et libellé peuvent être vides. */
 const libelleLabel = (libelle: string | null) => {
@@ -34,6 +31,12 @@ const libelleLabel = (libelle: string | null) => {
   const match = /^note(\d+)$/i.exec(libelle);
   return match ? `Évaluation ${match[1]}` : libelle;
 };
+
+/** Évaluation de la note ; ancienne note sans libellé : son type. */
+const evaluationTexte = (n: Note) =>
+  n.libelle ? libelleLabel(n.libelle) : n.type === "TEST_ENTREE" ? "Test d'entrée" : n.type || "—";
+
+const noteTexte = (n: Note) => n.note.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * F-A5 : notes réelles de GET /scientific/notes (type Note de lib/api.ts).
@@ -45,7 +48,6 @@ export default function NotesTable() {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLibelle, setSelectedLibelle] = useState(TOUTES_EVALUATIONS);
-  const [page, setPage] = useState(1);
 
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [updateData, setUpdateData] = useState<UpdateNote>({ note: 0, observation: "" });
@@ -78,8 +80,6 @@ export default function NotesTable() {
     [notes, searchTerm, selectedLibelle]
   );
 
-  const pageNotes = filteredNotes.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
   const openEditModal = (note: Note) => {
     setEditingNote(note);
     setUpdateData({ note: note.note, observation: note.observation ?? "" });
@@ -106,97 +106,88 @@ export default function NotesTable() {
     }
   };
 
+  const editButton = (note: Note) => (
+    <Button variant="ghost" size="icon" onClick={() => openEditModal(note)}
+      aria-label={`Modifier la note de ${note.nom_seminariste ?? note.matricule} (${libelleLabel(note.libelle)})`}>
+      <Edit className="h-4 w-4" aria-hidden="true" />
+    </Button>
+  );
+
+  const columns: Column<Note>[] = [
+    { id: "matricule", header: "Matricule", cell: (n) => n.matricule, className: "font-mono text-xs", hideBelow: "lg", sortValue: (n) => n.matricule },
+    {
+      id: "nom", header: "Séminariste", sortValue: (n) => `${n.nom_seminariste ?? ""} ${n.prenom_seminariste ?? ""}`,
+      cell: (n) => <span className="font-medium">{n.nom_seminariste ?? "—"} {n.prenom_seminariste ?? ""}</span>,
+    },
+    { id: "evaluation", header: "Évaluation", cell: evaluationTexte, sortValue: (n) => n.libelle },
+    { id: "note", header: "Note", align: "right", sortValue: (n) => n.note, cell: (n) => <span className="font-semibold tabular-nums">{noteTexte(n)}</span> },
+    { id: "observation", header: "Observation", cell: (n) => n.observation || "—", className: "max-w-xs truncate", hideBelow: "lg" },
+    { id: "date", header: "Date", cell: (n) => formatDate(n.created_at), sortValue: (n) => n.created_at, hideBelow: "lg" },
+    { id: "actions", header: <span className="sr-only">Actions</span>, cell: editButton, align: "right" },
+  ];
+
+  const filtered = !!searchTerm.trim() || selectedLibelle !== TOUTES_EVALUATIONS;
+  const reset = () => { setSearchTerm(""); setSelectedLibelle(TOUTES_EVALUATIONS); };
+
   return (
     <>
-      <Card className="border-border">
-        <CardHeader className="space-y-4">
-          <div className="flex flex-col lg:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <Input
-                placeholder="Rechercher par nom ou matricule…"
-                aria-label="Rechercher une note"
-                value={searchTerm}
-                onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-                className="pl-10"
-              />
-            </div>
-            <Select value={selectedLibelle} onValueChange={(v) => { setSelectedLibelle(v); setPage(1); }}>
-              <SelectTrigger className="lg:w-48" aria-label="Filtrer par évaluation">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUTES_EVALUATIONS}>Toutes les évaluations</SelectItem>
-                {libelles.map((l) => <SelectItem key={l} value={l}>{libelleLabel(l)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+      <FilterBar
+        search={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchLabel="Rechercher une note"
+        searchPlaceholder="Nom, prénom ou matricule"
+        filters={
+          <Select value={selectedLibelle} onValueChange={setSelectedLibelle}>
+            <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Filtrer par évaluation"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={TOUTES_EVALUATIONS}>Toutes les évaluations</SelectItem>
+              {libelles.map((l) => <SelectItem key={l} value={l}>{libelleLabel(l)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        }
+        actions={
+          <Button variant="outline" onClick={fetchNotes} disabled={loading}>
+            <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" />Actualiser
+          </Button>
+        }
+        count={!error && (!loading || notes.length > 0) ? countLabel(filteredNotes.length, notes.length, "note", "notes") : undefined}
+      />
 
-          <div className="flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
-            <div className="flex gap-2">
-              <Badge variant="outline">Total {notes.length}</Badge>
-              <Badge variant="outline">Filtrées {filteredNotes.length}</Badge>
+      <DataTable
+        caption="Notes enregistrées"
+        columns={columns}
+        rows={filteredNotes}
+        getRowKey={(n) => n.id}
+        loading={loading && notes.length === 0}
+        error={error}
+        onRetry={fetchNotes}
+        pageSize={25}
+        empty={
+          <EmptyState
+            icon={FileText}
+            title={filtered ? "Aucun résultat" : "Aucune note"}
+            message={filtered ? "Aucune note ne correspond à ces critères." : "Les notes saisies apparaîtront ici."}
+            action={filtered ? <Button variant="outline" onClick={reset}>Réinitialiser les filtres</Button> : undefined}
+          />
+        }
+        renderCard={(n) => (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{n.nom_seminariste ?? "—"} {n.prenom_seminariste ?? ""}</p>
+              <p className="font-mono text-xs text-muted-foreground">{n.matricule}</p>
+              <p className="text-sm text-muted-foreground">{evaluationTexte(n)} · {formatDate(n.created_at)}</p>
+              {n.observation && <p className="break-words text-sm">{n.observation}</p>}
             </div>
-            <Button variant="ghost" size="sm" onClick={fetchNotes} className="gap-2 h-9" disabled={loading}>
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Actualiser
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              <span className="font-semibold tabular-nums">{noteTexte(n)}</span>
+              {editButton(n)}
+            </div>
           </div>
-        </CardHeader>
-
-        <CardContent>
-          {loading && notes.length === 0 ? (
-            <LoadingState label="Chargement des notes…" />
-          ) : error ? (
-            <ErrorState message={error} onRetry={fetchNotes} />
-          ) : filteredNotes.length === 0 ? (
-            <EmptyState message="Aucune note trouvée." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Matricule</TableHead>
-                    <TableHead>Séminariste</TableHead>
-                    <TableHead>Évaluation</TableHead>
-                    <TableHead>Note</TableHead>
-                    <TableHead className="hidden md:table-cell">Type</TableHead>
-                    <TableHead className="hidden md:table-cell">Observation</TableHead>
-                    <TableHead className="hidden lg:table-cell">Date</TableHead>
-                    <TableHead><span className="sr-only">Actions</span></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pageNotes.map((note) => (
-                    <TableRow key={note.id}>
-                      <TableCell className="font-mono text-xs">{note.matricule}</TableCell>
-                      <TableCell>
-                        <div className="font-medium">{note.nom_seminariste ?? "—"}</div>
-                        <div className="text-sm text-muted-foreground">{note.prenom_seminariste ?? ""}</div>
-                      </TableCell>
-                      <TableCell>{libelleLabel(note.libelle)}</TableCell>
-                      <TableCell className="font-semibold tabular-nums">{note.note.toFixed(2)}</TableCell>
-                      <TableCell className="hidden md:table-cell">{note.type ? <Badge variant="outline">{note.type}</Badge> : "—"}</TableCell>
-                      <TableCell className="hidden md:table-cell max-w-xs truncate">{note.observation || "—"}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">{formatDate(note.created_at)}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon" onClick={() => openEditModal(note)}
-                          aria-label={`Modifier la note de ${note.matricule} (${libelleLabel(note.libelle)})`}>
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          <Pager page={page} limit={PAGE_SIZE} total={filteredNotes.length} onPageChange={setPage} disabled={loading} />
-        </CardContent>
-      </Card>
+        )}
+      />
 
       <Dialog open={!!editingNote} onOpenChange={(open) => !open && !updating && setEditingNote(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Modifier la note — {editingNote?.matricule}</DialogTitle>
             <DialogDescription>

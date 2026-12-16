@@ -15,6 +15,7 @@ import {
 } from "@/lib/documents/fiches-co"
 import { telecharger } from "@/lib/documents/generer"
 import { EDITION } from "@/lib/edition"
+import { parametresPrets } from "@/lib/parametres-edition"
 import { ALL, buildFilterParams, filtresActifsDetail, type FiltresCO } from "@/lib/recensement-co"
 import { apiErrorMessage } from "./co-shared"
 
@@ -60,6 +61,7 @@ export default function CoExportPdfDialog({ open, onOpenChange, commissions, fil
         setEtape(`Chargement des photos : ${faits} / ${total}`))
       setEtape("Mise en page du PDF…")
       await pause(0) // laisse le navigateur afficher l'étape avant le calcul
+      await parametresPrets()
       const textes = { edition: `An-Nour ${EDITION.libelle} · ${EDITION.dates}`, genereLe: new Date() }
       const groupes = grouperParCommission(fiches)
       const produire = (liste: GroupeCommission[], nom: string, recapitulatif: boolean) =>

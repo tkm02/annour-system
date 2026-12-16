@@ -37,8 +37,10 @@ Chargement · vide (avec action suggérée) · erreur (avec réessai) · succès
 
 ## 5. Responsive
 Mise en page utilisable de 360 px à 1440 px : barre latérale repliable (`use-mobile`), tableaux avec défilement
-horizontal ou affichage en cartes sur mobile, dialogues plein écran sur petit écran.
+horizontal ou affichage en cartes sur mobile, dialogues plein écran sur petit écran. Aucune page ne doit défiler
+horizontalement (mesuré à 360, 390, 768, 1024, 1280 et 1440 px, clair et sombre, le 2026-12-15).
 
 ## 6. Microcopie
 Verbes d'action à l'infinitif sur les boutons (« Enregistrer », « Valider le paiement ») ; confirmations qui nomment
-l'objet (« Supprimer la sortie FIN-0042 ? ») ; dates au format français ; montants en FCFA avec séparateur de milliers.
+l'objet (« Supprimer la sortie FIN-0042 ? ») ; dates au format français ; montants en « 6 000 FCFA » ; « Sexe » partout
+(valeurs « Masculin / Féminin », effectifs « Garçons / Filles ») ; noms en « NOM Prénoms » ; un seul parcours d'ajout d'un séminariste (`/seminaristes/ajouter`, paiement Wave compris).

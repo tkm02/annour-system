@@ -8,7 +8,7 @@ import {
 } from "../lib/finance-forms.ts";
 import { buildConsultation, diffConsultation, diffInformations, validateConsultation } from "../lib/consultation-form.ts";
 import { isPaymentVerified, paymentStatusInfo } from "../lib/payment-status.ts";
-import { formatMontant } from "../lib/format.ts";
+import { formatMontant, formatMontantPdf } from "../lib/format.ts";
 
 test("montant : nombre > 0, virgule et espaces tolérés", () => {
   assert.equal(parseMontant("6 000"), 6000);
@@ -126,6 +126,8 @@ test("statut de paiement : libellés inchangés et ton sémantique du badge", ()
 });
 
 test("montants FCFA lisibles", () => {
-  assert.equal(formatMontant(6000), "6 000 F");
-  assert.equal(formatMontant(null), "0 F");
+  // À l'écran : espaces insécables (le montant n'est jamais coupé) ; dans les PDF : espaces ordinaires
+  assert.equal(formatMontant(1234000), "1\u00a0234\u00a0000\u00a0FCFA");
+  assert.equal(formatMontant(null), "0\u00a0FCFA");
+  assert.equal(formatMontantPdf(1234000), "1 234 000 FCFA");
 });

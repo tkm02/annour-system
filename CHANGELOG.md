@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Ajouté — paramètres de l'édition, documents et santé (2026-12-16, à déployer après l'API)
+- Écran « Paramètres de l'édition » (super_admin), lu par les diplômes, badges, bulletins et reçus.
+- Bulletin refait avec le calcul du serveur ; fiche médicale complète en PDF ; rapport financier et consultation au
+  gabarit commun.
+- Santé : fiche avec allergies toujours visibles et confirmation avant d'abandonner une saisie.
+### Modifié
+- Saisie des notes : seules les notes modifiées sont envoyées, sans doublon.
+- Affichage sur téléphone, dialogues, libellés, titres d'onglets et pages d'erreur uniformisés.
+
 ### Ajouté — expiration des inscriptions impayées après 5 jours (2026-12-15, à déployer après l'API)
 - Finances › Paiements : échéances proches, inscriptions payées sans place et simulation tant que la règle est désactivée
   sur le serveur ; échéance de chaque inscription ; filtre et statut « Expirée ».

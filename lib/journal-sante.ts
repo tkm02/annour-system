@@ -11,6 +11,7 @@ export const LIBELLES_ACTIONS_SANTE: Record<string, string> = {
   CREATE: "Création d'une consultation",
   UPDATE: "Modification d'une consultation",
   EXPORT: "Export d'une consultation",
+  EXPORT_FICHE: "Export de la fiche médicale complète",
   READ_FICHE_CO: "Lecture d'une fiche CO",
   UPDATE_FICHE_CO: "Modification de la santé d'une fiche CO",
   READ_FICHE_CO_PUBLIC: "Fiche CO affichée (formulaire public)",
