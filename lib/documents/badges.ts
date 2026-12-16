@@ -4,7 +4,8 @@
 import { jsPDF } from "jspdf"
 
 import { silhouetteFor, type Silhouette } from "../silhouettes"
-import { centre, GRIS, largeur, melange, photoCouverture, police, qr, silhouette } from "./dessin"
+import { centre, centreNom, deuxLignes, GRIS, largeur, melange, photoCouverture, police, qr, silhouette } from "./dessin"
+import { lignesAjustees } from "./fiches-co"
 import type { BadgeDonnees, Tuile } from "./donnees"
 import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
 import { enregistrerPolices, type PolicesChargees } from "./polices"
@@ -12,6 +13,8 @@ import { PROFILS, type Profil } from "./profils"
 
 /** Textes de l'édition imprimés sur les badges (lib/edition.ts). */
 export interface TextesBadge {
+  /** Nom officiel du séminaire, sur deux lignes en tête */
+  nomOfficiel: string
   version: string
   annee: string
   dates: string
@@ -69,13 +72,23 @@ function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number,
     doc.roundedRect(cx - lp / 2, Y(y + 6.2), lp, T(5), T(2.5), T(2.5), "F")
     centre(doc, t.valeur, cx, Y(y + 9.9))
   } else {
-    const taille = t.valeur.length > 22 ? 3.4 : 4
+    let taille = t.valeur.length > 22 ? 3.4 : 4
     police(doc, "Jakarta", "extrabold", T(taille), p.c2)
-    const lignes: string[] = doc.splitTextToSize(t.valeur, T(l - 4)).slice(0, 2)
+    // valeur longue : police réduite tant qu'elle ne tient pas sur deux lignes, puis « … »
+    while (taille > 2.4 && lignesAjustees(doc, t.valeur, T(l - 4), 9).length > 2) police(doc, "Jakarta", "extrabold", T(taille -= 0.1))
+    const lignes = lignesAjustees(doc, t.valeur, T(l - 4), 2)
     lignes.forEach((ligne, i) =>
       centre(doc, ligne, cx, Y(y + 9.4 + i * taille * 1.12 - (lignes.length - 1) * taille * 0.5), { maxL: T(l - 3), taille: T(taille) }),
     )
   }
+}
+
+/** Nom officiel du séminaire sur deux lignes, entre les deux logos de l'en-tête (zone de 60 mm). */
+function nomOfficiel(doc: jsPDF, ed: TextesBadge, c: Cadre, y: number, couleur: string): void {
+  const { X, Y, T } = repere(c)
+  police(doc, "Jakarta", "semibold", T(1.9), couleur)
+  deuxLignes(doc, ed.nomOfficiel.toUpperCase(), T(0.22)).forEach((ligne, i) =>
+    centre(doc, ligne, X(50.1), Y(y + i * 2.5), { cs: T(0.22), maxL: T(59), taille: T(1.9), minK: 0.5 }))
 }
 
 /** Avatars gris (data URL JPEG) par silhouette ; absent ou null : silhouette dessinée. */
@@ -92,6 +105,7 @@ export function dessinerRecto(
   const { X, Y, T } = repere(c)
   poserFond(doc, fond, `fond-r-${cleFondRecto(b)}`, c)
   // en-tête de l'édition
+  nomOfficiel(doc, ed, c, 5.3, "#FFFFFF")
   police(doc, "Jakarta", "extrabold", T(5.9), "#FFFFFF")
   centre(doc, `AN-NOUR ${ed.version}`, X(50.2), Y(14), { cs: T(0.35) })
   police(doc, "Jakarta", "normal", T(2.6), "#FFFFFF")
@@ -106,9 +120,9 @@ export function dessinerRecto(
     else if (avatar) photoCouverture(doc, avatar, `avatar-${kind}`, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     else silhouette(doc, kind, X(34.6), Y(23.6), T(30.8), T(40.8), T(3.6))
     police(doc, "Jakarta", "extrabold", T(7.2), p.c1)
-    centre(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2) })
+    centreNom(doc, b.nom.toUpperCase(), X(50), Y(77), { maxL: T(88), taille: T(7.2), cs: T(0.2), decale: T(0.6) })
     police(doc, "Jakarta", "semibold", T(5), "#3A4657")
-    centre(doc, b.prenoms, X(50), Y(83.6), { maxL: T(88), taille: T(5) })
+    centreNom(doc, b.prenoms, X(50), Y(83.6), { maxL: T(88), taille: T(5), decale: T(3) })
     const n = b.tuiles.length
     if (n) {
       const espace = 2.6
@@ -130,9 +144,9 @@ export function dessinerRecto(
   police(doc, "Jakarta", "extrabold", T(15), p.c2)
   centre(doc, b.numero ?? "", X(50), Y(60))
   police(doc, "Jakarta", "extrabold", T(7), p.c1)
-  centre(doc, b.nom.toUpperCase(), X(50), Y(78), { maxL: T(88), taille: T(7) })
+  centreNom(doc, b.nom.toUpperCase(), X(50), Y(78), { maxL: T(88), taille: T(7), decale: T(0.6) })
   police(doc, "Jakarta", "semibold", T(5), "#3A4657")
-  centre(doc, b.prenoms, X(50), Y(84.4), { maxL: T(88), taille: T(5) })
+  centreNom(doc, b.prenoms, X(50), Y(84.4), { maxL: T(88), taille: T(5), decale: T(3) })
   police(doc, "Mono", "normal", T(3.4), GRIS)
   centre(doc, b.identifiant, X(50), Y(116), { cs: T(0.2) })
 }
@@ -142,6 +156,7 @@ export function dessinerVerso(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
   const p = PROFILS[b.profil]
   const { X, Y, T } = repere(c)
   poserFond(doc, fond, `fond-v-${b.profil}`, c)
+  nomOfficiel(doc, ed, c, 5.6, p.c2)
   police(doc, "Jakarta", "extrabold", T(4.9), p.c1)
   centre(doc, `AN-NOUR ${ed.version} · ${ed.annee}`, X(50.2), Y(14.2), { cs: T(0.3) })
   qr(doc, b.identifiant, X(28.5), Y(32.5), T(43))

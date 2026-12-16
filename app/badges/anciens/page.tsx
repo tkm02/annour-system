@@ -33,7 +33,7 @@ import { sansExpirees } from "@/lib/expiration-inscriptions";
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection";
 import { countLabel, matchesSearch } from "@/lib/table";
 import { coApi, MembreCO, scientificApi, Seminariste } from "@/lib/api";
-import { SITE_PUBLIC } from "@/lib/edition";
+import { EDITION } from "@/lib/edition";
 import logoAnnour from "@/public/ANNOUR.png";
 import AEEMCI from "@/public/Logo_AEEMCI.jpeg";
 import jsPDF, { GState } from "jspdf";
@@ -461,7 +461,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW CO BADGE VERSO
@@ -529,7 +529,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
   const generatePDF = async () => {
     if (selectedSeminaristes.length === 0) {
@@ -774,7 +774,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW STAFF VERSO (Identique au style CO)
@@ -842,7 +842,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ GESTION BADGES PERSONNALISÉS
@@ -1046,7 +1046,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(6);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ DRAW CUSTOM BADGE VERSO
@@ -1126,7 +1126,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, { align: "center" });
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, { align: "center" });
   };
 
   // ✅ Fonction pour ajouter un logo en arrière-plan avec opacité
@@ -1329,7 +1329,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, {
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, {
       align: "center",
     });
   };
@@ -1431,7 +1431,7 @@ export default function BadgeGenerationPage() {
     pdf.setFontSize(8);
     pdf.setTextColor(166, 195, 60);
     pdf.setFont("helvetica", "bold");
-    pdf.text(SITE_PUBLIC, x + w / 2, y + h - 3, {
+    pdf.text(EDITION.site, x + w / 2, y + h - 3, {
       align: "center",
     });
   };
@@ -1549,7 +1549,7 @@ const BadgeRecto = ({ seminariste }: { seminariste: Seminariste }) => (
       {/* Footer */}
       <div className="absolute  bottom-3 left-0 right-0 text-center">
         <span className="text-xs font-bold text-[#A6C33C]">
-          {SITE_PUBLIC}
+          {EDITION.site}
         </span>
       </div>
     </div>
@@ -1624,7 +1624,7 @@ const BadgeVerso = ({ seminariste }: { seminariste: Seminariste }) => (
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
         <span className="text-xs font-bold text-[#A6C33C]">
-          {SITE_PUBLIC}
+          {EDITION.site}
         </span>
       </div>
     </div>
@@ -1693,7 +1693,7 @@ const BadgeCORecto = ({ membre }: { membre: MembreCO }) => (
 
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
-        <span className="text-xs font-bold text-[#A6C33C]">{SITE_PUBLIC}</span>
+        <span className="text-xs font-bold text-[#A6C33C]">{EDITION.site}</span>
       </div>
     </div>
   </div>
@@ -1739,7 +1739,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
 
       {/* Footer */}
       <div className="absolute bottom-3 left-0 right-0 text-center">
-        <span className="text-xs font-bold text-[#A6C33C]">{SITE_PUBLIC}</span>
+        <span className="text-xs font-bold text-[#A6C33C]">{EDITION.site}</span>
       </div>
     </div>
   </div>

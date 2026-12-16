@@ -1,5 +1,8 @@
 "use client";
 import { EDITION } from "@/lib/edition";
+import { parametresPrets } from "@/lib/parametres-edition";
+import { useBlocageDocuments } from "@/hooks/use-blocage-documents";
+import { useEdition } from "@/hooks/use-edition";
 import { sansExpirees } from "@/lib/expiration-inscriptions";
 
 import { DataTable, type Column } from "@/components/common/data-table";
@@ -182,6 +185,8 @@ function addWatermarkLogo(
 }
 
 export default function CertificatePage() {
+  useEdition(); // aperçus : nouveau rendu quand les paramètres changent ; les PDF lisent EDITION au moment d'imprimer
+  const blocage = useBlocageDocuments("diplomes");
   // STATE SEMINARISTES
   const [seminaristes, setSeminaristes] = useState<Seminariste[]>([]);
   const [loading, setLoading] = useState(true);
@@ -385,18 +390,19 @@ export default function CertificatePage() {
     drawCenteredLineSegments([
       { text: "Pour sa participation effective à la " },
       { text: EDITION.libelle, bold: true },
-      { text: " du séminaire de formation" }
+      { text: " du" }
     ], bodyY);
 
     // Ligne 2 (suite)
     drawCenteredLineSegments([
-      { text: "islamique et managériale AN NOUR qui s'est tenu du " },
-      { text: EDITION.dates, bold: true }
+      { text: `${EDITION.nomOfficiel} (An-Nour)` }
     ], bodyY + 8);
     
     // Ligne 3
     drawCenteredLineSegments([
-        { text: "à " },
+        { text: "qui s'est tenu du " },
+        { text: EDITION.dates, bold: true },
+        { text: " à " },
         { text: EDITION.lieu, bold: true },
         { text: "." }
     ], bodyY + 16);
@@ -407,7 +413,7 @@ export default function CertificatePage() {
     pdf.setTextColor(0, 0, 0);
     pdf.setFontSize(10);
     pdf.setFont("helvetica", "bold");
-    pdf.text("PRÉSIDENT DU SOUS COMITÉ DE COCODY", x + w - 70, sigY, { align: "center" });
+    pdf.text(EDITION.signataireTitre, x + w - 70, sigY, { align: "center" });
     
     // Espace pour signature et cachet (20mm d'espace)
     // Trait de signature
@@ -418,7 +424,7 @@ export default function CertificatePage() {
     // Nom du signataire (après l'espace signature)
     pdf.setFontSize(11);
     pdf.setFont("helvetica", "normal");
-    pdf.text("M. Ouattara El Hadj Bachirou", x + w - 70, sigY + 24, { align: "center" });
+    pdf.text(EDITION.signataireNom, x + w - 70, sigY + 24, { align: "center" });
 
     // Footer (date) - Repositionné à gauche en bas, aligné avec la zone de signature
     pdf.setFontSize(10);
@@ -500,17 +506,17 @@ export default function CertificatePage() {
         {/* Body */}
         <div className="text-center mt-6 px-8 max-w-[88%]">
           <p className="text-[13px] leading-relaxed font-medium text-gray-900">
-            Pour sa participation effective à la <span className="font-bold">{EDITION.libelle}</span> du séminaire de formation islamique et managériale AN NOUR qui s&apos;est tenu du <span className="font-bold">{EDITION.dates}</span> à <span className="font-bold">{EDITION.lieu}</span> .
+            Pour sa participation effective à la <span className="font-bold">{EDITION.libelle}</span> du {EDITION.nomOfficiel} (An-Nour) qui s&apos;est tenu du <span className="font-bold">{EDITION.dates}</span> à <span className="font-bold">{EDITION.lieu}</span>.
           </p>
         </div>
 
         {/* Signature Section - Remontée avec espace pour signature/cachet */}
         <div className="absolute bottom-12 right-2 flex flex-col items-center min-w-[200px]">
-          <div className="text-[10px] font-bold text-black uppercase">PRÉSIDENT DU SOUS COMITÉ DE COCODY</div>
+          <div className="text-[10px] font-bold text-black uppercase">{EDITION.signataireTitre}</div>
           {/* Espace pour signature et cachet */}
           <div className="h-10"></div>
           <div className="w-48 h-[0.5px] bg-black mb-1"></div>
-          <div className="text-sm font-medium text-black">M. Ouattara El Hadj Bachirou</div>
+          <div className="text-sm font-medium text-black">{EDITION.signataireNom}</div>
         </div>
 
         {/* Footer (date) - Positionnée à gauche, alignée avec la zone de signature */}
@@ -527,7 +533,7 @@ export default function CertificatePage() {
   const getRemerciementRichText = (fonction: string): { text: string; bold?: boolean }[] => {
     const common = [
       { text: "au " },
-      { text: "Séminaire de Formation Islamique et Managériale (An-Nour)", bold: true },
+      { text: `${EDITION.nomOfficiel} (An-Nour)`, bold: true },
       { text: ", organisé du " },
       { text: EDITION.dates, bold: true },
       { text: " à " },
@@ -684,9 +690,8 @@ export default function CertificatePage() {
         // "En reconnaissance de son généreux soutien et de sa précieuse contribution à la réussite du"
         drawRichLine([{ text: "En reconnaissance de son généreux soutien et de sa précieuse contribution à la réussite du" }], bodyY);
         
-        // "Séminaire de Formation Islamique et Managériale (An-Nour), organisé du 20 au 25 décembre 2025"
         drawRichLine([
-            { text: "Séminaire de Formation Islamique et Managériale (An-Nour)", bold: true },
+            { text: `${EDITION.nomOfficiel} (An-Nour)`, bold: true },
             { text: ", organisé du " },
             { text: EDITION.dates, bold: true }
         ], bodyY + spacing);
@@ -708,7 +713,7 @@ export default function CertificatePage() {
         pdf.setTextColor(0, 0, 0);
         pdf.setFontSize(10);
         pdf.setFont("helvetica", "bold");
-        pdf.text("PRÉSIDENT DU SOUS COMITÉ DE COCODY", x + w - 80, sigY, { align: "center" });
+        pdf.text(EDITION.signataireTitre, x + w - 80, sigY, { align: "center" });
         
         // trait
         pdf.setLineWidth(0.5);
@@ -717,7 +722,7 @@ export default function CertificatePage() {
 
         pdf.setFontSize(11);
         pdf.setFont("helvetica", "normal");
-        pdf.text("M. Ouattara El Hadj Bachirou", x + w - 80, sigY + 7, { align: "center" });
+        pdf.text(EDITION.signataireNom, x + w - 80, sigY + 7, { align: "center" });
 
     } else {
         // --- DESIGN AUTRES (Comité, Formateur) -> Reprise ancien design "Cadre Simple" ---
@@ -830,7 +835,7 @@ export default function CertificatePage() {
              drawRichLine([{ text: "Pour sa remarquable contribution pédagogique et son dévouement dans l'encadrement des" }], bodyY);
              drawRichLine([
                  { text: "participants au " },
-                 { text: "Séminaire de Formation Islamique et Managériale (An-Nour)", bold: true },
+                 { text: `${EDITION.nomOfficiel} (An-Nour)`, bold: true },
                  { text: "," }
              ], bodyY + spacing);
              
@@ -850,13 +855,11 @@ export default function CertificatePage() {
              // "En reconnaissance de son engagement constant, de son sens de l'organisation et de son dévouement"
              drawRichLine([{ text: "En reconnaissance de son engagement constant, de son sens de l'organisation et de son" }], bodyY);
              drawRichLine([
-                 { text: "dévouement exemplaire ayant largement contribué à la réussite du " },
-                 { text: "Séminaire de" } // cut for length?
+                 { text: "dévouement exemplaire ayant largement contribué à la réussite du" }
              ], bodyY + spacing);
              
-             // "Formation Islamique et Managériale (An-Nour), organisé du 20 au 25 décembre 2025"
              drawRichLine([
-                 { text: "Formation Islamique et Managériale (An-Nour)", bold: true },
+                 { text: `${EDITION.nomOfficiel} (An-Nour)`, bold: true },
                  { text: ", organisé du " },
                  { text: EDITION.dates, bold: true }
              ], bodyY + spacing * 2);
@@ -886,7 +889,7 @@ export default function CertificatePage() {
         pdf.setTextColor(0, 0, 0);
         pdf.setFontSize(10);
         pdf.setFont("helvetica", "bold");
-        pdf.text("PRÉSIDENT DU SOUS COMITÉ DE COCODY", x + w - 92, sigY, { align: "center" });
+        pdf.text(EDITION.signataireTitre, x + w - 92, sigY, { align: "center" });
         
         // trait
         pdf.setLineWidth(0.5);
@@ -895,7 +898,7 @@ export default function CertificatePage() {
 
         pdf.setFont("helvetica", "normal");
         pdf.setFontSize(11);
-        pdf.text("M. Ouattara El Hadj Bachirou", x + w - 92, sigY + 7, { align: "center" });
+        pdf.text(EDITION.signataireNom, x + w - 92, sigY + 7, { align: "center" });
     }
   };
 
@@ -959,9 +962,9 @@ export default function CertificatePage() {
                     </p>
 
                     <div className="absolute bottom-6 right-16 flex flex-col items-center">
-                        <div className="text-[10px] font-bold uppercase mb-1">PRÉSIDENT DU SOUS COMITÉ DE COCODY</div>
+                        <div className="text-[10px] font-bold uppercase mb-1">{EDITION.signataireTitre}</div>
                         <div className="w-48 h-[0.5px] bg-black mb-1"></div>
-                        <div className="text-sm">M. Ouattara El Hadj Bachirou</div>
+                        <div className="text-sm">{EDITION.signataireNom}</div>
                     </div>
                 </div>
             </div>
@@ -1028,9 +1031,11 @@ export default function CertificatePage() {
   // ✅ GENERATE FUNCTIONS
   // =================================================================================================
   const generateCertificates = async () => {
+    if (blocage) return toast.warning(blocage);
     if (selectedSeminaristes.length === 0) return toast.warning("Sélectionnez au moins un séminariste");
     try {
       setGenerating(true);
+      await parametresPrets();
       toast.info("Génération Attestations de Participation...");
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const w = 297;
@@ -1057,9 +1062,11 @@ export default function CertificatePage() {
 
   const generateStaffCertificates = async () => {
     const selectedStaff = staffList.filter((s) => s.selected);
+    if (blocage) return toast.warning(blocage);
     if (selectedStaff.length === 0) return toast.warning("Sélectionnez au moins un membre");
     try {
       setGenerating(true);
+      await parametresPrets();
       toast.info("Génération Attestations de Remerciement...");
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const w = 297;

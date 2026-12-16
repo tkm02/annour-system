@@ -14,7 +14,6 @@ import { EmptyState, errorText } from "@/components/common/states"
 import { BoutonModeleFormateurs, ImportFormateurs } from "@/components/formateurs/import-formateurs"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -72,6 +71,7 @@ export default function FormateursPage() {
   const [form, setForm] = useState<FormateurSaisie>(VIDE)
   const [errors, setErrors] = useState<Errors>({})
   const [saving, setSaving] = useState(false)
+  const [ajout, setAjout] = useState(false)
   const [toDelete, setToDelete] = useState<Formateur | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [toEdit, setToEdit] = useState<Formateur | null>(null)
@@ -105,6 +105,7 @@ export default function FormateursPage() {
       const created = await formateursApi.create({ ...saisie, titre: saisie.titre || null, module: saisie.module || null, email: saisie.email || null })
       toast.success(`Formateur ${created.nom} ${created.prenoms} ajouté`)
       setForm(VIDE)
+      setAjout(false)
       load()
     } catch (err) {
       setErrors({ _form: errorText(err, "Ajout impossible") })
@@ -184,66 +185,69 @@ export default function FormateursPage() {
   return (
     <DashboardLayout>
       <PageHeader title="Formateurs" description="Intervenants du séminaire : saisie, import d'une liste (Excel ou CSV), titre et module enseigné."
-        actions={<><BoutonModeleFormateurs /><ImportFormateurs onImporte={load} /></>} />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Ajouter un formateur</CardTitle>
-            <CardDescription>Les champs marqués d&apos;un astérisque (*) sont obligatoires.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submit} className="space-y-4" noValidate>
-              <ChampsFormateur prefixe="formateur" form={form} setForm={setForm} errors={errors} />
-              {errors._form && <p className="text-sm text-destructive" role="alert">{errors._form}</p>}
-              <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
-                {saving ? "Enregistrement…" : "Ajouter le formateur"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+        actions={<>
+          <BoutonModeleFormateurs />
+          <ImportFormateurs onImporte={load} />
+          <Button onClick={() => { setErrors({}); setAjout(true) }}><Plus aria-hidden="true" />Ajouter un formateur</Button>
+        </>} />
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchLabel="Rechercher un formateur"
+        searchPlaceholder="Nom, prénoms, module ou contact…"
+        onReset={() => setSearch("")}
+        count={items ? countLabel(filtered.length, items.length, "formateur", "formateurs") : undefined}
+      />
+      <DataTable
+        caption="Liste des formateurs"
+        columns={columns}
+        rows={filtered}
+        getRowKey={(f) => String(f.id)}
+        loading={!items && !error}
+        error={error}
+        onRetry={load}
+        pageSize={25}
+        initialSort={{ id: "nom", direction: "asc" }}
+        empty={
+          <EmptyState
+            icon={GraduationCap}
+            title={query ? "Aucun résultat" : "Aucun formateur"}
+            message={query ? "Aucun formateur ne correspond à cette recherche." : "Ajoutez un formateur ou importez une liste."}
+            action={query ? <Button variant="outline" onClick={() => setSearch("")}>Effacer la recherche</Button> : undefined}
+          />
+        }
+        renderCard={(f) => (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="font-medium">{nomComplet(f)}</p>
+              {f.module && <p className="text-sm">{f.module}</p>}
+              <p className="text-sm text-muted-foreground">{f.contact || "—"}</p>
+              <p className="text-xs text-muted-foreground">Ajouté le {formatDate(f.created_at)}</p>
+            </div>
+            {actions(f)}
+          </div>
+        )}
+      />
 
-        <div className="min-w-0 xl:col-span-2">
-          <FilterBar
-            search={search}
-            onSearchChange={setSearch}
-            searchLabel="Rechercher un formateur"
-            searchPlaceholder="Nom, prénoms, module ou contact…"
-            onReset={() => setSearch("")}
-            count={items ? countLabel(filtered.length, items.length, "formateur", "formateurs") : undefined}
-          />
-          <DataTable
-            caption="Liste des formateurs"
-            columns={columns}
-            rows={filtered}
-            getRowKey={(f) => String(f.id)}
-            loading={!items && !error}
-            error={error}
-            onRetry={load}
-            pageSize={25}
-            initialSort={{ id: "nom", direction: "asc" }}
-            empty={
-              <EmptyState
-                icon={GraduationCap}
-                title={query ? "Aucun résultat" : "Aucun formateur"}
-                message={query ? "Aucun formateur ne correspond à cette recherche." : "Ajoutez un formateur ou importez une liste."}
-                action={query ? <Button variant="outline" onClick={() => setSearch("")}>Effacer la recherche</Button> : undefined}
-              />
-            }
-            renderCard={(f) => (
-              <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{nomComplet(f)}</p>
-                  {f.module && <p className="text-sm">{f.module}</p>}
-                  <p className="text-sm text-muted-foreground">{f.contact || "—"}</p>
-                  <p className="text-xs text-muted-foreground">Ajouté le {formatDate(f.created_at)}</p>
-                </div>
-                {actions(f)}
-              </div>
-            )}
-          />
-        </div>
-      </div>
+      {/* Saisie conservée si la fenêtre est fermée par erreur : elle n'est vidée qu'après l'ajout */}
+      <Dialog open={ajout} onOpenChange={(o) => !saving && setAjout(o)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Ajouter un formateur</DialogTitle>
+            <DialogDescription>Les champs marqués d&apos;un astérisque (*) sont obligatoires.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="space-y-4" noValidate>
+            <ChampsFormateur prefixe="formateur" form={form} setForm={setForm} errors={errors} />
+            {errors._form && <p className="text-sm text-destructive" role="alert">{errors._form}</p>}
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => setAjout(false)} disabled={saving}>Annuler</Button>
+              <Button type="submit" disabled={saving}>
+                {saving && <Loader2 className="animate-spin" aria-hidden="true" />}Ajouter le formateur
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!toEdit} onOpenChange={(o) => { if (!o) setToEdit(null) }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">

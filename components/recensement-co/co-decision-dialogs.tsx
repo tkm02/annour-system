@@ -137,8 +137,7 @@ export function DoubleConfirm({ title, description, finalDescription, confirmLab
           {etape === 1 ? (
             <AlertDialogAction onClick={(e) => { e.preventDefault(); setEtape(2) }}>Continuer</AlertDialogAction>
           ) : (
-            <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); onConfirm() }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction variant="destructive" disabled={busy} onClick={(e) => { e.preventDefault(); onConfirm() }}>
               {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{confirmLabel}
             </AlertDialogAction>
           )}

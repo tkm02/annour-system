@@ -52,7 +52,7 @@ par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Base
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
 | Paiement Wave (compte, sessions, stands, ajout) | `lib/paiement-wave.ts`, `components/finance/wave-account.tsx`, `app/finance/wave/` |
-| Données de l'édition | `lib/edition.ts` (objet `EDITION`, source unique, sans variable d'environnement) |
+| Données de l'édition | `app/parametres-edition/` (écran super_admin), `lib/parametres-edition.ts` (chargement), `lib/edition.ts` (objet `EDITION`, valeurs de repli), `hooks/use-edition.ts` |
 | Thème, couleurs | `app/globals.css` (tokens) |
 | Tests | `tests/*.test.mjs` |
 | CI | `.github/workflows/ci.yml` |

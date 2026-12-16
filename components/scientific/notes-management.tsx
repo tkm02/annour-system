@@ -22,7 +22,9 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Note, scientificApi, Seminariste } from "@/lib/api";
+import { formatNote } from "@/lib/evaluations";
 import { sansExpirees } from "@/lib/expiration-inscriptions"
+import { niveauSeminaire } from "@/lib/niveaux";
 import { countLabel, matchesSearch } from "@/lib/table";
 import NotesEntryModal from "./notes-entry-modal";
 
@@ -89,8 +91,8 @@ export default function NotesManagement() {
       // Détecter le nombre max de colonnes utilisées SEULEMENT au premier chargement
       if (noteColumns === 3 && notesResponse.length > 0) {
         const maxColumn = Math.max(1, ...notesResponse.map((n: Note) => {
-          const num = parseInt((n.libelle ?? "").replace("note", ""));
-          return isNaN(num) ? 1 : num;
+          const num = /^note(\d{1,2})$/.exec(n.libelle ?? "");
+          return num ? Math.min(10, Number(num[1])) : 1;
         }));
         // Seulement augmenter, jamais diminuer automatiquement
         if (maxColumn > noteColumns) {
@@ -118,7 +120,7 @@ export default function NotesManagement() {
   }), [seminaristes, query, selectedGenre, selectedDortoir, selectedNiveau]);
 
   const activeFilters: ActiveFilter[] = [
-    ...(selectedGenre !== "tous" ? [{ label: `Genre : ${GENRES[selectedGenre] ?? selectedGenre}`, onRemove: () => setSelectedGenre("tous") }] : []),
+    ...(selectedGenre !== "tous" ? [{ label: `Sexe : ${GENRES[selectedGenre] ?? selectedGenre}`, onRemove: () => setSelectedGenre("tous") }] : []),
     ...(selectedDortoir !== "tous" ? [{ label: `Dortoir : ${selectedDortoir}`, onRemove: () => setSelectedDortoir("tous") }] : []),
     ...(selectedNiveau !== "tous" ? [{ label: `Niveau : ${selectedNiveau}`, onRemove: () => setSelectedNiveau("tous") }] : []),
   ];
@@ -187,10 +189,10 @@ export default function NotesManagement() {
         </div>
       ),
     },
-    { id: "genre", header: "Genre", cell: (s) => s.sexe, sortValue: (s) => s.sexe, hideBelow: "lg" },
+    { id: "genre", header: "Sexe", cell: (s) => GENRES[s.sexe] ?? s.sexe, sortValue: (s) => s.sexe, hideBelow: "lg" },
     {
-      id: "niveau", header: "Niveau", sortValue: (s) => s.niveau, hideBelow: "md",
-      cell: (s) => s.niveau ?? <StatusBadge tone="warning">Non classé</StatusBadge>,
+      id: "niveau", header: "Niveau", sortValue: (s) => s.niveau, hideBelow: "lg",
+      cell: (s) => niveauSeminaire(s.niveau)?.libelle ?? s.niveau ?? <StatusBadge tone="warning">Non classé</StatusBadge>,
     },
     ...noteColumnIds.map((i): Column<SeminaristeWithNotes> => ({
       id: `note${i}`,
@@ -198,7 +200,7 @@ export default function NotesManagement() {
       align: "center",
       sortValue: (s) => noteOf(s, i),
       className: "font-mono font-semibold tabular-nums",
-      cell: (s) => noteOf(s, i)?.toFixed(0) || <span className="font-normal text-muted-foreground" aria-label="Aucune note">—</span>,
+      cell: (s) => noteOf(s, i) !== undefined ? formatNote(noteOf(s, i)) : <span className="font-normal text-muted-foreground" aria-label="Aucune note">—</span>,
     })),
   ];
 
@@ -255,9 +257,9 @@ export default function NotesManagement() {
         filters={
           <>
             <Select value={selectedGenre} onValueChange={setSelectedGenre}>
-              <SelectTrigger className="w-full bg-card sm:w-36" aria-label="Filtrer par genre"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-full bg-card sm:w-36" aria-label="Filtrer par sexe"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="tous">Tous les genres</SelectItem>
+                <SelectItem value="tous">Tous les sexes</SelectItem>
                 <SelectItem value="M">Masculin</SelectItem>
                 <SelectItem value="F">Féminin</SelectItem>
               </SelectContent>
@@ -305,13 +307,13 @@ export default function NotesManagement() {
                 <p className="font-medium">{s.nom} {s.prenom}</p>
                 <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
               </div>
-              {s.niveau ? <span className="text-sm text-muted-foreground">{s.niveau}</span> : <StatusBadge tone="warning">Non classé</StatusBadge>}
+              {s.niveau ? <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">{niveauSeminaire(s.niveau)?.libelle ?? s.niveau}</span> : <StatusBadge tone="warning">Non classé</StatusBadge>}
             </div>
             <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               {noteColumnIds.map((i) => (
                 <div key={i} className="flex gap-1">
                   <dt className="text-muted-foreground">Note {i}</dt>
-                  <dd className="font-mono font-semibold tabular-nums">{noteOf(s, i)?.toFixed(0) || "—"}</dd>
+                  <dd className="font-mono font-semibold tabular-nums">{formatNote(noteOf(s, i))}</dd>
                 </div>
               ))}
             </dl>
@@ -324,7 +326,6 @@ export default function NotesManagement() {
         onClose={() => setShowNotesEntryModal(false)}
         onSuccess={() => {
           fetchData();
-          toast.success("Notes mises à jour");
         }}
         currentNoteColumns={noteColumns}
       />

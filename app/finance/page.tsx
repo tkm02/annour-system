@@ -77,8 +77,8 @@ function SyncCard() {
             {status.not_synced_count > 0 && (
               <p className="flex gap-2 text-xs text-muted-foreground">
                 <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {status.not_synced_count} inscription(s) vérifiée(s) sans entrée financière. La synchronisation complète
-                est suspendue en attendant la décision sur les inscriptions historiques sans ID de transaction.
+                {status.not_synced_count} inscription(s) payée(s) sans entrée financière : leur montant manque dans le total
+                des entrées. Signalez-le au super administrateur.
               </p>
             )}
           </>

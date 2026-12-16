@@ -1,8 +1,16 @@
 // Formats d'affichage communs (montants FCFA, dates) et téléchargement d'un Blob.
 
+const nombreEntier = (value: number | null | undefined) =>
+  new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(typeof value === "number" && Number.isFinite(value) ? value : 0)
+
+/** Montant à l'écran : « 6 000 FCFA », espaces insécables (jamais coupé en deux lignes). */
 export function formatMontant(value: number | null | undefined): string {
-  const n = typeof value === "number" && Number.isFinite(value) ? value : 0
-  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n).replace(/ | /g, " ")} F`
+  return `${nombreEntier(value)} FCFA`.replace(/\s/g, "\u00a0")
+}
+
+/** Montant dans un PDF : espaces ordinaires (les polices embarquées n'ont pas toutes les espaces insécables). */
+export function formatMontantPdf(value: number | null | undefined): string {
+  return `${nombreEntier(value)} FCFA`.replace(/\s/g, " ")
 }
 
 export function formatDate(value: string | null | undefined, withTime = false): string {

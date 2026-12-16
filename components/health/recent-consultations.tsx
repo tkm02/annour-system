@@ -6,16 +6,18 @@ import { ArrowRight, ClipboardList } from "lucide-react"
 
 import { EmptyState, ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import ConsultationModal from "@/components/health/consultation-modal"
+import HealthSeminaristModal from "@/components/health/health-seminarist-modal"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 
-/** Les 5 consultations les plus récentes (GET /sante/consultations). */
+/** Les 5 consultations les plus récentes ; le motif n'est lisible qu'en ouvrant la consultation (écran à la vue de tous). */
 export default function RecentConsultations() {
   const [items, setItems] = useState<Consultation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [fiche, setFiche] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -51,7 +53,6 @@ export default function RecentConsultations() {
                 <button type="button" onClick={() => setSelected(c.id)}
                   className="w-full min-w-0 rounded-md px-2 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70">
                   <p className="truncate text-sm font-medium text-foreground">{c.patient_nom_prenoms ?? c.matricule}</p>
-                  <p className="truncate text-sm text-muted-foreground">{c.motif_consultation}</p>
                   <p className="text-xs text-muted-foreground">{formatDate(c.date_consultation, true)} — {c.medecin_responsable ?? "—"}</p>
                 </button>
               </li>
@@ -59,7 +60,9 @@ export default function RecentConsultations() {
           </ul>
         )}
       </CardContent>
-      <ConsultationModal consultationId={selected} onClose={() => setSelected(null)} onChanged={load} />
+      <ConsultationModal consultationId={selected} onClose={() => setSelected(null)} onChanged={load}
+        onOpenFiche={(matricule) => { setSelected(null); setFiche(matricule) }} />
+      <HealthSeminaristModal matricule={fiche} onClose={() => setFiche(null)} />
     </Card>
   )
 }

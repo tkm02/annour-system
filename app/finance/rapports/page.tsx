@@ -122,7 +122,7 @@ function RapportDialog({ numero, onClose }: { numero: string | null; onClose: ()
 
   return (
     <Dialog open={!!numero} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{detail ? `${detail.rapport.numero} — ${detail.rapport.titre}` : numero}</DialogTitle>
           <DialogDescription>
@@ -151,7 +151,7 @@ function RapportDialog({ numero, onClose }: { numero: string | null; onClose: ()
               {detail.transactions_entrees.length} entrée(s) et {detail.transactions_sorties.length} sortie(s) sur la période.
             </p>
             <div className="flex justify-end">
-              <Button className="gap-2" onClick={() => exportRapportPdf(detail)}><FileDown className="h-4 w-4" aria-hidden="true" />Exporter en PDF</Button>
+              <Button className="gap-2" onClick={() => exportRapportPdf(detail).catch(() => toast.error("Export du rapport impossible. Réessayez."))}><FileDown className="h-4 w-4" aria-hidden="true" />Exporter en PDF</Button>
             </div>
           </div>
         )}

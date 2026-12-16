@@ -15,17 +15,19 @@ import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
 import { canWriteFinance } from "@/lib/roles"
 import { ApiError, financeApi, type TransactionResponse } from "@/lib/api"
 import { MODES_PAIEMENT, buildDon, buildVente, validateEntree, type EntreeForm, type Errors } from "@/lib/finance-forms"
-import { formatDate, formatMontant } from "@/lib/format"
+import { dayEndIso, dayStartIso, formatDate, formatMontant } from "@/lib/format"
 import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
-const CATEGORIES = ["Inscription", "Don", "Vente"]
+const CATEGORIES = ["Inscription", "Don", "Vente", "Stand"]
+const SANS_FILTRE = { categorie: "toutes", date_debut: "", date_fin: "", search: "" }
 
 const emptyForm = (kind: "don" | "vente"): EntreeForm => ({
   kind, montant: "", donateur: "", libelle: "", description: "",
@@ -158,7 +160,9 @@ function EntreeDetail({ reference, onClose }: { reference: string | null; onClos
 export default function EntreesPage() {
   const { user } = useAuth()
   const canWrite = canWriteFinance(user?.role)
-  const [categorie, setCategorie] = useState("toutes")
+  // Saisie des filtres, puis filtres appliqués (bouton « Filtrer » ou Entrée, comme les sorties)
+  const [filters, setFilters] = useState(SANS_FILTRE)
+  const [applied, setApplied] = useState(SANS_FILTRE)
   const [page, setPage] = useState(1)
   const [items, setItems] = useState<TransactionResponse[]>([])
   const [total, setTotal] = useState(0)
@@ -172,7 +176,14 @@ export default function EntreesPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await financeApi.getEntrees({ page, limit: LIMIT, categorie: categorie === "toutes" ? undefined : categorie })
+      const res = await financeApi.getEntrees({
+        page,
+        limit: LIMIT,
+        categorie: applied.categorie === "toutes" ? undefined : applied.categorie,
+        search: applied.search.trim() || undefined,
+        date_debut: applied.date_debut ? dayStartIso(applied.date_debut) : undefined,
+        date_fin: applied.date_fin ? dayEndIso(applied.date_fin) : undefined,
+      })
       setItems(res.data)
       setTotal(res.total)
       setTotalMontant(res.total_montant)
@@ -181,16 +192,23 @@ export default function EntreesPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, categorie])
+  }, [page, applied])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const changeCategorie = (value: string) => {
-    setCategorie(value)
+  const appliquer = (suivants: typeof SANS_FILTRE) => {
+    setFilters(suivants)
+    setApplied(suivants)
     setPage(1)
   }
+  const filtered = Object.keys(SANS_FILTRE).some((cle) => applied[cle as keyof typeof SANS_FILTRE] !== SANS_FILTRE[cle as keyof typeof SANS_FILTRE])
+  const activeFilters = [
+    ...(applied.categorie === "toutes" ? [] : [{ label: `Catégorie : ${applied.categorie}`, onRemove: () => appliquer({ ...applied, categorie: "toutes" }) }]),
+    ...(applied.date_debut ? [{ label: `Depuis le ${formatDate(applied.date_debut)}`, onRemove: () => appliquer({ ...applied, date_debut: "" }) }] : []),
+    ...(applied.date_fin ? [{ label: `Jusqu'au ${formatDate(applied.date_fin)}`, onRemove: () => appliquer({ ...applied, date_fin: "" }) }] : []),
+  ]
 
   const libelle = (t: TransactionResponse) => `${t.libelle}${t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}`
 
@@ -199,7 +217,7 @@ export default function EntreesPage() {
     {
       id: "reference", header: "Référence",
       cell: (t) => (
-        <button type="button" className="rounded-sm font-mono text-xs text-primary underline-offset-2 hover:underline"
+        <button type="button" className="min-h-6 rounded-sm font-mono text-xs text-primary underline-offset-2 hover:underline"
           aria-label={`Voir le détail de l'entrée ${t.reference}`} onClick={() => setSelected(t.reference)}>
           {t.reference}
         </button>
@@ -207,7 +225,7 @@ export default function EntreesPage() {
     },
     { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
     { id: "libelle", header: "Libellé", cell: libelle },
-    { id: "mode", header: "Mode", cell: (t) => t.mode_paiement, hideBelow: "md" },
+    { id: "mode", header: "Mode", cell: (t) => t.mode_paiement, hideBelow: "lg" },
     { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
   ]
 
@@ -215,7 +233,7 @@ export default function EntreesPage() {
     <DashboardLayout>
       <PageHeader
         title="Entrées"
-        description="Inscriptions, dons et ventes (plus récentes d'abord)."
+        description="Inscriptions, dons, ventes et stands (plus récentes d'abord)."
         actions={
           // TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403)
           canWrite && (
@@ -227,28 +245,46 @@ export default function EntreesPage() {
         }
       />
 
-      <FilterBar
-        filters={
-          <Select value={categorie} onValueChange={changeCategorie}>
-            <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par catégorie"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="toutes">Toutes catégories</SelectItem>
-              {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        }
-        activeFilters={categorie === "toutes" ? [] : [{ label: `Catégorie : ${categorie}`, onRemove: () => changeCategorie("toutes") }]}
-        onReset={() => changeCategorie("toutes")}
-        count={!loading && !error ? countLabel(total, total, "entrée", "entrées") : undefined}
-        actions={
-          !error && (
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              Total {categorie === "toutes" ? "" : `(${categorie}) `}:{" "}
-              <span className="font-semibold tabular-nums text-foreground">{formatMontant(totalMontant)}</span>
-            </p>
-          )
-        }
-      />
+      <form role="search" aria-label="Filtrer les entrées" onSubmit={(e) => { e.preventDefault(); appliquer(filters) }}>
+        <FilterBar
+          search={filters.search}
+          onSearchChange={(value) => setFilters({ ...filters, search: value })}
+          searchLabel="Recherche (libellé, payeur, matricule, référence)"
+          searchPlaceholder="Libellé, payeur, matricule…"
+          filters={
+            <>
+              <Select value={filters.categorie} onValueChange={(value) => appliquer({ ...filters, categorie: value })}>
+                <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par catégorie"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="toutes">Toutes les catégories</SelectItem>
+                  {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="entrees-debut" className="text-muted-foreground">Du</Label>
+                <Input id="entrees-debut" type="date" className="w-40 bg-card" value={filters.date_debut}
+                  onChange={(e) => setFilters({ ...filters, date_debut: e.target.value })} />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="entrees-fin" className="text-muted-foreground">Au</Label>
+                <Input id="entrees-fin" type="date" className="w-40 bg-card" value={filters.date_fin}
+                  onChange={(e) => setFilters({ ...filters, date_fin: e.target.value })} />
+              </div>
+            </>
+          }
+          actions={<Button type="submit" variant="outline">Filtrer</Button>}
+          activeFilters={activeFilters}
+          onReset={() => appliquer(SANS_FILTRE)}
+          count={!loading && !error ? countLabel(total, total, "entrée", "entrées") : undefined}
+        />
+      </form>
+
+      {!error && (
+        <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+          {filtered ? "Total des entrées filtrées" : "Total des entrées"} :{" "}
+          <span className="font-semibold tabular-nums text-foreground">{formatMontant(totalMontant)}</span>
+        </p>
+      )}
 
       <DataTable
         caption="Entrées financières"
@@ -261,9 +297,9 @@ export default function EntreesPage() {
         empty={
           <EmptyState
             icon={Inbox}
-            title={categorie === "toutes" ? "Aucune entrée" : "Aucun résultat"}
-            message={categorie === "toutes" ? "Aucune entrée." : `Aucune entrée dans la catégorie ${categorie}.`}
-            action={categorie === "toutes" ? undefined : <Button variant="outline" onClick={() => changeCategorie("toutes")}>Réinitialiser les filtres</Button>}
+            title={filtered ? "Aucun résultat" : "Aucune entrée"}
+            message={filtered ? "Aucune entrée pour ces filtres." : "Les inscriptions payées, dons, ventes et stands apparaîtront ici."}
+            action={!filtered ? undefined : <Button variant="outline" onClick={() => appliquer(SANS_FILTRE)}>Réinitialiser les filtres</Button>}
           />
         }
         renderCard={(t) => (

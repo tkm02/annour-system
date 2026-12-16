@@ -15,7 +15,7 @@ const { POLICES } = await import("../lib/documents/polices.ts");
 const { urlPhotoOptimisee, urlLogoOptimisee } = await import("../lib/documents/images.ts");
 const { toutesLesPages } = await import("../lib/documents/sources.ts");
 
-const ED = { version: "8.0", dates: "23 au 29 décembre 2026", ville: "Bingerville" };
+const ED = { nomOfficiel: "Séminaire fictif de formation", version: "8.0", dates: "23 au 29 décembre 2026", ville: "Bingerville" };
 
 // ---------- Niveaux ----------
 
@@ -58,7 +58,7 @@ test("données d'édition : génération refusée tant qu'un champ obligatoire e
   const complet = { telAccueil: "+225 00", theme: "T", organisation: "O", signataireNom: "N", signataireTitre: "Ti" };
   assert.deepEqual(champsDocumentsManquants("badges", complet), []);
   assert.deepEqual(champsDocumentsManquants("diplomes", complet), []);
-  assert.deepEqual(champsDocumentsManquants("badges", { ...complet, telAccueil: "  " }), ["Téléphone de l'accueil"]);
+  assert.deepEqual(champsDocumentsManquants("badges", { ...complet, telAccueil: "  " }), ["Téléphones"]);
   assert.deepEqual(champsDocumentsManquants("diplomes", { telAccueil: "x" }), [
     "Thème", "Organisation", "Nom du signataire", "Titre du signataire",
   ]);
@@ -66,7 +66,7 @@ test("données d'édition : génération refusée tant qu'un champ obligatoire e
 
 test("données d'édition : toutes renseignées dans lib/edition.ts, plus aucune variable NEXT_PUBLIC_EDITION_*", () => {
   for (const [cle, valeur] of Object.entries(EDITION)) assert.equal(typeof valeur, "string", cle);
-  for (const cle of ["numero", "libelle", "version", "annee", "dates", "dateCloture", "lieu", "ville", "anneeScolaire"]) {
+  for (const cle of ["nomOfficiel", "libelle", "version", "annee", "dates", "dateCloture", "lieu", "ville", "anneeScolaire"]) {
     assert.ok(EDITION[cle].trim(), cle);
   }
   assert.match(EDITION.annee, /^\d{4}$/);
@@ -301,7 +301,7 @@ test("fonds perdus des badges voisins sans chevauchement (espace de 4 mm)", () =
 const R = new URL("../public/documents/", import.meta.url);
 const polices = Object.fromEntries(Object.keys(POLICES).map((f) => [f, fs.readFileSync(new URL(`fonts/${f}`, R)).toString("base64")]));
 const fond = "data:image/jpeg;base64," + fs.readFileSync(new URL("fonds/badge_sem_verso.jpg", R)).toString("base64");
-const TEXTES_BADGE = { version: "8.0", annee: "2026", dates: ED.dates, ville: ED.ville, telAccueil: "+225 00 00 00 00 00", site: "annour.ci" };
+const TEXTES_BADGE = { nomOfficiel: ED.nomOfficiel, version: "8.0", annee: "2026", dates: ED.dates, ville: ED.ville, telAccueil: "+225 00 00 00 00 00", site: "annour.ci" };
 const fondsBadges = (liste) => {
   const f = { recto: {}, verso: {} };
   for (const [face, cle] of fondsNecessaires(liste)) f[face][cle] = fond;
@@ -428,7 +428,7 @@ test("planches : fond manquant → erreur explicite", () => {
   assert.throws(() => planchesBadges(liste, { recto: {}, verso: {} }, polices, TEXTES_BADGE), /Fond recto manquant : sem/);
 });
 
-const TEXTES_DIPLOME = { version: "8.0", organisation: "AEEMCI · Sous-comités", theme: "Thème fictif", themeSousTitre: "Sous-titre fictif",
+const TEXTES_DIPLOME = { nomOfficiel: "Séminaire Fictif de Formation", version: "8.0", organisation: "AEEMCI · Sous-comités", theme: "Thème fictif", themeSousTitre: "Sous-titre fictif",
   ville: "Bingerville", dateCloture: "29 décembre 2026", signataireNom: "Nom Fictif", signataireTitre: "Titre fictif" };
 
 test("diplômes : un par page ; texte de plus de 4 lignes refusé et signalé", () => {

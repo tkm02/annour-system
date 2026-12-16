@@ -1,6 +1,6 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
-import { EDITION } from "./edition";
+import { EDITION, type ParametresEdition } from "./edition";
 import type {
   Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
 } from "./evaluations";
@@ -122,7 +122,8 @@ export interface Note {
 
 export interface UpdateNote {
   note: number;
-  observation: string;
+  /** Absente : l'observation enregistrée est conservée. */
+  observation?: string;
 }
 
 export interface CreateNote {
@@ -134,6 +135,14 @@ export interface CreateNote {
 }
 
 // ✅ BULLETINS
+/** Note retenue par le serveur pour la moyenne (null : note manquante). */
+export interface NoteBulletin {
+  cle: string;
+  libelle: string;
+  note: number | null;
+  coefficient: number;
+}
+
 export interface Bulletin {
   id: string;
   numero: string;
@@ -151,6 +160,9 @@ export interface Bulletin {
   observations: string | null;
   generated_at: string;
   generated_by: string;
+  notes_retenues: NoteBulletin[];
+  /** Une note a changé depuis la génération : la moyenne enregistrée n'est plus à jour. */
+  a_recalculer: boolean;
 }
 
 export interface BulletinGenerate {
@@ -536,6 +548,29 @@ export function toQuery(params: Record<string, string | number | boolean | null 
   return text ? `?${text}` : "";
 }
 
+/** Valeurs modifiables de l'édition : tout compte connecté les lit, le super_admin seul les enregistre (API : 403). */
+export type SaisieParametresEdition = Omit<ParametresEdition,
+  "code" | "annee" | "dates" | "periode_longue" | "date_cloture" | "arrivee" | "nombre_jours">;
+
+export interface ModificationParametre {
+  champ: string;
+  ancienne: string | null;
+  nouvelle: string | null;
+  par: string;
+  created_at: string;
+}
+
+/** `edition` : archive à lire ou modifier (super_admin) ; absente = édition courante. */
+export const editionsApi = {
+  lire: (edition?: string | null) => apiRequest<ParametresEdition>(`/editions/parametres${toQuery({ edition })}`),
+  enregistrer: (saisie: SaisieParametresEdition, edition?: string | null) =>
+    apiRequest<ParametresEdition>(`/editions/parametres${toQuery({ edition })}`, {
+      method: "PUT", body: JSON.stringify(saisie),
+    }),
+  historique: (edition?: string | null) =>
+    apiRequest<ModificationParametre[]>(`/editions/parametres/historique${toQuery({ edition })}`),
+};
+
 /** Message exact du Backend (`app/utils/auth.py`, 403) pour un compte désactivé : pas encore de code d'erreur stable. */
 export const ACCOUNT_DISABLED_DETAIL = "Compte désactivé";
 
@@ -912,7 +947,8 @@ export const scientificApi = {
   getNotes: async (matricule?: string) => fetchAllPages<Note>('/scientific/notes', { matricule }),
   
   getNotesByLibelle: async (libelle: string) => {
-    const allNotes = await apiRequest<Note[]>('/scientific/notes');
+    // Toutes les pages : une lecture simple s'arrête au plafond du serveur
+    const allNotes = await scientificApi.getNotes();
     return allNotes.filter(n => n.libelle === libelle);
   },
   
@@ -1603,6 +1639,9 @@ export interface PaymentHistoryEntry {
 
 export interface PaymentDetail {
   matricule: string;
+  nom_prenoms: string;
+  /** Frais d'inscription (FCFA), fixés par l'API et repris dans l'entrée financière */
+  montant: number;
   statut: string;
   message: string | null;
   methode: string | null;
@@ -1772,8 +1811,8 @@ export const financeApi = {
   getDashboard: () => apiRequest<DashboardFinance>("/finances/dashboard"),
 
   // Entrées
-  getEntrees: (filters: { page?: number; limit?: number; categorie?: string } = {}) =>
-    apiRequest<PaginatedEntrees>(`/finances/entrees${toQuery({ page: filters.page ?? 1, limit: filters.limit ?? 20, categorie: filters.categorie })}`),
+  getEntrees: (filters: { page?: number; limit?: number; categorie?: string; date_debut?: string; date_fin?: string; search?: string } = {}) =>
+    apiRequest<PaginatedEntrees>(`/finances/entrees${toQuery({ ...filters, page: filters.page ?? 1, limit: filters.limit ?? 20 })}`),
   getEntree: (reference: string) => apiRequest<TransactionResponse>(`/finances/entrees/${encodeURIComponent(reference)}`),
   createDon: (data: DonCreate) =>
     apiRequest<TransactionResponse>("/finances/entrees/don", { method: "POST", body: JSON.stringify(data) }),
@@ -1906,6 +1945,9 @@ export const santeApi = {
   /** F-S6 : seule source autorisée pour le PDF (export tracé côté serveur) */
   exportConsultation: (id: string) =>
     apiRequest<{ fiche: FicheMedicale; consultation: Consultation }>(`/sante/consultations/${encodeURIComponent(id)}/export`),
+  /** Seule source autorisée pour le PDF de la fiche complète (export tracé côté serveur) */
+  exportFiche: (matricule: string) =>
+    apiRequest<{ fiche: FicheMedicale; consultations: Consultation[] }>(`/sante/patients/${encodeURIComponent(matricule)}/fiche-medicale/export`),
   /** Médecins sélectionnables par un admin : comptes actifs de rôle sante */
   getMedecins: () => usersApi.getUsers(1, 1000, { role: "sante", is_active: true }).then((r) => r.data),
 };

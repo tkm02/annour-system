@@ -2,11 +2,12 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { chargerParametresEdition } from "@/lib/parametres-edition"
 import { cn } from "@/lib/utils"
 import Sidebar from "./sidebar"
 import Header from "./header"
-import ProtectedRoute from "@/components/auth/protected-route"
+import ProtectedRoute, { ControleRole } from "@/components/auth/protected-route"
 
 interface DashboardLayoutProps {
   children: React.ReactNode
@@ -22,6 +23,12 @@ function readCollapsedPreference(): boolean | null {
   } catch {
     return null
   }
+}
+
+/** Paramètres de l'édition (documents, en-tête) : rendu sous ProtectedRoute, donc avec une session ouverte. */
+function ChargementParametres() {
+  useEffect(() => { void chargerParametresEdition() }, [])
+  return null
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -47,6 +54,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <ProtectedRoute>
+      <ChargementParametres />
       <div className="min-h-screen bg-background">
         <a
           href="#contenu"
@@ -65,7 +73,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-16" : "lg:pl-64")}>
           <Header onMenuClick={() => setMobileOpen(true)} />
           <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-screen-2xl p-4 outline-none sm:p-6">
-            {children}
+            <ControleRole>{children}</ControleRole>
           </main>
         </div>
       </div>

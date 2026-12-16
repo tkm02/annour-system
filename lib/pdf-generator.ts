@@ -1,10 +1,15 @@
 // Reçu d'inscription v2 (lot 7, maquette docs/taf/maquettes/07_recu_et_pwa.html du dossier parent) : A4 portrait,
 // charte du lot 6 (bleu #004576, sarcelle #2A665C, vert anis #AACD06, police Plus Jakarta Sans), QR code généré
 // localement (aucun service extérieur) et contenant seulement le matricule. Aucune donnée de santé (document qui
-// circule). Règles pures : lib/recu.ts.
+// circule). Logo aux proportions réelles, photo recadrée, textes longs réduits ou sur deux lignes, jamais coupés
+// sans « … ». Règles pures : lib/recu.ts.
 import jsPDF, { GState } from 'jspdf';
 import QRCode from 'qrcode';
 import { EDITION, sansAccents } from './edition';
+import { parametresPrets } from './parametres-edition';
+import { photoCouverture } from './documents/dessin';
+import { lignesAjustees } from './documents/fiches-co';
+import { logoEnPng, photoEnJpeg } from './documents/images';
 import { chargerPolices, enregistrerPolices } from './documents/polices';
 import {
   A_APPORTER, ETAPES_RECU, champsParticipant, emissionRecu, nomFichierRecu, paiementRecu, type TonPaiement,
@@ -45,22 +50,18 @@ const TONS: Record<TonPaiement, { fond: RGB; texte: RGB }> = {
   refus: { fond: [253, 236, 234], texte: [142, 27, 27] },
 };
 
-const chargerImage = (url: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = url;
-  });
-
 const PDFGenerator = {
   /** `qrCodeUrl` facultatif : par défaut, QR du matricule généré ici (marge réduite, correction M). */
   generateRegistrationPDF: async (data: SeminaristData, qrCodeUrl?: string) => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    await parametresPrets();
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
     const W = doc.internal.pageSize.getWidth();
     const H = doc.internal.pageSize.getHeight();
     const M = 16;
+    const [logo, photo] = await Promise.all([
+      logoEnPng('/ANNOUR.png'),
+      data.photoUrl ? photoEnJpeg(data.photoUrl) : null,
+    ]);
 
     // Police de la charte ; repli sur Helvetica (sans accents, encodage limité) si elle ne se charge pas
     let jakarta = false;
@@ -78,6 +79,13 @@ const PDFGenerator = {
     const t = (texte: string) => (jakarta ? texte : sansAccents(texte));
     const couleur = (c: RGB) => doc.setTextColor(c[0], c[1], c[2]);
     const remplir = (c: RGB) => doc.setFillColor(c[0], c[1], c[2]);
+    /** Texte sur `max` lignes : police réduite jusqu'à `mini` pt tant qu'il ne tient pas, puis « … » en dernier recours. */
+    const ajuste = (texte: string, largeur: number, max: number, taille: number, mini: number) => {
+      let corps = taille;
+      doc.setFontSize(corps);
+      while (corps > mini && lignesAjustees(doc, t(texte), largeur, 99).length > max) doc.setFontSize(corps -= 0.5);
+      return { lignes: lignesAjustees(doc, t(texte), largeur, max), corps };
+    };
 
     const matricule = data.matricule || data.dormitoryInfo.matricule || '';
     const qr = qrCodeUrl || (matricule
@@ -99,22 +107,20 @@ const PDFGenerator = {
     remplir(ANIS);
     doc.rect(0, hauteurEntete, W, 1.8, 'F');
 
-    let logo: HTMLImageElement | null = null;
-    try {
-      logo = await chargerImage('/ANNOUR.png');
+    if (logo) {
       doc.setFillColor(255, 255, 255);
       doc.circle(M + 13, 21, 13, 'F');
-      doc.addImage(logo, 'PNG', M + 3, 11, 20, 20);
-    } catch {
-      logo = null;
+      doc.addImage(logo.data, 'PNG', M + 2, 21 - 11 / logo.ratio, 22, 22 / logo.ratio, 'logo-annour', 'FAST');
     }
 
     const xTitre = logo ? M + 32 : M;
     doc.setTextColor(255, 255, 255);
     police('semibold');
-    doc.setFontSize(7.5);
-    doc.setCharSpace(0.6);
-    doc.text(t('SÉMINAIRE ISLAMIQUE ET MANAGÉRIAL'), xTitre, 15);
+    doc.setFontSize(6);
+    doc.setCharSpace(0.2);
+    // Nom officiel sur deux lignes au plus, au-dessus de « AN-NOUR 8.0 »
+    const nomOfficiel = (doc.splitTextToSize(t(EDITION.nomOfficiel.toUpperCase()), 98) as string[]).slice(0, 2);
+    doc.text(nomOfficiel, xTitre, nomOfficiel.length > 1 ? 11.5 : 15, { lineHeightFactor: 1.35 });
     doc.setCharSpace(0);
     police('extrabold');
     doc.setFontSize(22);
@@ -124,8 +130,7 @@ const PDFGenerator = {
     doc.setTextColor(255, 255, 255);
     police('normal');
     doc.setFontSize(8);
-    const theme = doc.splitTextToSize(t(`« ${EDITION.theme} »`), 92)[0];
-    doc.text(theme, xTitre, 32);
+    doc.text(ajuste(`« ${EDITION.theme} »`, 92, 2, 8, 6.5).lignes, xTitre, 31, { lineHeightFactor: 1.3 });
 
     police('bold');
     doc.setFontSize(11);
@@ -167,12 +172,17 @@ const PDFGenerator = {
     const prenom = (data.personalInfo.prenom || '').trim();
     const nom = (data.personalInfo.nom || '').trim().toUpperCase();
     police('normal');
-    doc.setFontSize(14);
     couleur(ENCRE);
     const largeurId = W - M - 34 - xId;
-    doc.text(doc.splitTextToSize(t(prenom), largeurId)[0] ?? '', xId, y + 26);
-    police('bold');
-    doc.text(doc.splitTextToSize(t(nom), largeurId)[0] ?? '', xId, y + 32.5);
+    // Prénom puis nom : 13,5 mm de haut au total, deux lignes au plus chacun
+    let yNom = y + 23;
+    for (const [texte, style] of [[prenom, 'normal'], [nom, 'bold']] as const) {
+      police(style);
+      const { lignes, corps } = ajuste(texte, largeurId, 1, 14, 11);
+      const bloc = lignes[0]?.endsWith('…') ? ajuste(texte, largeurId, 2, 9.5, 7.5) : { lignes, corps };
+      doc.text(bloc.lignes, xId, yNom, { lineHeightFactor: 1.15 });
+      yNom += bloc.lignes.length > 1 ? bloc.corps * 0.353 * 2.4 : 6.5;
+    }
 
     const paiement = paiementRecu(data.paymentStatus);
     const ton = TONS[paiement.ton];
@@ -191,17 +201,9 @@ const PDFGenerator = {
     doc.setLineWidth(0.4);
     remplir(FOND);
     doc.roundedRect(xPhoto, y, 30, 38, 2.5, 2.5, 'FD');
-    let photoOk = false;
-    if (data.photoUrl) {
-      try {
-        const photo = await chargerImage(data.photoUrl);
-        doc.addImage(photo, 'JPEG', xPhoto + 0.8, y + 0.8, 28.4, 36.4);
-        photoOk = true;
-      } catch {
-        photoOk = false;
-      }
-    }
-    if (!photoOk) {
+    if (photo) {
+      photoCouverture(doc, photo, 'photo', xPhoto + 0.8, y + 0.8, 28.4, 36.4, 2);
+    } else {
       police('normal');
       doc.setFontSize(7);
       couleur(GRIS);
@@ -241,9 +243,10 @@ const PDFGenerator = {
       couleur(GRIS);
       doc.text(t(c.libelle), x, yc);
       police('semibold');
-      doc.setFontSize(10);
       couleur(ENCRE);
-      doc.text(doc.splitTextToSize(t(c.valeur), colonne - 2)[0] ?? '', x, yc + 5);
+      const { lignes } = ajuste(c.valeur, colonne - 2, 1, 10, 7.5);
+      const serre = lignes[0]?.endsWith('…') ? ajuste(c.valeur, colonne - 2, 2, 7.5, 6.5).lignes : lignes;
+      doc.text(serre, x, serre.length > 1 ? yc + 3.4 : yc + 5, { lineHeightFactor: 1.15 });
       doc.setDrawColor(229, 231, 235);
       doc.setLineWidth(0.2);
       doc.line(x, yc + 7.5, x + colonne, yc + 7.5);
@@ -268,9 +271,8 @@ const PDFGenerator = {
       couleur(GRIS);
       doc.text(t(c.titre.toUpperCase()), x + 4.5, y + 10.5);
       police('bold');
-      doc.setFontSize(8.5);
       couleur(ENCRE);
-      doc.text(doc.splitTextToSize(t(c.texte), lCarte - 7).slice(0, 2), x + 4.5, y + 15.5);
+      doc.text(ajuste(c.texte, lCarte - 7, 2, 8.5, 6.5).lignes, x + 4.5, y + 15.5);
     });
     police('normal');
     doc.setFontSize(8.5);
@@ -278,7 +280,7 @@ const PDFGenerator = {
     police('bold');
     doc.text(t('À apporter :'), M, y + 31);
     police('normal');
-    doc.text(doc.splitTextToSize(t(A_APPORTER), W - 2 * M - 22)[0], M + 21, y + 31);
+    doc.text(ajuste(A_APPORTER, W - 2 * M - 22, 1, 8.5, 7).lignes, M + 21, y + 31);
 
     y += 42;
     titreSection('Comment utiliser ce reçu', y);
@@ -302,7 +304,7 @@ const PDFGenerator = {
     // Filigrane du logo
     if (logo) {
       doc.setGState(new GState({ opacity: 0.05 }));
-      doc.addImage(logo, 'PNG', W - M - 70, H - 100, 70, 70);
+      doc.addImage(logo.data, 'PNG', W - M - 70, H - 65, 70, 70 / logo.ratio, 'logo-annour', 'FAST');
       doc.setGState(new GState({ opacity: 1 }));
     }
 
@@ -317,13 +319,13 @@ const PDFGenerator = {
     doc.text(t(`Séminaire An-Nour ${EDITION.version}`), M, yPied + 5);
     police('normal');
     couleur(GRIS);
-    doc.text(t(' · AEEMCI · annour.ci'), M + doc.getTextWidth(t(`Séminaire An-Nour ${EDITION.version}`)) + 0.5, yPied + 5);
+    doc.text(t(` · AEEMCI · ${EDITION.site}`), M + doc.getTextWidth(t(`Séminaire An-Nour ${EDITION.version}`)) + 0.5, yPied + 5);
     doc.setFontSize(7);
-    doc.text(t('Ce reçu ne contient aucune donnée de santé. Authenticité vérifiable par le QR code.'), M, yPied + 9.5);
+    doc.text(t('Ce reçu ne contient aucune donnée de santé. QR code : matricule du séminariste.'), M, yPied + 9.5);
     doc.text('Contacts', W - M, yPied + 5, { align: 'right' });
     police('bold');
     couleur(ENCRE);
-    doc.text(EDITION.contacts, W - M, yPied + 9.5, { align: 'right' });
+    doc.text(EDITION.telAccueil, W - M, yPied + 9.5, { align: 'right' });
 
     doc.save(nomFichierRecu(matricule));
   },

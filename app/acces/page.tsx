@@ -222,7 +222,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
 
   return (
     <Card>
-      <CardContent className="pt-6">
+      <CardContent>
         <FilterBar
           search={recherche}
           onSearchChange={chercher}

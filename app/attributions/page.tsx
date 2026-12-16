@@ -122,7 +122,7 @@ export default function EvaluationsPage() {
     { id: "niveau", header: "Niveau", cell: niveauBadge, sortValue: (l) => l.niveau },
     { id: "entree", header: "Entrée", cell: entree, sortValue: (l) => l.test_entree, align: "right" },
     { id: "coran", header: "Coran", cell: (l) => l.coran_niveau ?? <span className="text-muted-foreground">—</span>,
-      sortValue: (l) => (l.coran_niveau ? NIVEAUX_CORAN.indexOf(l.coran_niveau as never) : null), hideBelow: "md" },
+      sortValue: (l) => (l.coran_niveau ? NIVEAUX_CORAN.indexOf(l.coran_niveau as never) : null), hideBelow: "lg" },
     {
       id: "conduite", header: "Conduite", sortValue: (l) => l.conduite.note, align: "right",
       cell: (l) => (
@@ -181,9 +181,9 @@ export default function EvaluationsPage() {
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">
                 <CardTitle>
-                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <span className="flex items-center gap-2 text-base">
                     <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Effectifs par niveau
-                  </h2>
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
@@ -202,9 +202,9 @@ export default function EvaluationsPage() {
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">
                 <CardTitle>
-                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <span className="flex items-center gap-2 text-base">
                     <ListOrdered className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Barème du test d&apos;entrée
-                  </h2>
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
@@ -225,9 +225,9 @@ export default function EvaluationsPage() {
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">
                 <CardTitle>
-                  <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <span className="flex items-center gap-2 text-base">
                     <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Orientation Coran
-                  </h2>
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="px-4">
@@ -301,7 +301,7 @@ export default function EvaluationsPage() {
                   </div>
                   {niveauBadge(l)}
                 </div>
-                <dl className="grid grid-cols-4 gap-2 text-center text-sm">
+                <dl className="grid grid-cols-2 gap-2 text-center text-sm min-[480px]:grid-cols-4">
                   {([["Entrée", entree(l)], ["Coran", l.coran_niveau ?? "—"], ["Conduite", formatNote(l.conduite.note)],
                     ["Sortie", formatNote(l.test_sortie)]] as const).map(([t, v]) => (
                     <div key={t} className="rounded-md bg-muted/60 p-1.5">

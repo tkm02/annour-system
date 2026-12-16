@@ -29,7 +29,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { echeancePaiement } from "@/lib/expiration-inscriptions"
 import { ESPECES, MODES_PAIEMENT, MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatMontant } from "@/lib/format"
 import { methodePaiement } from "@/lib/paiement-wave"
 import { isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status"
 import { countLabel } from "@/lib/table"
@@ -139,14 +139,16 @@ function DecisionPanel({ detail, onDone }: { detail: PaymentDetail; onDone: () =
             </AlertDialogTitle>
             <AlertDialogDescription>
               {decision === "verifie"
-                ? `Inscription ${detail.matricule}, ${payload.transaction_id ? `${mode}, transaction ${payload.transaction_id}` : "règlement en espèces"}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
-                : `Inscription ${detail.matricule}. Le rejet sera tracé avec votre motif.`}
+                ? `${detail.nom_prenoms} (${detail.matricule}), ${formatMontant(detail.montant)}, ${payload.transaction_id ? `${mode}, transaction ${payload.transaction_id}` : "règlement en espèces"}. Cette action est irréversible : elle crée l'entrée financière de l'inscription.`
+                : `${detail.nom_prenoms} (${detail.matricule}), ${formatMontant(detail.montant)}. Le rejet sera tracé avec votre motif.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); submit() }} disabled={saving}>
-              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />} Confirmer
+            <AlertDialogAction variant={decision === "verifie" ? "default" : "destructive"}
+              onClick={(e) => { e.preventDefault(); submit() }} disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}
+              {decision === "verifie" ? "Valider le paiement" : "Rejeter le paiement"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -186,9 +188,9 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
 
   return (
     <Dialog open={!!matricule} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Paiement — {matricule}</DialogTitle>
+          <DialogTitle>{detail ? `Paiement — ${detail.nom_prenoms}` : `Paiement — ${matricule}`}</DialogTitle>
           <DialogDescription>État du paiement et historique des vérifications (la plus récente en premier).</DialogDescription>
         </DialogHeader>
         {error ? (
@@ -198,6 +200,8 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
         ) : (
           <div className="space-y-4">
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-muted-foreground">Matricule</dt><dd className="font-mono">{detail.matricule}</dd></div>
+              <div><dt className="text-muted-foreground">Frais d&apos;inscription</dt><dd className="font-semibold tabular-nums">{formatMontant(detail.montant)}</dd></div>
               <div><dt className="text-muted-foreground">Statut</dt><dd><PaymentStatusBadge status={detail.statut} /></dd></div>
               <div><dt className="text-muted-foreground">Transaction</dt><dd className="font-mono">{detail.transaction_id ?? "—"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-muted-foreground">Dernier message</dt><dd>{detail.message ?? "—"}</dd></div>
@@ -250,6 +254,8 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
 }
 
 export default function PaymentsManager() {
+  const { user } = useAuth()
+  const canDecide = canWriteFinance(user?.role)
   const [statut, setStatut] = useState("a_traiter")
   const [search, setSearch] = useState("")
   const [appliedSearch, setAppliedSearch] = useState("")
@@ -284,13 +290,16 @@ export default function PaymentsManager() {
     load()
   }, [load])
 
-  const openButton = (item: PaiementListItem) => (
-    <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(item.matricule)}
-      aria-label={`Traiter le paiement de ${item.matricule} (${paymentStatusInfo(item.payment_status).label})`}>
-      <Eye className="h-4 w-4" aria-hidden="true" />
-      {isPaymentVerified(item.payment_status) ? "Voir" : "Traiter"}
-    </Button>
-  )
+  // « Traiter » seulement si une décision est possible (rôle et statut) ; sinon « Voir »
+  const openButton = (item: PaiementListItem) => {
+    const libelle = canDecide && !isPaymentVerified(item.payment_status) && item.payment_status !== "rembourse" ? "Traiter" : "Voir"
+    return (
+      <Button size="sm" variant="outline" className="gap-1" onClick={() => setSelected(item.matricule)}
+        aria-label={`${libelle} le paiement de ${item.nom} ${item.prenom} (${paymentStatusInfo(item.payment_status).label})`}>
+        <Eye className="h-4 w-4" aria-hidden="true" />{libelle}
+      </Button>
+    )
+  }
 
   const statusCell = (item: PaiementListItem) => {
     const echeance = echeancePaiement(item.paiement_limite_at)
@@ -312,8 +321,8 @@ export default function PaymentsManager() {
   const columns: Column<PaiementListItem>[] = [
     { id: "matricule", header: "Matricule", cell: (item) => <span className="font-mono text-xs">{item.matricule}</span> },
     { id: "nom", header: "Nom et prénoms", cell: (item) => <span className="font-medium">{item.nom} {item.prenom}</span> },
-    { id: "dortoir", header: "Dortoir", cell: (item) => item.dortoir_name ?? item.dortoir_code, hideBelow: "md" },
-    { id: "methode", header: "Méthode", cell: (item) => methodePaiement(item.payment_method), hideBelow: "md" },
+    { id: "dortoir", header: "Dortoir", cell: (item) => item.dortoir_name ?? item.dortoir_code, hideBelow: "lg" },
+    { id: "methode", header: "Méthode", cell: (item) => methodePaiement(item.payment_method), hideBelow: "lg" },
     { id: "transaction", header: "Transaction", cell: (item) => <span className="font-mono text-xs">{item.transaction_id ?? "—"}</span>, hideBelow: "lg" },
     { id: "statut", header: "Statut", cell: statusCell },
     { id: "inscription", header: "Inscription", cell: (item) => <span className="whitespace-nowrap">{formatDate(item.registration_date)}</span>, hideBelow: "lg" },

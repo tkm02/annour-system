@@ -111,7 +111,7 @@ function EnTeteColonne({ label, colonne, tri, onTri, filtre, className }: {
           className={cn("-ml-2 inline-flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-left hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary",
             sort !== "none" && "text-foreground")}>
           {label}
-          <Icone className={cn("h-3.5 w-3.5 shrink-0", sort === "none" && "opacity-40")} aria-hidden="true" />
+          <Icone className={cn("h-3.5 w-3.5 shrink-0", sort === "none" && "text-muted-foreground")} aria-hidden="true" />
           <span className="sr-only">
             {sort === "ascending" ? " : trier en ordre décroissant" : sort === "descending" ? " : revenir à l'ordre par défaut" : " : trier"}
           </span>
@@ -299,9 +299,9 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
               value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
-        {/* Mobile : tri et filtres repliables (sur écran large, ils sont dans les en-têtes du tableau) */}
-        <div className="flex items-end gap-2 md:hidden">
-          <div className="min-w-0 flex-1 space-y-1.5">
+        {/* Sous 1536 px : tri et filtres repliables (au-delà, toutes les colonnes sont affichées avec les leurs) */}
+        <div className="flex flex-wrap items-end gap-2 2xl:hidden">
+          <div className="min-w-40 flex-1 space-y-1.5 md:w-56 md:flex-none">
             <Label htmlFor="co-tri" className="text-xs text-muted-foreground">Trier par</Label>
             <Select value={triCourant.colonne} onValueChange={(c) => choisirTri(c as ColonneTri, triCourant.sens)}>
               <SelectTrigger id="co-tri" className="w-full"><SelectValue /></SelectTrigger>
@@ -322,7 +322,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
           </Button>
         </div>
       </div>
-      <div id="co-filtres" className={cn("grid-cols-1 gap-3 sm:grid-cols-2 md:hidden", filtersOpen ? "grid" : "hidden")}>
+      <div id="co-filtres" className={cn("grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 2xl:hidden", filtersOpen ? "grid" : "hidden")}>
         {(Object.keys(filtresColonnes) as ChampFiltre[]).map((champ) => (
           <FilterSelect key={champ} id={`co-f-${champ}`} {...filtresColonnes[champ]} />
         ))}
@@ -368,7 +368,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
       </div>
 
       {data && pageValidable && (
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 xl:hidden">
           <Checkbox id="co-page-mobile" checked={etatPage} onCheckedChange={(c) => cocherPage(c === true)} />
           <Label htmlFor="co-page-mobile" className="text-sm font-normal">Sélectionner les fiches soumises de cette page</Label>
         </div>
@@ -398,10 +398,10 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
         <LoadingState label="Chargement des fiches…" />
       ) : (
         <div aria-busy={loading}>
-          {/* Mobile : cartes empilées */}
-          <div className="md:hidden">
+          {/* Sous 1280 px : cartes (deux colonnes sur tablette), le tableau n'y tient pas sans couper les noms */}
+          <div className="xl:hidden">
             {rows.length === 0 ? vide : (
-              <ul className="space-y-3">
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                 {rows.map((p) => {
                   const validable = validableSansOuvrir(p.statut_fiche)
                   return (
@@ -415,7 +415,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                           className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary">
                           <CoPhoto url={p.photo_url} sexe={p.sexe} name={`${p.nom} ${p.prenoms}`} inList className="h-16 w-[51px]" />
                           <span className="min-w-0 flex-1 space-y-1">
-                            <span className="block truncate font-medium"><span className="sr-only">Ouvrir la fiche : </span>{p.nom} {p.prenoms}</span>
+                            <span className="block break-words font-medium"><span className="sr-only">Ouvrir la fiche : </span>{p.nom} {p.prenoms}</span>
                             <span className="block truncate text-sm text-muted-foreground">{p.commission} · {qualiteLabel(p.qualite)}</span>
                             <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               <StatutBadge statut={p.statut_fiche} /> {typeLabel(p.type)}
@@ -436,9 +436,10 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
           </div>
           {/* Écran large : tableau, en-têtes conservés même sans résultat pour changer de filtre. Largeurs fixes
               (table-fixed) : les colonnes ne bougent plus d'une page, d'un tri ou d'un filtre à l'autre ; un texte
-              long passe à la ligne dans sa colonne. */}
-          <div className="hidden overflow-x-auto md:block">
-            <Table className="min-w-[62rem] table-fixed">
+              long passe à la ligne dans sa colonne. Le nom garde au moins 14 rem : sous 1536 px la qualité passe sous la
+              commission et le type sous le statut ; le téléphone n'apparaît que sur très grand écran. */}
+          <div className="hidden overflow-x-auto xl:block">
+            <Table className="min-w-[54rem] table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">
@@ -452,10 +453,10 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                   <EnTeteColonne label="Commission" colonne="commission" tri={tri} onTri={trierPar} filtre={filtresColonnes.commission}
                     className="w-[10.5rem]" />
                   <EnTeteColonne label="Qualité" colonne="qualite" tri={tri} onTri={trierPar} filtre={filtresColonnes.qualite}
-                    className="w-36" />
-                  <TableHead className="hidden w-36 2xl:table-cell">Téléphone</TableHead>
+                    className="hidden w-36 2xl:table-cell" />
+                  <TableHead className="hidden w-36 min-[1800px]:table-cell">Téléphone</TableHead>
                   <EnTeteColonne label="Ancien / nouveau" colonne="type" tri={tri} onTri={trierPar} filtre={filtresColonnes.type}
-                    className="w-36" />
+                    className="hidden w-40 2xl:table-cell" />
                   <EnTeteColonne label="Statut" colonne="statut" tri={tri} onTri={trierPar} filtre={filtresColonnes.statut}
                     className="w-[8.5rem]" />
                   <TableHead className="w-[12.5rem]"><span className="sr-only">Actions</span></TableHead>
@@ -476,11 +477,17 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                     </TableCell>
                     <TableCell><CoPhoto url={p.photo_url} sexe={p.sexe} name={`${p.nom} ${p.prenoms}`} inList /></TableCell>
                     <TableCell className="break-words font-medium">{p.nom} {p.prenoms}</TableCell>
-                    <TableCell className="break-words">{p.commission}</TableCell>
-                    <TableCell className="break-words">{qualiteLabel(p.qualite)}</TableCell>
-                    <TableCell className="hidden break-words 2xl:table-cell">{p.telephone ?? "—"}</TableCell>
-                    <TableCell>{typeLabel(p.type)}</TableCell>
-                    <TableCell><StatutBadge statut={p.statut_fiche} /></TableCell>
+                    <TableCell className="break-words">
+                      {p.commission}
+                      <span className="block text-xs text-muted-foreground 2xl:hidden">{qualiteLabel(p.qualite)}</span>
+                    </TableCell>
+                    <TableCell className="hidden break-words 2xl:table-cell">{qualiteLabel(p.qualite)}</TableCell>
+                    <TableCell className="hidden break-words min-[1800px]:table-cell">{p.telephone ?? "—"}</TableCell>
+                    <TableCell className="hidden 2xl:table-cell">{typeLabel(p.type)}</TableCell>
+                    <TableCell>
+                      <StatutBadge statut={p.statut_fiche} />
+                      <span className="mt-1 block text-xs text-muted-foreground 2xl:hidden">{typeLabel(p.type)}</span>
+                    </TableCell>
                     <TableCell className="px-2 text-right">
                       <div className="flex justify-end gap-2">
                         {validableSansOuvrir(p.statut_fiche) && (

@@ -108,7 +108,7 @@ export function DataTable<T>({
   }
 
   if (error) return <ErrorState message={error} onRetry={onRetry} />
-  if (loading) return <ListSkeleton />
+  if (loading) return <div className="rounded-lg border border-border bg-card px-4 py-1"><ListSkeleton /></div>
   if (rows.length === 0) return <>{empty}</>
 
   return (
@@ -166,7 +166,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => toggleSort(column.id)}
                         className={cn(
-                          "-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 hover:text-foreground",
+                          "-mx-1 inline-flex min-h-6 items-center gap-1 rounded px-1 py-0.5 hover:text-foreground",
                           active && "text-foreground"
                         )}
                       >
@@ -174,7 +174,7 @@ export function DataTable<T>({
                         {active ? (
                           sort.direction === "asc" ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                         ) : (
-                          <ArrowUpDown className="h-3.5 w-3.5 opacity-50" aria-hidden="true" />
+                          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
                       </button>
                     ) : (

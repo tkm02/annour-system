@@ -1,6 +1,7 @@
 // Génération des PDF de badges et de diplômes dans le navigateur : polices, fonds neutres (public/documents/fonds),
-// photos, puis dessin et téléchargement. Les textes de l'édition viennent de lib/edition.ts.
-import { EDITION, SITE_PUBLIC } from "../edition"
+// photos, puis dessin et téléchargement. Les textes de l'édition viennent des paramètres de l'édition (lib/edition.ts).
+import { EDITION } from "../edition"
+import { parametresPrets } from "../parametres-edition"
 import { fondsNecessaires, planchesBadges, type FondsBadges, type TextesBadge } from "./badges"
 import { diplomesPDF, type TextesDiplome } from "./diplomes"
 import type { BadgeDonnees, DiplomeDonnees } from "./donnees"
@@ -10,12 +11,13 @@ import { chargerPolices } from "./polices"
 const FONDS = "/documents/fonds/"
 
 export const textesBadge = (): TextesBadge => ({
+  nomOfficiel: EDITION.nomOfficiel,
   version: EDITION.version, annee: EDITION.annee, dates: EDITION.dates, ville: EDITION.ville,
-  telAccueil: EDITION.telAccueil, site: SITE_PUBLIC,
+  telAccueil: EDITION.telAccueil, site: EDITION.site,
 })
 
 export const textesDiplome = (): TextesDiplome => ({
-  version: EDITION.version, organisation: EDITION.organisation, theme: EDITION.theme,
+  nomOfficiel: EDITION.nomOfficiel, version: EDITION.version, organisation: EDITION.organisation, theme: EDITION.theme,
   themeSousTitre: EDITION.themeSousTitre, ville: EDITION.ville, dateCloture: EDITION.dateCloture,
   signataireNom: EDITION.signataireNom, signataireTitre: EDITION.signataireTitre,
 })
@@ -35,6 +37,7 @@ export async function genererBadges(
 ): Promise<ResultatBadges> {
   const { etape } = options
   etape?.({ libelle: "Chargement des polices et des fonds" })
+  await parametresPrets()
   const [polices, fonds, avatars] = await Promise.all([chargerPolices(), chargerFondsBadges(liste), chargerAvatars()])
   const { photos, illisibles } = await chargerPhotos(liste, (faits, total) => etape?.({ libelle: "Chargement des photos", faits, total }))
   etape?.({ libelle: "Mise en page du PDF" })
@@ -62,6 +65,7 @@ export async function genererDiplomes(
   liste: readonly DiplomeDonnees[], options: { signature?: string | null; etape?: (e: Etape) => void } = {},
 ): Promise<ResultatDiplomesNavigateur> {
   options.etape?.({ libelle: "Chargement des polices et des fonds" })
+  await parametresPrets()
   const profils = [...new Set(liste.map((d) => d.profil))]
   const [polices, ...images] = await Promise.all([
     chargerPolices(),

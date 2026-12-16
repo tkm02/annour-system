@@ -119,3 +119,30 @@ export function chargerAvatars(): Promise<AvatarsCharges> {
   })()
   return avatarsEnCache
 }
+
+/** Logo prêt pour jsPDF : image et ratio réel (largeur / hauteur), à respecter au dessin. */
+export type LogoCharge = { data: string; ratio: number }
+
+/** Logo réduit (PNG transparent, `largeurPx` de large) ; null s'il ne peut pas être chargé. */
+export function logoEnPng(url: string, largeurPx = 480): Promise<LogoCharge | null> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => {
+      try {
+        if (!image.naturalWidth || !image.naturalHeight) return resolve(null)
+        const ratio = image.naturalWidth / image.naturalHeight
+        const canvas = document.createElement("canvas")
+        canvas.width = largeurPx
+        canvas.height = Math.round(largeurPx / ratio)
+        const ctx = canvas.getContext("2d")
+        if (!ctx) return resolve(null)
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+        resolve({ data: canvas.toDataURL("image/png"), ratio })
+      } catch {
+        resolve(null)
+      }
+    }
+    image.onerror = () => resolve(null)
+    image.src = url
+  })
+}

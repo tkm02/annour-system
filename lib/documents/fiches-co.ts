@@ -9,7 +9,7 @@ import type { ParticipationCOListe } from "../api"
 import { sansAccents } from "../edition"
 import { silhouetteFor, type Silhouette } from "../silhouettes"
 import { GRIS, melange, photoCouverture, police, silhouette } from "./dessin"
-import { chargerAvatars, chargerPhotos, type TaillePhoto } from "./images"
+import { chargerAvatars, chargerPhotos, logoEnPng, type TaillePhoto } from "./images"
 import { chargerPolices, enregistrerPolices, type PolicesChargees } from "./polices"
 
 /** Champs d'une fiche utilisés par le PDF. */
@@ -456,30 +456,6 @@ export function fichesCoPDF(
 // ---------------------------------------------------------------------------
 // Navigateur : chargement des ressources
 // ---------------------------------------------------------------------------
-
-/** Logo réduit (PNG transparent, `largeurPx` de large) ; null s'il ne peut pas être chargé. */
-function logoEnPng(url: string, largeurPx = 480): Promise<{ data: string; ratio: number } | null> {
-  return new Promise((resolve) => {
-    const image = new Image()
-    image.onload = () => {
-      try {
-        if (!image.naturalWidth || !image.naturalHeight) return resolve(null)
-        const ratio = image.naturalWidth / image.naturalHeight
-        const canvas = document.createElement("canvas")
-        canvas.width = largeurPx
-        canvas.height = Math.round(largeurPx / ratio)
-        const ctx = canvas.getContext("2d")
-        if (!ctx) return resolve(null)
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-        resolve({ data: canvas.toDataURL("image/png"), ratio })
-      } catch {
-        resolve(null)
-      }
-    }
-    image.onerror = () => resolve(null)
-    image.src = url
-  })
-}
 
 /**
  * Polices, logo, avatars et photos (vignettes) nécessaires au PDF. Une photo illisible donne l'avatar ou la

@@ -298,7 +298,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
             ) : (
               <>
                 <DetailView avecHistorique={superAdmin} detail={detail} onSupprimerEmail={superAdmin ? () => setPending("supprimer-email") : undefined} />
-                <div className="sticky bottom-0 -mx-6 -mb-6 space-y-2 border-t bg-background px-6 py-4 sm:static sm:m-0 sm:p-0 sm:pt-4">
+                <div className="sticky -bottom-4 -mx-4 -mb-4 space-y-2 border-t bg-background px-4 py-4 sm:static sm:m-0 sm:p-0 sm:pt-4">
                   {aVerifier && (
                     <p id="co-valider-aide" className="text-sm text-muted-foreground sm:text-right">Traitez d&apos;abord le cas à vérifier.</p>
                   )}
