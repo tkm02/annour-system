@@ -13,7 +13,7 @@ export default function EcranMessage({ surtitre, titre, children, actions, alert
 }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center shadow-xs sm:p-8" role={alerte ? "alert" : undefined}>
+      <div className="w-full max-w-md rounded-[18px] bg-card p-6 text-center shadow-soft sm:p-8" role={alerte ? "alert" : undefined}>
         <Image src={logoAnnour} alt="An-Nour" sizes="140px" priority
           className="mx-auto h-auto w-[140px] dark:rounded-lg dark:bg-white dark:p-2" />
         <div className="mx-auto mb-5 mt-4 h-1 w-12 rounded-full bg-brand" aria-hidden="true" />

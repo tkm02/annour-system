@@ -305,7 +305,7 @@ export default function EntreesPage() {
         renderCard={(t) => (
           <button type="button" onClick={() => setSelected(t.reference)}
             aria-label={`Voir le détail de l'entrée ${t.reference}`}
-            className="flex w-full items-start justify-between gap-3 rounded-lg border border-border bg-card p-3 text-left hover:bg-muted/50">
+            className="flex w-full items-start justify-between gap-3 rounded-[18px] bg-card shadow-soft p-3 text-left hover:bg-muted/50">
             <span className="min-w-0">
               <span className="block text-sm font-medium">{libelle(t)}</span>
               <span className="block text-xs text-muted-foreground">

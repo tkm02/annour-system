@@ -50,6 +50,9 @@ const VALEURS = {
   signataireTitre: "Le Président du Sous-comité de Bingerville",
   /** Téléphones de l'organisation : verso des badges (ligne de 84 mm au plus) et pied des reçus */
   telAccueil: texteTelephones(["0142080537", "0574416529", "0787944973"]),
+  /** Mention sous « An-Nour » dans la barre du haut du back-office (guide de refonte § 4 ; modifiable dans les
+   *  Paramètres de l'édition une fois le champ ajouté à l'API) */
+  mentionBackoffice: "Séminaire & Formation",
   /** Adresse du site public imprimée sur les badges et les reçus */
   site: "annour.ci",
 }

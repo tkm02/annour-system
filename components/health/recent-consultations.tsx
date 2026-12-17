@@ -38,7 +38,7 @@ export default function RecentConsultations() {
         <CardTitle className="text-base">Consultations récentes</CardTitle>
         <CardDescription>Les 5 consultations les plus récentes</CardDescription>
         <CardAction>
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="font-semibold text-primary hover:text-primary">
             <Link href="/sante/consultations">Tout voir <ArrowRight aria-hidden="true" /></Link>
           </Button>
         </CardAction>

@@ -66,7 +66,7 @@ export function FilterBar({
           {activeFilters.map((filter) => (
             <span
               key={filter.label}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-card py-0.5 pl-2.5 pr-1 text-xs font-medium text-foreground"
+              className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs font-medium text-foreground"
             >
               {filter.label}
               <button

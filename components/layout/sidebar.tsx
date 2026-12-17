@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/auth-context";
 import { activeHref, groupBySection } from "@/lib/nav-ui";
-import { homeFor, navigationFor, type IconName, type NavItem } from "@/lib/navigation";
+import { navigationFor, type IconName, type NavItem } from "@/lib/navigation";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
@@ -13,6 +13,8 @@ import {
   Award,
   BadgeCheck,
   BarChart3,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   ClipboardList,
   FileText,
@@ -22,8 +24,6 @@ import {
   KeyRound,
   LayoutDashboard,
   MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   Stethoscope,
   Store,
@@ -34,9 +34,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import logoAnnour from "@/public/ANNOUR.png";
 import { usePathname } from "next/navigation";
 
 export const NAV_ICONS: Record<IconName, LucideIcon> = {
@@ -86,15 +84,24 @@ function NavLink({ item, isActive, collapsed, onNavigate }: {
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex h-9 items-center gap-3 rounded-md text-sm transition-colors",
+        "flex h-[42px] items-center gap-3 rounded-xl text-[13.5px] transition-colors",
         collapsed ? "justify-center px-0" : "px-3",
         isActive
-          ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-brand"
-          : "font-medium text-sidebar-foreground hover:bg-muted hover:text-foreground"
+          ? "bg-nav-active font-bold text-nav-active-foreground"
+          : "font-medium text-sidebar-foreground hover:bg-primary/[0.06] hover:text-foreground"
       )}
     >
-      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span className={cn(collapsed && "sr-only")}>{item.name}</span>
+      {/* Entrée active : icône légèrement remplie (pas de variante pleine dans lucide, décision du 2026-12-17) */}
+      <Icon
+        className="h-[19px] w-[19px] shrink-0"
+        strokeWidth={isActive ? 2 : 1.8}
+        fill={isActive ? "currentColor" : "none"}
+        fillOpacity={isActive ? 0.18 : undefined}
+        aria-hidden="true"
+      />
+      <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{item.name}</span>
+      {/* Repère de marque de l'entrée active (décor : aria-current porte l'information) */}
+      {isActive && !collapsed && <span className="size-2 shrink-0 rounded-full bg-brand" aria-hidden="true" />}
     </Link>
   );
   if (!collapsed) return link;
@@ -125,13 +132,12 @@ function SidebarBody({ collapsed, onNavigate }: { collapsed: boolean; onNavigate
   }, [active]);
 
   return (
-    <nav ref={nav} className="flex-1 overflow-y-auto px-3 py-2" aria-label="Navigation principale">
+    <nav ref={nav} className="flex-1 overflow-y-auto px-3 pt-1.5 pb-2" aria-label="Navigation principale">
       {sections.map((section, index) => (
-        <div key={section.title} className={cn(index > 0 && "mt-4")}>
-          {collapsed ? (
-            index > 0 && <div className="mx-2 mb-3 border-t border-sidebar-border" aria-hidden="true" />
-          ) : (
-            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+        <div key={section.title} className={cn(index > 0 && (collapsed ? "mt-5" : "mt-4"))}>
+          {/* Titres sur le fond de la coque : --muted-foreground (6,85:1), --subtle-foreground n'y suffit pas */}
+          {!collapsed && (
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
               {section.title}
             </p>
           )}
@@ -152,35 +158,10 @@ function RoleFooter({ collapsed }: { collapsed: boolean }) {
   const { user } = useAuth();
   if (!user || collapsed) return null;
   return (
-    <div className="rounded-md bg-muted px-3 py-2">
+    <div className="rounded-xl bg-card px-3 py-2 shadow-soft">
       <p className="text-xs text-muted-foreground">Connecté en tant que</p>
       <p className="text-sm font-semibold text-foreground">{roleLabel(user.role)}</p>
     </div>
-  );
-}
-
-function Brand({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
-  const { user } = useAuth();
-  return (
-    <Link
-      href={homeFor(user?.role)}
-      onClick={onNavigate}
-      className={cn("flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border", collapsed ? "justify-center px-2" : "px-5")}
-    >
-      <Image
-        src={logoAnnour}
-        alt={collapsed ? "An-Nour — accueil" : ""}
-        className={cn("w-auto object-contain dark:rounded-md dark:bg-white dark:p-0.5", collapsed ? "h-8" : "h-10")}
-        sizes="80px"
-        priority
-      />
-      {!collapsed && (
-        <span className="min-w-0 leading-tight">
-          <span className="block text-sm font-bold text-foreground">An-Nour</span>
-          <span className="block truncate text-xs text-muted-foreground">Back-office des comités</span>
-        </span>
-      )}
-    </Link>
   );
 }
 
@@ -192,25 +173,27 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, setM
       {/* Bureau (≥ 1024 px) : barre fixe, dépliée ou réduite aux icônes */}
       <aside
         className={cn(
-          "hidden lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200",
-          collapsed ? "lg:w-16" : "lg:w-64"
+          // Sous la barre du haut (72 px) ; le logo est dans la barre, aligné sur les entrées du menu
+          "hidden lg:fixed lg:top-[4.5rem] lg:bottom-0 lg:left-0 lg:z-30 lg:flex lg:flex-col bg-sidebar transition-[width] duration-200",
+          collapsed ? "lg:w-[5.25rem]" : "lg:w-[16.75rem]"
         )}
       >
-        <Brand collapsed={collapsed} />
         <SidebarBody collapsed={collapsed} />
-        <div className={cn("flex flex-col gap-2 border-t border-sidebar-border p-3")}>
-          <RoleFooter collapsed={collapsed} />
+        {/* Le rôle est affiché dans la barre du haut, sous le nom (bureau) */}
+        <div className="px-3 pt-2.5 pb-2">
           <button
             type="button"
             onClick={onToggleCollapsed}
             aria-label={collapsed ? "Déplier le menu" : "Réduire le menu"}
             aria-expanded={!collapsed}
             className={cn(
-              "flex h-9 items-center gap-3 rounded-md text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground",
+              "flex h-[34px] w-full items-center gap-2 rounded-[10px] text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-primary/[0.06] hover:text-foreground",
               collapsed ? "justify-center" : "px-3"
             )}
           >
-            {collapsed ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
+            {collapsed
+              ? <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              : <ChevronLeft className="h-4 w-4" aria-hidden="true" />}
             {!collapsed && <span>Réduire le menu</span>}
           </button>
         </div>
@@ -221,9 +204,9 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, setM
         <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 bg-sidebar p-0 sm:max-w-72 lg:hidden">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Navigation principale du back-office</SheetDescription>
-          <Brand collapsed={false} onNavigate={close} />
+          <div className="h-4 shrink-0" aria-hidden="true" />
           <SidebarBody collapsed={false} onNavigate={close} />
-          <div className="border-t border-sidebar-border p-3">
+          <div className="px-3 pt-2 pb-4">
             <RoleFooter collapsed={false} />
           </div>
         </SheetContent>

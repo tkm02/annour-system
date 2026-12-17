@@ -98,7 +98,7 @@ export default function ConsultationsTable() {
           />
         }
         renderCard={(c) => (
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="flex items-start justify-between gap-3 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{c.patient_nom_prenoms ?? "—"}</p>
               <p className="font-mono text-xs text-muted-foreground">{c.matricule}</p>

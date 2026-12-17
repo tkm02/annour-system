@@ -379,7 +379,7 @@ export default function PresencesPage() {
             : "Les séances créées par la commission scientifique apparaîtront ici."} />}
         renderCard={(s) => (
           <button type="button" onClick={() => setOuverte(s.id)}
-            className="w-full space-y-2 rounded-lg border border-border bg-card p-3 text-left">
+            className="w-full space-y-2 rounded-[18px] bg-card shadow-soft p-3 text-left">
             <div className="flex items-start justify-between gap-2">
               <p className="font-medium">{s.libelle}</p>
               <StatusBadge tone={s.statut === "ouverte" ? "success" : "neutral"} icon={null}>

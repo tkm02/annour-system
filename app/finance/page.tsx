@@ -117,7 +117,7 @@ function SoldeWaveCard() {
             <p className="text-xs text-muted-foreground">Lu le {formatDate(solde.consulte_at, true)}</p>
           </>
         )}
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm" variant="outline" className="h-auto min-h-8 whitespace-normal py-1.5 text-left">
           <Link href="/finance/wave">Comparaisons et paiements en ligne</Link>
         </Button>
       </CardContent>
@@ -154,7 +154,7 @@ export default function FinanceDashboardPage() {
         <div className="space-y-6">
           <StatGridSkeleton count={3} />
           <StatGridSkeleton count={4} />
-          <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
+          <div className="rounded-[18px] bg-card shadow-soft p-6"><ListSkeleton rows={4} /></div>
         </div>
       ) : (
         <div className="space-y-6">
@@ -208,7 +208,7 @@ export default function FinanceDashboardPage() {
                   getRowKey={(t) => t.reference}
                   empty={<EmptyState icon={Inbox} message="Aucune opération." />}
                   renderCard={(t) => (
-                    <div className="rounded-lg border border-border bg-card p-3">
+                    <div className="rounded-[18px] bg-card shadow-soft p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">{libelleComplet(t)}</p>

@@ -108,13 +108,13 @@ export function DataTable<T>({
   }
 
   if (error) return <ErrorState message={error} onRetry={onRetry} />
-  if (loading) return <div className="rounded-lg border border-border bg-card px-4 py-1"><ListSkeleton /></div>
+  if (loading) return <div className="rounded-[18px] bg-card shadow-soft px-4 py-1"><ListSkeleton /></div>
   if (rows.length === 0) return <>{empty}</>
 
   return (
     <div className={cn("space-y-3", className)}>
       {selection && bulkActions && selectedCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-accent px-3 py-2 text-sm" role="region" aria-label="Actions groupées">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm" role="region" aria-label="Actions groupées">
           <span className="font-medium text-accent-foreground">
             {selectedCount} sélectionné{selectedCount > 1 ? "s" : ""}
           </span>
@@ -132,11 +132,11 @@ export function DataTable<T>({
       )}
 
       {/* Vue tableau */}
-      <div className={cn("relative overflow-x-auto rounded-lg border border-border bg-card", renderCard && "hidden md:block")}>
+      <div className={cn("relative overflow-x-auto rounded-[18px] bg-card shadow-soft", renderCard && "hidden md:block")}>
         <table className="w-full caption-bottom text-sm">
           <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 z-[1] bg-muted/60">
-            <tr className="border-b border-border">
+          <thead className="sticky top-0 z-[1] bg-card">
+            <tr className="border-b border-shell">
               {selection && (
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <Checkbox
@@ -193,7 +193,7 @@ export function DataTable<T>({
                 <tr
                   key={key}
                   data-state={isSelected ? "selected" : undefined}
-                  className="border-b border-border transition-colors last:border-0 hover:bg-muted/50 data-[state=selected]:bg-accent/60"
+                  className="border-b border-shell transition-colors last:border-0 hover:bg-muted/50 data-[state=selected]:bg-accent/60"
                 >
                   {selection && (
                     <td className="w-10 px-3 py-2.5">

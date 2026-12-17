@@ -376,7 +376,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
 
       {nbSelection > 0 && (
         <div role="region" aria-label="Validation en lot"
-          className="sticky top-[4.5rem] z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-background p-3 shadow-sm">
+          className="sticky top-[7.75rem] z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-background p-3 shadow-sm md:top-[4.75rem]">
           <p className="text-sm" aria-live="polite">
             <span className="font-medium">{nbSelection} fiche{nbSelection > 1 ? "s" : ""} sélectionnée{nbSelection > 1 ? "s" : ""}</span>
             {lotTropGrand && <span className="block text-destructive">{LOT_MAX} fiches au plus par validation : retirez-en {nbSelection - LOT_MAX}.</span>}

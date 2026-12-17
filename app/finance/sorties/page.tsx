@@ -389,7 +389,7 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
           <EmptyState icon={Inbox} title={filtered ? "Aucun résultat" : "Aucune sortie"} message="Aucune sortie pour ces filtres." />
         }
         renderCard={(t) => (
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="rounded-[18px] bg-card shadow-soft p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t.libelle}</p>
@@ -486,7 +486,7 @@ function Corbeille({ onAudit, onRestored, refreshKey, canWrite }: {
         onRetry={load}
         empty={<EmptyState icon={Trash2} title="Corbeille vide" message="La corbeille est vide." />}
         renderCard={(t) => (
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="rounded-[18px] bg-card shadow-soft p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t.libelle}</p>
