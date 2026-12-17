@@ -21,7 +21,14 @@ export const CHAMPS = {
   signataire_nom: { libelle: "Nom du signataire", max: 60, aide: "Diplômes, certificats et bulletins." },
   signataire_titre: { libelle: "Titre du signataire", max: 80, aide: undefined },
   site: { libelle: "Adresse du site", max: 60, aide: "Sans https://, exemple : annour.ci" },
+  mention_backoffice: {
+    libelle: "Mention du back-office (facultatif)", max: 40,
+    aide: "Sous « An-Nour » dans la barre du haut. Vide : « Séminaire & Formation ».",
+  },
 } as const
+
+/** Champs que l'on peut laisser vides. */
+const FACULTATIFS: ReadonlySet<string> = new Set(["sous_theme", "mention_backoffice"])
 
 export type ChampTexte = keyof typeof CHAMPS
 export type Formulaire = Record<ChampTexte, string> & { telephones: string[] }
@@ -46,7 +53,7 @@ export function normaliserTelephone(saisie: string): string | null {
 export function verifier(f: Formulaire, annee: number): Erreurs {
   const erreurs: Erreurs = {}
   for (const cle of CLES) {
-    if (cle !== "sous_theme" && !f[cle].trim()) erreurs[cle] = "Ce champ est obligatoire."
+    if (!FACULTATIFS.has(cle) && !f[cle].trim()) erreurs[cle] = "Ce champ est obligatoire."
   }
   if (!erreurs.numero && !/^\d{1,2}(\.\d)?$/.test(f.numero.trim())) erreurs.numero = "Format attendu : 8.0"
   if (!erreurs.date_debut && !f.date_debut.startsWith(`${annee}-`)) erreurs.date_debut = `La date doit être en ${annee}.`
@@ -54,6 +61,7 @@ export function verifier(f: Formulaire, annee: number): Erreurs {
     erreurs.date_fin = "Le dernier jour doit suivre le premier."
   }
   if (!erreurs.site && /[/\s:]/.test(f.site.trim())) erreurs.site = "Adresse seule, sans https:// ni chemin."
+  if (/[<>]/.test(f.mention_backoffice)) erreurs.mention_backoffice = "Les caractères < et > ne sont pas acceptés."
   const numeros = f.telephones.map((t) => t.trim())
   if (numeros.every((t) => !t)) erreurs["telephones.0"] = "Au moins un numéro est obligatoire."
   numeros.forEach((t, i) => {
@@ -73,6 +81,7 @@ export function versSaisie(f: Formulaire, version: string | null): SaisieParamet
   return {
     ...textes,
     sous_theme: textes.sous_theme || null,
+    mention_backoffice: textes.mention_backoffice || null,
     telephones: f.telephones.map(normaliserTelephone).filter((t): t is string => t !== null),
     version,
   }

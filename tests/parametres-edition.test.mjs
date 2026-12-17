@@ -70,3 +70,18 @@ test("formulaire : saisies refusées", () => {
   for (const [modif, champ] of cas) assert.deepEqual(Object.keys(S.verifier({ ...base, ...modif }, 2026)), [champ], champ);
   assert.deepEqual(S.verifier({ ...base, sous_theme: "" }, 2026), {});
 });
+
+test("mention du back-office (partie 6) : facultative, appliquée à la barre, < et > refusés", () => {
+  const base = S.versFormulaire(PARAMETRES);   // API antérieure : champ absent → vide
+  assert.equal(base.mention_backoffice, "");
+  assert.deepEqual(S.verifier(base, 2026), {});
+  assert.equal(S.versSaisie(base, PARAMETRES.version).mention_backoffice, null);
+  const saisie = { ...base, mention_backoffice: "  Back-office des comités " };
+  assert.equal(S.versSaisie(saisie, PARAMETRES.version).mention_backoffice, "Back-office des comités");
+  assert.deepEqual(Object.keys(S.verifier({ ...base, mention_backoffice: "<b>" }, 2026)), ["mention_backoffice"]);
+  assert.equal(S.libelleChamp("mention_backoffice"), "Mention du back-office (facultatif)");
+  E.appliquerParametres({ ...PARAMETRES, mention_backoffice: "Back-office des comités" });
+  assert.equal(E.EDITION.mentionBackoffice, "Back-office des comités");
+  E.appliquerParametres({ ...PARAMETRES, mention_backoffice: null });   // valeur absente : dernière connue gardée
+  assert.equal(E.EDITION.mentionBackoffice, "Back-office des comités");
+});
