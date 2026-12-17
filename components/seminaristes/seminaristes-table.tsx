@@ -54,7 +54,7 @@ import {
   Seminariste,
   StaticMetadata,
 } from "@/lib/api";
-import { downloadBlob } from "@/lib/format";
+import { downloadBlob, formatNombre } from "@/lib/format";
 import { DELAI_PAIEMENT_JOURS, STATUT_EXPIREE } from "@/lib/expiration-inscriptions";
 import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
@@ -293,7 +293,7 @@ export default function SeminaristesTable({
     REINSCRIPTION_FILTRES.find(([code]) => code === filters.reinscription)?.[1] ?? filters.reinscription);
   addChip("dortoir", "Dortoir", filters.dortoir);
 
-  const fmt = (n: number) => n.toLocaleString("fr-FR");
+  const fmt = (n: number) => formatNombre(n);
   const count = loading || error
     ? undefined
     : countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes")

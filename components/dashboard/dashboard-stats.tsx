@@ -6,11 +6,12 @@ import { StatCard, StatGrid } from "@/components/common/stat-card"
 import type { EvolutionIndicateurs } from "@/lib/api"
 import { formatPercent, type DashboardStats as Stats } from "@/lib/dashboard-stats"
 import { ligneEvolution } from "@/lib/evolution"
+import { formatNombre } from "@/lib/format"
 
 /** 4 indicateurs clés, chacun ouvrant la liste filtrée ; le détail (Pépinière, parts) figure dans le complément.
  *  Évolution par rapport à l'édition précédente au même écart de son ouverture (API, partie 6), si disponible. */
 export default function DashboardStats({ stats, evolution }: { stats: Stats; evolution?: EvolutionIndicateurs | null }) {
-  const n = (value: number) => value.toLocaleString("fr-FR")
+  const n = (value: number) => formatNombre(value)
   return (
     <StatGrid label="Indicateurs clés">
       <StatCard label="Séminaristes inscrits" value={n(stats.total)} icon={Users} hint="Pépinière comprise" href="/seminaristes"

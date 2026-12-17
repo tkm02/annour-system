@@ -19,11 +19,11 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     data-slot="select-trigger"
-    // Mêmes hauteur, fond, focus et bordure d'erreur que `Input`
+    // Mêmes hauteur, fond, focus et erreur que `Input` (champ rempli, sans contour)
     className={cn(
-      "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 py-1 text-left text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 [&>span]:line-clamp-1",
-      "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/70",
-      "aria-invalid:border-destructive aria-invalid:ring-destructive/70",
+      "flex h-10 w-full items-center justify-between gap-2 rounded-xl border-0 bg-tint px-3.5 py-1 text-left text-sm transition-[background-color,box-shadow] outline-none placeholder:text-muted-foreground hover:bg-tint-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=open]:bg-card data-[state=open]:shadow-(--focus) [&>span]:line-clamp-1",
+      "focus-visible:bg-card focus-visible:shadow-(--focus)",
+      "aria-invalid:bg-destructive-soft/50 aria-invalid:shadow-[inset_0_0_0_1.5px_var(--destructive)]",
       className,
     )}
     {...props}

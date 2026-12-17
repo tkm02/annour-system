@@ -1,7 +1,9 @@
 "use client"
 
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
+
+import { pageCount, pagesAffichees, plageAffichee } from "@/lib/table"
+import { cn } from "@/lib/utils"
 
 interface PagerProps {
   page: number
@@ -9,29 +11,52 @@ interface PagerProps {
   total: number
   onPageChange: (page: number) => void
   disabled?: boolean
+  /** Nom des lignes : ["réservation", "réservations"] → « 1–20 sur 134 réservations » */
+  noun?: [string, string]
+  className?: string
 }
 
-/** Pagination simple « Précédent / Suivant » avec le total du serveur. */
-export default function Pager({ page, limit, total, onPageChange, disabled }: PagerProps) {
-  const pages = Math.max(1, Math.ceil(total / limit))
-  const from = total === 0 ? 0 : (page - 1) * limit + 1
-  const to = Math.min(total, page * limit)
+const BOUTON =
+  "inline-flex h-[34px] min-w-[34px] items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:shadow-(--focus) focus-visible:outline-none disabled:pointer-events-none disabled:text-subtle-foreground/60"
+
+/**
+ * Pagination (guide des écrans métier, § 8.5) : « 1–20 sur 134 réservations » à gauche, numéros à droite
+ * (« 1 2 3 … 7 » au-delà de 7 pages, page courante en bleu). Une seule page : seul le texte reste.
+ */
+export default function Pager({ page, limit, total, onPageChange, disabled, noun, className }: PagerProps) {
+  const pages = pageCount(total, limit)
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
+    <div className={cn("flex flex-col items-center justify-between gap-3 pt-4 sm:flex-row", className)}>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        {total === 0 ? "Aucun résultat" : `${from}–${to} sur ${total}`}
+        {plageAffichee(page, limit, total, noun?.[0], noun?.[1])}
       </p>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => onPageChange(page - 1)} disabled={disabled || page <= 1}>
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" /> <span className="max-[359px]:sr-only">Précédent</span>
-        </Button>
-        <span className="whitespace-nowrap text-sm">
-          Page {page} / {pages}
-        </span>
-        <Button variant="outline" size="sm" onClick={() => onPageChange(page + 1)} disabled={disabled || page >= pages}>
-          <span className="max-[359px]:sr-only">Suivant</span> <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </div>
+      {pages > 1 && (
+        <nav aria-label="Pagination" className="flex items-center gap-1">
+          <button type="button" className={BOUTON} onClick={() => onPageChange(page - 1)} disabled={disabled || page <= 1}>
+            <ChevronLeft className="size-4" aria-hidden="true" /> <span className="max-sm:sr-only">Précédent</span>
+          </button>
+          {pagesAffichees(page, pages).map((n, i) =>
+            n === "…" ? (
+              <span key={`e${i}`} className="inline-flex min-w-6 justify-center text-sm text-muted-foreground" aria-hidden="true">…</span>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                aria-label={`Page ${n}`}
+                aria-current={n === page ? "page" : undefined}
+                onClick={() => onPageChange(n)}
+                disabled={disabled}
+                className={cn(BOUTON, "max-sm:hidden", n === page && "bg-accent text-accent-foreground max-sm:inline-flex")}
+              >
+                {n}
+              </button>
+            )
+          )}
+          <button type="button" className={BOUTON} onClick={() => onPageChange(page + 1)} disabled={disabled || page >= pages}>
+            <span className="max-sm:sr-only">Suivant</span> <ChevronRight className="size-4" aria-hidden="true" />
+          </button>
+        </nav>
+      )}
     </div>
   )
 }
