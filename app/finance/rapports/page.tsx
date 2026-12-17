@@ -250,7 +250,7 @@ export default function RapportsPage() {
         onRetry={load}
         empty={<EmptyState icon={FileText} title={filtered ? "Aucun résultat" : "Aucun rapport"} message="Aucun rapport." />}
         renderCard={(r) => (
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="rounded-[18px] bg-card shadow-soft p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{r.titre}</p>

@@ -23,7 +23,7 @@ export default function RecentRegistrations({ rows }: { rows: RecentRegistration
         <CardTitle className="text-base">Inscriptions récentes</CardTitle>
         <CardDescription>Les dernières fiches enregistrées</CardDescription>
         <CardAction>
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" asChild className="font-semibold text-primary hover:text-primary">
             <Link href="/seminaristes">
               Tout voir <ArrowRight aria-hidden="true" />
             </Link>

@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — refonte épurée du back-office (2026-12-17, guide de refonte itération 2)
+- Barre du haut pleine largeur (logo rond, recherche, édition, thème, compte), sans aucun trait ; menu latéral sans logo
+  avec une entrée active bleu pâle et un point vert ; titre de page de 36 px et fil d'Ariane sur le fond, chaque bloc
+  en carte blanche ; sur téléphone, barre sur deux lignes et thème dans le menu du compte.
+- Barres de défilement invisibles au repos, fines et bleutées seulement pendant le défilement, dans tout le système.
+- Cartes indicateurs du tableau de bord cliquables : la liste des séminaristes s'ouvre filtrée (sexe, Pépinière).
+- Boutons aux coins arrondis, sans bordure (blanc sur le fond, tonal dans une carte) ; menus, listes et dialogues
+  flottants sans bordure ; tableaux à filets légers ; lien « Tout voir » lisible en thème sombre.
+
 ### Ajouté — paramètres de l'édition, documents et santé (2026-12-16, à déployer après l'API)
 - Écran « Paramètres de l'édition » (super_admin), lu par les diplômes, badges, bulletins et reçus.
 - Bulletin refait avec le calcul du serveur ; fiche médicale complète en PDF ; rapport financier et consultation au

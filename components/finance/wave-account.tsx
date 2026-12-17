@@ -566,7 +566,7 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
         onRetry={charger}
         empty={<EmptyState icon={Wallet} title="Aucune session" message="Aucun paiement Wave pour ce filtre." />}
         renderCard={(s) => (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+          <div className="space-y-2 rounded-[18px] bg-card shadow-soft p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-medium">{s.objet === "stand" ? "Stand" : "Inscription"} <span className="font-mono text-xs">{s.reference}</span></p>

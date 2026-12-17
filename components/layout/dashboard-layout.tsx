@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { chargerParametresEdition } from "@/lib/parametres-edition"
 import { cn } from "@/lib/utils"
 import Sidebar from "./sidebar"
+import FilAriane from "./fil-ariane"
 import Header from "./header"
 import ProtectedRoute, { ControleRole } from "@/components/auth/protected-route"
 
@@ -55,13 +56,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <ProtectedRoute>
       <ChargementParametres />
-      <div className="min-h-screen bg-background">
+      {/* Coque épurée (guide de refonte, itération 2) : barre du haut pleine largeur, menu et contenu sur le fond
+          --shell, chaque bloc est une carte. Le défilement reste celui de la page (barre et menu fixes). */}
+      <div className="min-h-screen bg-shell">
         <a
           href="#contenu"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
         >
           Aller au contenu
         </a>
+
+        <Header collapsed={collapsed} onMenuClick={() => setMobileOpen(true)} />
 
         <Sidebar
           collapsed={collapsed}
@@ -70,9 +75,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           setMobileOpen={setMobileOpen}
         />
 
-        <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-16" : "lg:pl-64")}>
-          <Header onMenuClick={() => setMobileOpen(true)} />
-          <main id="contenu" tabIndex={-1} className="mx-auto w-full max-w-screen-2xl p-4 outline-none sm:p-6">
+        <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[5.25rem]" : "lg:pl-[16.75rem]")}>
+          <main id="contenu" tabIndex={-1} className="px-3 pt-1 pb-8 outline-none md:px-6 lg:pr-6 lg:pl-1">
+            <FilAriane />
             <ControleRole>{children}</ControleRole>
           </main>
         </div>

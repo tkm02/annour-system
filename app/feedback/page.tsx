@@ -205,7 +205,7 @@ export default function FeedbackPage() {
           />
         </StatGrid>
       ) : analyticsError ? (
-        <div className="rounded-lg border border-border bg-card">
+        <div className="rounded-[18px] bg-card shadow-soft">
           <ErrorState message={analyticsError} onRetry={fetchInitialData} />
         </div>
       ) : null}
@@ -269,7 +269,7 @@ export default function FeedbackPage() {
               />
             }
             renderCard={(f) => (
-              <div className="rounded-lg border border-border bg-card p-3">
+              <div className="rounded-[18px] bg-card shadow-soft p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p>{nameButton(f)}</p>

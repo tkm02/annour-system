@@ -369,7 +369,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
 
   if (mode === "public" && !status) {
     return (
-      <Card className="border-border">
+      <Card>
         <CardContent className="py-12 text-center space-y-4">
           {statusError ? (
             <>
@@ -390,7 +390,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
 
   if (mode === "public" && status && !status.open && !registration) {
     return (
-      <Card className="border-border">
+      <Card>
         <CardHeader>
           <CardTitle className="text-xl font-bold text-secondary">Inscriptions closes</CardTitle>
           <CardDescription>
@@ -406,7 +406,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
     const statut = paid ? "verifie" : registration.payment_status
     const failed = paymentState?.statut === "echec" || paymentState?.statut === "expire"
     return (
-      <Card className="border-border">
+      <Card>
         <CardHeader>
           <CardTitle className="text-xl font-bold text-secondary">Inscription enregistrée</CardTitle>
           <CardDescription>
@@ -500,7 +500,7 @@ export default function AddSeminaristForm({ mode = "admin" }: { mode?: Mode }) {
   })
 
   return (
-    <Card className="border-border">
+    <Card>
       <CardHeader>
         <CardTitle className="text-xl font-bold text-secondary">
           {mode === "public" ? "INSCRIPTION AU SÉMINAIRE" : "Fiche d'inscription"}

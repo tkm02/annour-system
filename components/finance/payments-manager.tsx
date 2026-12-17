@@ -365,7 +365,7 @@ export default function PaymentsManager() {
         onRetry={load}
         empty={<EmptyState icon={Wallet} title="Aucun paiement" message="Aucune inscription pour ce filtre." />}
         renderCard={(item) => (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+          <div className="space-y-2 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{item.nom} {item.prenom}</p>
               <p className="text-xs text-muted-foreground">

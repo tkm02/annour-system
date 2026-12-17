@@ -171,7 +171,7 @@ export default function NotesTable() {
           />
         }
         renderCard={(n) => (
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="flex items-start justify-between gap-3 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{n.nom_seminariste ?? "—"} {n.prenom_seminariste ?? ""}</p>
               <p className="font-mono text-xs text-muted-foreground">{n.matricule}</p>
