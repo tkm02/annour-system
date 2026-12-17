@@ -131,3 +131,22 @@ test("montants FCFA lisibles", () => {
   assert.equal(formatMontant(null), "0\u00a0FCFA");
   assert.equal(formatMontantPdf(1234000), "1 234 000 FCFA");
 });
+
+test("vente et don : montant entier, libellé de 3 à 120 caractères, payeur facultatif, liste fermée (D6)", async () => {
+  const { formaterSaisieMontant, groupeMode, parseMontantEntier } = await import("../lib/finance-forms.ts");
+  assert.equal(parseMontantEntier("5 000"), 5000);
+  for (const bad of ["0", "12,5", "1.5", "abc", "", "100000001"]) assert.equal(parseMontantEntier(bad), null, bad);
+  assert.equal(formaterSaisieMontant("5000"), "5 000");
+  assert.equal(formaterSaisieMontant("0012a345"), "12 345");
+  assert.equal(formaterSaisieMontant("1500,507", true), "1 500,50");
+  assert.equal(groupeMode("Wave"), "Wave");
+  assert.equal(groupeMode("Orange Money"), "autre");
+  const base = { kind: "vente", montant: "5000", donateur: "", libelle: "Tickets fictifs", description: "", mode_paiement: "Espèces", date_transaction: "" };
+  assert.deepEqual(validateEntree(base), {});
+  assert.ok(validateEntree({ ...base, montant: "12,5" }).montant);
+  assert.ok(validateEntree({ ...base, libelle: "ab" }).libelle);
+  assert.ok(validateEntree({ ...base, payeur: "p".repeat(121) }).payeur);
+  assert.ok(validateEntree({ ...base, mode_paiement: "Autre" }).mode_paiement);
+  assert.deepEqual(buildVente({ ...base, payeur: "  Client fictif " }),
+    { montant: 5000, libelle: "Tickets fictifs", payeur: "Client fictif", mode_paiement: "Espèces" });
+});
