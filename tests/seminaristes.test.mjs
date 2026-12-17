@@ -125,3 +125,22 @@ test("options : niveaux et dortoirs distincts, non vides, triés", () => {
   assert.deepEqual(dortoirs, ["DORTOIR OMAR", "Dortoir Aïcha", "Dortoir Bilal 1", "Dortoir Bilal 12"]);
   assert.deepEqual(seminaristeFilterOptions([]), { niveaux: [], dortoirs: [] });
 });
+
+test("filtres depuis l'adresse : liens des cartes indicateurs (genre, dortoir, recherche)", async () => {
+  const { filtresDepuisAdresse, EMPTY_SEMINARISTE_FILTERS } = await import("../lib/seminaristes.ts");
+  assert.deepEqual(filtresDepuisAdresse(null), EMPTY_SEMINARISTE_FILTERS);
+  assert.deepEqual(filtresDepuisAdresse(new URLSearchParams("")), EMPTY_SEMINARISTE_FILTERS);
+  const f = filtresDepuisAdresse(new URLSearchParams("genre=F&dortoir=P%C3%A9pini%C3%A8re&q=%20kone%20"));
+  assert.equal(f.genre, "F");
+  assert.equal(f.dortoir, "Pépinière");
+  assert.equal(f.search, "kone");
+  assert.equal(f.niveau, "tous");
+});
+
+test("filtres depuis l'adresse : valeurs inconnues ignorées, longueur bornée", async () => {
+  const { filtresDepuisAdresse } = await import("../lib/seminaristes.ts");
+  assert.equal(filtresDepuisAdresse(new URLSearchParams("genre=X")).genre, "tous");
+  assert.equal(filtresDepuisAdresse(new URLSearchParams("genre=%20%20")).genre, "tous");
+  assert.equal(filtresDepuisAdresse(new URLSearchParams(`dortoir=${"a".repeat(500)}`)).dortoir.length, 80);
+  assert.ok(!("role" in filtresDepuisAdresse(new URLSearchParams("role=super_admin"))));
+});
