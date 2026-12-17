@@ -6,6 +6,7 @@ import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-c
 import { ErrorState, errorText } from "@/components/common/states";
 import { useRemoteData } from "@/hooks/use-remote-data";
 import { scientificApi } from "@/lib/api";
+import { formatNombre } from "@/lib/format";
 
 interface ScientificStatsData {
   total_seminaristes: number;
@@ -13,7 +14,7 @@ interface ScientificStatsData {
   moyenne_generale: number;
 }
 
-const n = (value: number | undefined) => (value ?? 0).toLocaleString("fr-FR");
+const n = (value: number | undefined) => formatNombre(value ?? 0);
 
 /** Indicateurs de la commission scientifique (GET /scientific/stats/scientifiques). */
 export default function ScientificStats() {

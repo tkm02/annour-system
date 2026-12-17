@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, errorText } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { NiveauFilter, niveauxOf } from "@/components/documents/document-panels";
+import { formatNombre } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -278,7 +279,7 @@ export default function NotesManagement() {
         onReset={resetFilters}
         count={
           seminaristes.length > 0
-            ? `${countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes")} · ${allNotes.length.toLocaleString("fr-FR")} note${allNotes.length > 1 ? "s" : ""} saisie${allNotes.length > 1 ? "s" : ""}`
+            ? `${countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes")} · ${formatNombre(allNotes.length)} note${allNotes.length > 1 ? "s" : ""} saisie${allNotes.length > 1 ? "s" : ""}`
             : undefined
         }
       />

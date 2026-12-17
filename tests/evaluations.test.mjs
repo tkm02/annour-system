@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 const {
   BAREME_TEST_ENTREE, feuilleCsv, formatNote, libelleChampHistorique, libelleCreneau, libelleManquantes, lireNote,
   nomFichierFeuille, tauxSeance, tonMention,
+  bulletinComplet, compterOngletsBulletin, dansOngletBulletin, notesManquantesBulletin, PARTIES_BULLETIN,
 } = await import("../lib/evaluations.ts");
 
 test("barème du 2026-12-14 : bornes incluses, sans trou ni chevauchement de 0 à 20", () => {
@@ -59,4 +60,22 @@ test("feuille CSV : statuts, heure du scan, protection contre les formules", () 
   assert.equal(lignes[3], "ANNOUR26-F-003;\"Test; Nom\";Moussa;;Absent;;");
   assert.equal(nomFichierFeuille(feuille), "presences_2026-12-24_matin_cours-de-fiqh-fictif.csv");
   assert.equal(nomFichierFeuille({ ...feuille, libelle: "!!!" }), "presences_2026-12-24_matin_seance.csv");
+});
+
+test("bulletins : complet si et seulement si les trois notes sont saisies", () => {
+  assert.deepEqual(PARTIES_BULLETIN.map((p) => p.libelle), ["Entrée", "Conduite", "Sortie"]);
+  assert.equal(bulletinComplet({ manquantes: [] }), true);
+  assert.equal(bulletinComplet({ manquantes: ["test_sortie"] }), false);
+  // Sans ligne d'évaluation : jamais complet, les trois notes manquent
+  assert.equal(bulletinComplet(undefined), false);
+  assert.deepEqual(notesManquantesBulletin(null), ["test_entree", "conduite", "test_sortie"]);
+});
+
+test("bulletins : onglets disjoints, la somme égale « Tous »", () => {
+  const lignes = [{ manquantes: [] }, { manquantes: ["test_entree"] }, undefined, { manquantes: [] }];
+  const n = compterOngletsBulletin(lignes);
+  assert.deepEqual(n, { tous: 4, complets: 2, incomplets: 2 });
+  assert.equal(lignes.filter((l) => dansOngletBulletin("complets", l)).length, n.complets);
+  assert.equal(lignes.filter((l) => dansOngletBulletin("incomplets", l)).length, n.incomplets);
+  assert.equal(lignes.filter((l) => dansOngletBulletin("tous", l)).length, n.tous);
 });

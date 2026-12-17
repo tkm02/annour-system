@@ -64,7 +64,36 @@ export function paginate<T>(rows: readonly T[], page: number, pageSize: number):
 
 /** Libellé du compteur : « 128 séminaristes » ou « 24 sur 128 séminaristes » si un filtre réduit la liste. */
 export function countLabel(shown: number, total: number, singular: string, plural: string): string {
-  const fmt = (n: number) => n.toLocaleString("fr-FR")
+  const fmt = (n: number) => n.toLocaleString("fr-FR").replace(/\s/g, " ")  // espace insécable (l'espace fine disparaît)
   const noun = total > 1 ? plural : singular
   return shown === total ? `${fmt(total)} ${noun}` : `${fmt(shown)} sur ${fmt(total)} ${noun}`
+}
+
+/**
+ * Numéros de page à afficher (guide des écrans métier, § 8.5) : tous jusqu'à 7 pages, sinon la première, la
+ * dernière, la page courante et ses voisines, « … » pour les trous. Ex. (2, 10) → 1 2 3 … 10.
+ */
+export function pagesAffichees(courante: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: Math.max(1, total) }, (_, i) => i + 1)
+  const garder = new Set([1, total, courante - 1, courante, courante + 1])
+  if (courante <= 3) [2, 3, 4].forEach((n) => garder.add(n))
+  if (courante >= total - 2) [total - 3, total - 2, total - 1].forEach((n) => garder.add(n))
+  const pages = [...garder].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b)
+  const resultat: (number | "…")[] = []
+  pages.forEach((n, i) => {
+    if (i > 0 && n - pages[i - 1] > 1) resultat.push("…")
+    resultat.push(n)
+  })
+  return resultat
+}
+
+/** « 1–20 sur 134 réservations » ; « 3 réservations » sur une seule page ; « Aucun résultat » si vide. */
+export function plageAffichee(page: number, limite: number, total: number, singulier = "résultat", pluriel = "résultats"): string {
+  const fmt = (n: number) => n.toLocaleString("fr-FR").replace(/\s/g, " ")
+  if (total <= 0) return "Aucun résultat"
+  const nom = total > 1 ? pluriel : singulier
+  if (total <= limite) return `${fmt(total)} ${nom}`
+  const debut = (page - 1) * limite + 1
+  const fin = Math.min(total, page * limite)
+  return `${fmt(debut)}–${fmt(fin)} sur ${fmt(total)} ${nom}`
 }

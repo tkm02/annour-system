@@ -32,10 +32,11 @@ export function libelleOffre(code: string | null | undefined): string {
   return code && code in OFFRES_STAND ? OFFRES_STAND[code as CodeOffre].libelle : "Offre non renseignée"
 }
 
-/** 25000 → « 25 000 FCFA » ; « — » si le prix est inconnu. */
+/** 25000 → « 25 000 FCFA » (formatMontant : espace insécable, l'espace fine disparaissait) ; « — » si le prix est inconnu. */
 export function formaterPrix(prix: number | null | undefined): string {
+  // Même rendu que formatMontant (lib/format.ts), sans import de valeur : ce module est chargé tel quel par node --test
   return typeof prix === "number" && Number.isFinite(prix)
-    ? `${String(Math.round(prix)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")}\u00a0FCFA`
+    ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Math.round(prix))} FCFA`.replace(/\s/g, " ")
     : "—"
 }
 
@@ -92,5 +93,62 @@ export function totauxStands(liste: ReadonlyArray<{ statut: StatutStand; stands_
     validees: validees.length,
     standsAttribues: validees.reduce((n, r) => n + r.stands_attribues.length, 0),
     montantValide: validees.reduce((n, r) => n + (typeof r.prix === "number" ? r.prix : 0), 0),
+  }
+}
+
+/**
+ * Onglets de statut (guide des écrans métier § 13.1, décision D3 du 2026-12-17) : groupes disjoints, donc la somme
+ * des onglets (hors « Toutes ») égale « Toutes ». Une demande en attente est soit non payée (« En attente de
+ * paiement »), soit payée (« Payées, à valider ») ; « payée » inclut « à rembourser » (standPaye, lib/paiement-wave).
+ */
+export type OngletStand = "toutes" | "attente_paiement" | "payees_a_valider" | "validees" | "refusees"
+
+export const ONGLETS_STAND: { value: OngletStand; label: string }[] = [
+  { value: "toutes", label: "Toutes" },
+  { value: "attente_paiement", label: "En attente de paiement" },
+  { value: "payees_a_valider", label: "Payées, à valider" },
+  { value: "validees", label: "Validées" },
+  { value: "refusees", label: "Refusées" },
+]
+
+const payee = (statutPaiement: string | null | undefined) => statutPaiement === "paye" || statutPaiement === "a_rembourser"
+
+/** Onglet d'une réservation (hors « Toutes »). */
+export function ongletStand(r: { statut: StatutStand; statut_paiement?: string | null }): Exclude<OngletStand, "toutes"> {
+  if (r.statut === "validee") return "validees"
+  if (r.statut === "refusee") return "refusees"
+  return payee(r.statut_paiement) ? "payees_a_valider" : "attente_paiement"
+}
+
+/** Compteurs des onglets, calculés sur les lignes déjà filtrées par les autres filtres (pas par l'onglet). */
+export function compterOngletsStand(liste: ReadonlyArray<{ statut: StatutStand; statut_paiement?: string | null }>): Record<OngletStand, number> {
+  const n: Record<OngletStand, number> = { toutes: liste.length, attente_paiement: 0, payees_a_valider: 0, validees: 0, refusees: 0 }
+  for (const r of liste) n[ongletStand(r)] += 1
+  return n
+}
+
+/**
+ * Tuiles de l'écran Stands (guide § 13.1), sur toutes les réservations de l'édition :
+ * - montant validé : Σ prix des réservations validées ;
+ * - montant encaissé : Σ prix des réservations au statut de paiement « payé » (même règle qu'avant la refonte : une
+ *   demande refusée « à rembourser » n'y figure plus), nombre de ces paiements Wave ;
+ * - payées, à valider : nombre et montant en suspens ;
+ * - à rembourser : nombre et montant dû.
+ */
+export function syntheseStands(liste: ReadonlyArray<{ statut: StatutStand; statut_paiement?: string | null; prix?: number | null }>) {
+  const prix = (r: { prix?: number | null }) => (typeof r.prix === "number" && Number.isFinite(r.prix) ? r.prix : 0)
+  const validees = liste.filter((r) => r.statut === "validee")
+  const payees = liste.filter((r) => r.statut_paiement === "paye")
+  const enSuspens = liste.filter((r) => ongletStand(r) === "payees_a_valider")
+  const aRembourser = liste.filter((r) => r.statut_paiement === "a_rembourser")
+  return {
+    montantValide: validees.reduce((s, r) => s + prix(r), 0),
+    nbValidees: validees.length,
+    montantEncaisse: payees.reduce((s, r) => s + prix(r), 0),
+    nbPaiements: payees.length,
+    nbAValider: enSuspens.length,
+    montantEnSuspens: enSuspens.reduce((s, r) => s + prix(r), 0),
+    nbARembourser: aRembourser.length,
+    montantARembourser: aRembourser.reduce((s, r) => s + prix(r), 0),
   }
 }

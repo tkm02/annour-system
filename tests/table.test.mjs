@@ -52,3 +52,17 @@ test("compteur", () => {
   assert.equal(countLabel(1, 1, "séminariste", "séminaristes"), "1 séminariste");
   assert.equal(countLabel(24, 1280, "séminariste", "séminaristes").replace(/\s/g, " "), "24 sur 1 280 séminaristes");
 });
+
+test("pagination : numéros affichés, « … » au-delà de 7 pages (guide § 8.5)", async () => {
+  const { pagesAffichees, plageAffichee } = await import("../lib/table.ts");
+  assert.deepEqual(pagesAffichees(1, 1), [1]);
+  assert.deepEqual(pagesAffichees(3, 7), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(pagesAffichees(1, 10), [1, 2, 3, 4, "…", 10]);
+  assert.deepEqual(pagesAffichees(6, 12), [1, "…", 5, 6, 7, "…", 12]);
+  assert.deepEqual(pagesAffichees(12, 12), [1, "…", 9, 10, 11, 12]);
+  assert.equal(plageAffichee(1, 20, 134, "réservation", "réservations"), "1–20 sur 134 réservations");
+  assert.equal(plageAffichee(7, 20, 134, "réservation", "réservations"), "121–134 sur 134 réservations");
+  assert.equal(plageAffichee(1, 20, 3, "réservation", "réservations"), "3 réservations");
+  assert.equal(plageAffichee(1, 20, 1, "réservation", "réservations"), "1 réservation");
+  assert.equal(plageAffichee(1, 20, 0), "Aucun résultat");
+});

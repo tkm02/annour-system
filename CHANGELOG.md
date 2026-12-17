@@ -4,6 +4,31 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — écrans métier (2026-12-17, guide d'implémentation des écrans métier, décisions D1 à D9)
+- Composants communs : champs remplis sans contour, `Field` (facultatif, « où c'est utilisé », largeur), `Money`
+  (« 65 000 FCFA », vrai signe moins), `Segmented`, `PeriodeField` (31 jours au plus pour l'import Wave),
+  `DateMaintenant`, `StatusTabs`, `FilterSelect`, `Note`, `FormDialog`, `Cell2`, `RefCode` (code court copiable),
+  menu « ⋯ », pagination numérotée « 1–20 sur 134 », barre de sélection collée en bas, fenêtres en feuille montante
+  sur téléphone.
+- Filtres appliqués tout de suite (plus aucun bouton « Rechercher ») ; onglet, filtres, tri et page gardés dans
+  l'adresse, jamais le texte recherché (D1). Sous 640 px, les filtres s'ouvrent dans une feuille « Filtres ».
+- Stands : 4 tuiles, 5 onglets disjoints (Toutes · En attente de paiement · Payées, à valider · Validées ·
+  Refusées), pastille « À rembourser », menu ⋯ (D3, D4).
+- Finances : carte de synthèse, « Entrées par source », sorties par catégorie, message de solde négatif (D5) ; la
+  carte « Solde Wave » est remplacée par un lien vers Compte Wave (D8) ; une seule fenêtre pour vente, don et sortie
+  (montant mis en forme à la frappe, « Maintenant », payeur facultatif de la vente, D6).
+- Compte Wave : bandeau simulateur, rapprochement solde Wave − solde comptable = écart, attendu / encaissé en
+  montant avec « N payés sur M », import, relevé et contrôles, comptabilité Wave en tableau, historique des soldes
+  en panneau latéral avec courbe.
+- Bulletins et badges (diplômes compris) : liste et panneau collant, onglets Tous · Complets · Incomplets, notes
+  saisies Entrée · Conduite · Sortie, aperçu « 1 sur N », bulletins incomplets exclus et signalés ; bouton
+  d'actualisation retiré.
+- Paramètres de l'édition : sommaire collant, pastilles « Modifié », barre d'enregistrement qui nomme les champs,
+  Ctrl/⌘ + S vers la confirmation existante (D7), confirmation avant de quitter, « https:// » affiché et retiré
+  s'il est collé, téléphones « 01 42 08 05 37 ».
+- Indicateur de développement de Next.js masqué (`devIndicators: false`).
+- À déployer après l'API (payeur des ventes, détail par catégorie) ; l'écran Compte Wave lit aussi l'ancienne réponse.
+
 ### Modifié — refonte épurée du back-office (2026-12-17, guide de refonte itération 2)
 - Barre du haut pleine largeur (logo rond, recherche, édition, thème, compte), sans aucun trait ; menu latéral sans logo
   avec une entrée active bleu pâle et un point vert ; titre de page de 36 px et fil d'Ariane sur le fond, chaque bloc

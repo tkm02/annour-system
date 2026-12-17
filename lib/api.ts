@@ -817,7 +817,11 @@ export interface ComparaisonWave {
   solde_wave: { montant: number; consulte_at: string } | null;
   solde_comptable: number;
   ecart_solde: number | null;
-  comptabilite_wave: { entrees: number; sorties: number; par_categorie: Record<string, number> };
+  comptabilite_wave: {
+    entrees: number; sorties: number; par_categorie: Record<string, number>;
+    /** Détail par catégorie (API du 2026-12-17 ; absent avant) */
+    detail_categories?: Record<string, { operations: number; entrees: number; sorties: number }>;
+  };
   releve: {
     operations: number;
     jours_importes: number;
@@ -1780,6 +1784,9 @@ export interface DashboardFinance {
     "reference" | "type" | "categorie" | "montant" | "libelle" | "date_transaction" | "mode_paiement" | "nom_seminariste">>;
   repartition_entrees: Record<string, number>;
   repartition_sorties: Record<string, number>;
+  /** Nombre d'opérations et montant par catégorie (API du 2026-12-17) ; absents d'une API antérieure */
+  entrees_par_categorie?: Record<string, CountAmount>;
+  sorties_par_categorie?: Record<string, CountAmount>;
 }
 
 export type TypeRapport = "mensuel" | "trimestriel" | "annuel" | "personnalise";
@@ -1840,6 +1847,8 @@ export interface DonCreate {
 export interface VenteCreate {
   montant: number;
   libelle: string;
+  /** Facultatif, texte libre (2026-12-17) */
+  payeur?: string;
   description?: string;
   mode_paiement?: string;
   date_transaction?: string;

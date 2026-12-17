@@ -105,6 +105,35 @@ export function montantSigne(valeur: number | null | undefined, formater: (n: nu
 export const tauxEncaissement = (encaisse: number, attendu: number) =>
   attendu > 0 ? Math.round((encaisse / attendu) * 100) : 0
 
+/** « 2 payés sur 3 » : le nombre de paiements, écrit à part du pourcentage (qui porte sur les montants). */
+export function libellePayes(payes: number, nombre: number): string {
+  return `${payes} ${payes > 1 ? "payés" : "payé"} sur ${nombre}`
+}
+
+export interface LigneComptaWave {
+  categorie: string
+  /** null si l'API ne donne pas encore le détail (avant le 2026-12-17) */
+  operations: number | null
+  entrees: number
+  sorties: number
+}
+
+/**
+ * Lignes du tableau « Comptabilité Finances en mode Wave », triées par montant décroissant. Sans détail de l'API,
+ * le montant signé de `par_categorie` est rangé en entrée (positif) ou en sortie (négatif).
+ */
+export function lignesComptaWave(compta: {
+  par_categorie: Record<string, number>
+  detail_categories?: Record<string, { operations: number; entrees: number; sorties: number }>
+}): LigneComptaWave[] {
+  const lignes: LigneComptaWave[] = compta.detail_categories
+    ? Object.entries(compta.detail_categories).map(([categorie, d]) => ({ categorie, ...d }))
+    : Object.entries(compta.par_categorie).map(([categorie, montant]) => ({
+        categorie, operations: null, entrees: montant > 0 ? montant : 0, sorties: montant < 0 ? -montant : 0,
+      }))
+  return lignes.sort((a, b) => b.entrees + b.sorties - (a.entrees + a.sorties) || a.categorie.localeCompare(b.categorie, "fr"))
+}
+
 export const MAX_JOURS_IMPORT = 31
 
 const JOUR = /^\d{4}-\d{2}-\d{2}$/
@@ -140,9 +169,10 @@ export function validerMotifRemboursement(motif: string): string | null {
 /** Statut de paiement d'un stand (null = ancienne demande non payée). */
 export function paiementStand(statut: string | null | undefined): Libelle {
   if (statut === "paye") return { label: "Payé", tone: "success" }
-  if (statut === "a_rembourser") return { label: "Payé — à rembourser", tone: "warning" }
+  // Guide des écrans métier § 9.1 : « À rembourser » en rouge (action attendue), « Non payé » neutre
+  if (statut === "a_rembourser") return { label: "À rembourser", tone: "danger" }
   if (statut === "rembourse") return { label: "Remboursé", tone: "neutral" }
-  return { label: "Non payé", tone: "warning" }
+  return { label: "Non payé", tone: "neutral" }
 }
 
 /** Une demande de stand est payée (y compris refusée après paiement, en attente de remboursement). */

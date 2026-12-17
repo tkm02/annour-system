@@ -27,7 +27,7 @@ test("offres : libellés et exposants inclus", () => {
   assert.deepEqual(OFFRES_STAND, { petit: { libelle: "Petit stand", nbExposants: 1 }, grand: { libelle: "Grand stand", nbExposants: 2 } });
   assert.equal(libelleOffre("grand"), "Grand stand");
   assert.equal(libelleOffre(null), "Offre non renseignée");
-  assert.equal(formaterPrix(25000), "25 000 FCFA");
+  assert.equal(formaterPrix(25000), "25\u00a0000\u00a0FCFA"); // jamais l'espace fine U+202F (absente de la police)
   assert.equal(formaterPrix(null), "—");
 });
 
@@ -52,4 +52,36 @@ test("totaux : demandes, statuts, stands attribués et montant des validées", (
   ]);
   assert.deepEqual(t, { demandes: 5, enAttente: 1, validees: 3, standsAttribues: 2, montantValide: 40000 });
   assert.deepEqual(Object.keys(STATUTS_STAND), ["en_attente", "validee", "refusee"]);
+});
+
+test("onglets (décision D3) : groupes disjoints, la somme égale « Toutes »", async () => {
+  const { compterOngletsStand, ongletStand } = await import("../lib/stands.ts");
+  const lignes = [
+    { statut: "en_attente", statut_paiement: null },
+    { statut: "en_attente", statut_paiement: "non_paye" },
+    { statut: "en_attente", statut_paiement: "paye" },
+    { statut: "validee", statut_paiement: "paye" },
+    { statut: "refusee", statut_paiement: "a_rembourser" },
+    { statut: "refusee", statut_paiement: "rembourse" },
+  ];
+  assert.equal(ongletStand(lignes[0]), "attente_paiement");
+  assert.equal(ongletStand(lignes[2]), "payees_a_valider");
+  const n = compterOngletsStand(lignes);
+  assert.deepEqual(n, { toutes: 6, attente_paiement: 2, payees_a_valider: 1, validees: 1, refusees: 2 });
+  assert.equal(n.attente_paiement + n.payees_a_valider + n.validees + n.refusees, n.toutes);
+});
+
+test("tuiles Stands : validé, encaissé (« payé » seulement), en suspens, à rembourser", async () => {
+  const { syntheseStands } = await import("../lib/stands.ts");
+  const s = syntheseStands([
+    { statut: "validee", statut_paiement: "paye", prix: 25000 },
+    { statut: "en_attente", statut_paiement: "paye", prix: 15000 },
+    { statut: "en_attente", statut_paiement: null, prix: 15000 },
+    { statut: "refusee", statut_paiement: "a_rembourser", prix: 25000 },
+    { statut: "refusee", statut_paiement: "rembourse", prix: 15000 },
+  ]);
+  assert.deepEqual(s, {
+    montantValide: 25000, nbValidees: 1, montantEncaisse: 40000, nbPaiements: 2,
+    nbAValider: 1, montantEnSuspens: 15000, nbARembourser: 1, montantARembourser: 25000,
+  });
 });

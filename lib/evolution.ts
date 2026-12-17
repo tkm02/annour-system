@@ -35,7 +35,7 @@ export function ligneEvolution(
     valeur: `${{ hausse: "↑", baisse: "↓", stable: "=" }[sens]} ${pourcent.format(delta)} %`,
     reference,
     infobulle: `Comparé à ${precedente.libelle} au même nombre de jours avant son ouverture${date} : ` +
-      `${valeurs.precedent.toLocaleString("fr-FR")} à cette date.`,
+      `${valeurs.precedent.toLocaleString("fr-FR").replace(/\s/g, " ")} à cette date.`,
     aria: sens === "stable" ? `stable ${reference}` : `en ${sens} de ${Math.abs(delta)} % ${reference}`,
   }
 }
