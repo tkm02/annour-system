@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useAuth } from "@/contexts/auth-context"
 import { useEdition } from "@/hooks/use-edition"
+import NotificationsMenu from "@/components/layout/notifications-menu"
 import { authApi } from "@/lib/api"
 import { initials } from "@/lib/nav-ui"
 import { homeFor } from "@/lib/navigation"
@@ -64,7 +65,7 @@ function Marque({ collapsed }: { collapsed: boolean }) {
 
 /**
  * Barre du haut pleine largeur (guide § 4), posée sur le fond : marque, recherche (Ctrl K), édition, séparateur,
- * thème, compte. Sous 768 px : deux lignes, la recherche passe en pleine largeur et le thème dans le menu du compte.
+ * thème, cloche des notifications, compte. Sous 768 px : deux lignes, la recherche passe en pleine largeur et le thème dans le menu du compte.
  */
 export default function Header({ collapsed, onMenuClick }: HeaderProps) {
   const { user, logout } = useAuth()
@@ -121,6 +122,8 @@ export default function Header({ collapsed, onMenuClick }: HeaderProps) {
       <span className="mx-1.5 hidden h-6 w-px shrink-0 bg-separator md:block" aria-hidden="true" />
 
       <ThemeToggle className="hidden size-10 rounded-full bg-card text-muted-foreground shadow-soft hover:bg-accent hover:text-accent-foreground md:inline-flex" />
+
+      <NotificationsMenu />
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

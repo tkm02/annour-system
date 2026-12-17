@@ -84,6 +84,8 @@ export interface ParametresEdition {
   signataire_titre: string | null
   telephones: string[]
   site: string | null
+  /** Texte sous « An-Nour » dans la barre du back-office (refonte, partie 6) ; absent d'une API antérieure. */
+  mention_backoffice?: string | null
   dates: string | null
   periode_longue: string | null
   date_cloture: string | null
@@ -114,6 +116,7 @@ export function appliquerParametres(p: ParametresEdition): boolean {
     dateCloture: p.date_cloture, lieu: p.lieu, ville: p.ville_signature, arrivee: p.arrivee, theme: p.theme,
     organisation: p.organisation, signataireNom: p.signataire_nom, signataireTitre: p.signataire_titre,
     telAccueil: Array.isArray(p.telephones) ? texteTelephones(p.telephones) : null, site: p.site,
+    mentionBackoffice: p.mention_backoffice,
   }
   for (const [cle, valeur] of Object.entries(recues)) {
     if (typeof valeur === "string" && valeur.trim()) VALEURS[cle as keyof typeof VALEURS] = valeur

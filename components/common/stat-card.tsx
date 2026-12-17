@@ -4,6 +4,7 @@ import Link from "next/link"
 import { ChevronRight, type LucideIcon } from "lucide-react"
 
 import { Skeleton } from "@/components/ui/skeleton"
+import type { LigneEvolution } from "@/lib/evolution"
 import { cn } from "@/lib/utils"
 
 export type Tone = "default" | "brand" | "success" | "warning" | "danger" | "info"
@@ -29,12 +30,14 @@ function tailleValeur(value: React.ReactNode): string {
 /**
  * Indicateur clé (guide § 7) : rond d'icône, libellé, valeur, complément facultatif.
  * - `href` : toute la carte est un lien (chevron en haut à droite), par ex. vers la liste filtrée ;
- * - `action` : bouton étiré à l'intérieur de la carte (jamais l'inverse).
+ * - `action` : bouton étiré à l'intérieur de la carte (jamais l'inverse) ;
+ * - `evolution` : ligne « ↑ +12 % par rapport à l'édition 7.0 » (§ 7.3), règle de comparaison en infobulle.
  */
-export function StatCard({ label, value, hint, icon: Icon, tone = "default", href, action, className }: {
+export function StatCard({ label, value, hint, evolution, icon: Icon, tone = "default", href, action, className }: {
   label: string
   value: React.ReactNode
   hint?: React.ReactNode
+  evolution?: LigneEvolution | null
   icon?: LucideIcon
   tone?: Tone
   href?: string
@@ -51,7 +54,15 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "default", hre
       <div className="flex min-w-0 flex-1 flex-col">
         <p className={cn("text-sm font-semibold text-foreground", href && "pr-5")}>{label}</p>
         <p className={cn("mt-1 leading-[1.1] font-extrabold tracking-[-0.02em] tabular-nums text-heading", tailleValeur(value))}>{value}</p>
-        {hint && <p className="mt-2.5 text-xs text-muted-foreground">{hint}</p>}
+        {evolution && (
+          <p className="mt-2 text-[11px] text-muted-foreground" title={evolution.infobulle}>
+            <b className={cn("font-bold", { hausse: "text-success-strong", baisse: "text-destructive-strong", stable: "text-muted-foreground" }[evolution.sens])}>
+              {evolution.valeur}
+            </b>{" "}
+            {evolution.reference}
+          </p>
+        )}
+        {hint && <p className={cn("text-xs text-muted-foreground", evolution ? "mt-1.5" : "mt-2.5")}>{hint}</p>}
         {action && (
           <button
             type="button"
@@ -73,7 +84,11 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "default", hre
   )
   if (href) {
     return (
-      <Link href={href} className={cn(classes, "text-foreground no-underline focus-visible:shadow-(--focus) focus-visible:outline-none")}>
+      <Link
+        href={href}
+        aria-label={evolution && typeof value === "string" ? `${label} : ${value}, ${evolution.aria}` : undefined}
+        className={cn(classes, "text-foreground no-underline focus-visible:shadow-(--focus) focus-visible:outline-none")}
+      >
         {corps}
       </Link>
     )

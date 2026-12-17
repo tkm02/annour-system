@@ -36,6 +36,7 @@ const SECTIONS: { titre: string; description?: string; champs: ChampTexte[] }[] 
     titre: "Signataire", description: "Imprimé sur les prochains documents ; ceux déjà imprimés ne changent pas.",
     champs: ["signataire_nom", "signataire_titre", "ville_signature"],
   },
+  { titre: "Back-office", description: "Affiché à tous les comptes, sous le nom An-Nour.", champs: ["mention_backoffice"] },
 ]
 const LARGES: ReadonlySet<ChampTexte> = new Set(["nom_officiel", "theme", "sous_theme", "organisation"])
 const TYPES: Partial<Record<ChampTexte, string>> = { date_debut: "date", date_fin: "date", heure_arrivee: "time" }
