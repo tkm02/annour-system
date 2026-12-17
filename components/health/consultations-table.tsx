@@ -10,6 +10,7 @@ import { EmptyState, errorText } from "@/components/common/states"
 import ConsultationModal from "@/components/health/consultation-modal"
 import HealthSeminaristModal from "@/components/health/health-seminarist-modal"
 import { Button } from "@/components/ui/button"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { countLabel } from "@/lib/table"
@@ -19,7 +20,8 @@ const LIMIT = 20
 /** F-S4 : toutes les consultations (GET /sante/consultations), plus récentes d'abord. */
 export default function ConsultationsTable() {
   const [search, setSearch] = useState("")
-  const [appliedSearch, setAppliedSearch] = useState("")
+  // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe
+  const appliedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
   const [items, setItems] = useState<Consultation[]>([])
   const [total, setTotal] = useState(0)
@@ -70,17 +72,15 @@ export default function ConsultationsTable() {
 
   return (
     <>
-      {/* Recherche appliquée à la validation (Entrée ou bouton), comme avant : pas d'appel à chaque frappe */}
-      <form role="search" onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
+      <div role="search">
         <FilterBar
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={(v) => { setSearch(v); setPage(1) }}
           searchLabel="Rechercher un patient"
           searchPlaceholder="Patient : nom, prénom ou matricule"
-          actions={<Button type="submit" variant="outline">Rechercher</Button>}
           count={!loading && !error ? countLabel(total, total, "consultation", "consultations") : undefined}
         />
-      </form>
+      </div>
 
       <DataTable
         caption="Consultations médicales, des plus récentes aux plus anciennes"
