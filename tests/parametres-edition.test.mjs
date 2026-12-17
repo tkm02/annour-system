@@ -85,3 +85,21 @@ test("mention du back-office (partie 6) : facultative, appliquée à la barre, <
   E.appliquerParametres({ ...PARAMETRES, mention_backoffice: null });   // valeur absente : dernière connue gardée
   assert.equal(E.EDITION.mentionBackoffice, "Back-office des comités");
 });
+
+test("écran des paramètres : site, téléphones affichés, champs modifiés, facultatifs", () => {
+  assert.equal(S.nettoyerSite("https://exemple.test"), "exemple.test");
+  assert.equal(S.nettoyerSite("  HTTP://exemple.test"), "exemple.test");
+  assert.equal(S.nettoyerSite("exemple.test"), "exemple.test");
+  assert.equal(S.telephoneAffiche("+2250700000001"), "07 00 00 00 01");
+  assert.equal(S.telephoneAffiche("0700"), "0700");
+  assert.equal(S.libelleCourt("sous_theme"), "Sous-thème");
+  assert.equal(S.estFacultatif("sous_theme"), true);
+  assert.equal(S.estFacultatif("theme"), false);
+  const f = S.versFormulaire(PARAMETRES);
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), []);
+  f.telephones[0] = "+225 07 00 00 00 01"; // même numéro, autre écriture : pas un changement
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), []);
+  f.theme = "Autre thème";
+  f.telephones[2] = "0100000003";
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), ["theme", "telephones"]);
+});

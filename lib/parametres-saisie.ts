@@ -87,6 +87,31 @@ export function versSaisie(f: Formulaire, version: string | null): SaisieParamet
   }
 }
 
+// ===== Écran (guide des écrans métier, § 13.6) =====
+
+export const estFacultatif = (cle: ChampTexte) => FACULTATIFS.has(cle)
+
+/** Libellé sans « (facultatif) » : l'écran l'affiche à part (« · facultatif »). */
+export const libelleCourt = (cle: ChampTexte) => CHAMPS[cle].libelle.replace(/\s*\(facultatif\)$/, "")
+
+/** Adresse du site : le préfixe https:// (ou http://) collé est retiré, il est déjà affiché dans le champ. */
+export const nettoyerSite = (saisie: string) => saisie.replace(/^\s*https?:\/\//i, "")
+
+/** Téléphone affiché « 01 42 08 05 37 » dès qu'il est valide ; sinon la saisie telle quelle (l'erreur la signale). */
+export function telephoneAffiche(saisie: string): string {
+  const numero = normaliserTelephone(saisie)
+  return numero ? formaterTelephone(numero) : saisie
+}
+
+/** Champs modifiés (clés), pour les pastilles « Modifié » des sections ; « telephones » pour les trois numéros. */
+export function clesModifiees(avant: ParametresEdition, f: Formulaire): (ChampTexte | "telephones")[] {
+  const ancien = versFormulaire(avant)
+  const cles: (ChampTexte | "telephones")[] = CLES.filter((cle) => ancien[cle] !== f[cle].trim())
+  const ligne = (numeros: string[]) => numeros.map((t) => normaliserTelephone(t) ?? t.trim()).filter(Boolean).join("/")
+  if (ligne(ancien.telephones) !== ligne(f.telephones)) cles.push("telephones")
+  return cles
+}
+
 export interface Changement { libelle: string; avant: string; apres: string }
 
 /** Différences entre les valeurs enregistrées et la saisie, affichées avant de confirmer. */
