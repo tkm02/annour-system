@@ -103,10 +103,31 @@ Source : `docs/Guide implementation refonte An-Nour.md` du dossier de travail (d
 - **Boutons** : coins de 12 px. `outline` n'a plus de bordure : blanc avec ombre sur le fond, tonal dans une carte
   (`Card`) ou un dialogue, tonal en sombre. Variantes explicites `white` et `tonal`. Actions de `PageHeader` à 40 px ;
   tableaux et formulaires gardent 36 px. Focus : anneau `--focus` (60 % d'opacité, >= 3:1).
-- **Tableaux** : filets de la couleur du fond (`border-shell`), en-tête sans teinte.
+- **Tableaux** : filets de la couleur du fond (`border-shell`) ; en-tête teinté depuis les écrans métier (§ 7).
 - **Barres de défilement** : invisibles au repos dans tout le système, 6 px, curseur `--scrollbar-thumb` pendant le
   défilement et 0,9 s après (`components/layout/defilement-discret.tsx`, `lib/defilement.ts`), au focus clavier, et
   toujours visibles si les animations sont réduites.
 - **Menus flottants, listes, dialogues** : `rounded-xl`/`rounded-2xl`, sans bordure, `shadow-float` ; séparateurs =
   espace. En sombre, `--popover` est un cran au-dessus des cartes. Lien « Tout voir » en couleur d'accent.
 - Non retenus pour l'instant : cloche de notifications (aucun système côté API), « Mon profil » (pas de page).
+
+## 7. Écrans métier (2026-12-17)
+Source : `docs/Guide implementation ecrans metier An-Nour.md` du dossier de travail, décisions D1 à D9.
+- **Jetons ajoutés** : `--tint`, `--tint-2` (fonds des champs et des en-têtes), `--overlay` (fond des fenêtres),
+  `--bar-out` (barres des sorties), redéfinis en sombre.
+- **Nombres** : `formatNombre`, `formatMontant`, `formatMontantSigne`, `formatPourcentage`, `pluriel` (`lib/format.ts`)
+  et `Money` (`components/common/money.tsx`) ; espace insécable U+00A0 (Plus Jakarta Sans n'affiche pas U+202F),
+  vrai signe moins (−), unité « FCFA » en petit.
+- **Champs** : remplis (`bg-tint`, sans contour, 40 px pour rester alignés sur les boutons ; le guide en demande 44),
+  blanc avec anneau de focus, fond rouge pâle et filet intérieur en erreur. `Field` : `optional`, `usedOn`, `span`,
+  aide et erreur reliées ; `FormGrid` (2 colonnes dès 640 px). `Segmented`, `PeriodeField`, `DateMaintenant`.
+- **Listes** : `DataTable` avec `toolbar` (onglets `StatusTabs` et `FilterBar surface="carte"` dans la carte),
+  `footer` (pagination serveur), tri et page contrôlés ; `FilterSelect` (pilule bleue quand le filtre est actif) ;
+  `useFiltresUrl` (`hooks/`) garde onglet, filtres, tri et page dans l'adresse, jamais la recherche. Cellules : `Cell2`,
+  `RefCode`, `Tag`, `RowMenu` (actions destructives séparées). Barre de sélection collée en bas.
+- **Tuiles et synthèses** : `StatCard compact`, `SummaryCard`, `RatioBar` (`components/common/stat-card.tsx`).
+- **Messages** : `Note` (info, avertissement, succès) ; une seule icône, à gauche, jamais dans la phrase.
+- **Fenêtres** : `FormDialog` (formulaire, Entrée pour enregistrer, confirmation d'abandon) ; Dialog Radix conservé
+  (D2), feuille montante sous 640 px.
+- **Risque connu** : les champs sans contour s'appuient sur le contraste du fond teinté (WCAG 1.4.11 à contrôler en
+  recette, surtout en sombre).
