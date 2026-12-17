@@ -1,36 +1,41 @@
 "use client";
 
-import { AlertTriangle, FileText, Printer, RefreshCw, Users } from "lucide-react";
+// Bulletins (refonte du 2026-12-17 : guide des écrans métier § 13.5) : liste à gauche (onglets Tous / Complets /
+// Incomplets, notes saisies), panneau collant à droite (aperçu « 1 sur N », génération des seuls bulletins complets).
+// Les calculs (moyenne, mention, rang) restent faits par l'API.
+import { ChevronLeft, ChevronRight, FileText, Printer, RefreshCw, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { DataTable, type Column } from "@/components/common/data-table";
-import { FilterBar } from "@/components/common/filter-bar";
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar";
+import { Note } from "@/components/common/note";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, errorText } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
+import { StatusTabs } from "@/components/common/status-tabs";
+import { Cell2, Tag } from "@/components/common/table-cells";
 import { ApercuBulletin } from "@/components/documents/apercu-bulletin";
-import {
-  GeneratePanel,
-  ListPanel,
-  NiveauFilter,
-  niveauxOf,
-  PreviewPanel,
-  SelectionActions,
-  seminaristeColumns,
-} from "@/components/documents/document-panels";
+import { GeneratePanel, niveauxOf, PreviewPanel } from "@/components/documents/document-panels";
 import DashboardLayout from "@/components/layout/dashboard-layout";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useEdition } from "@/hooks/use-edition";
+import { useFiltresUrl } from "@/hooks/use-filtres-url";
 import { type Bulletin, bulletinsApi, evaluationsApi, scientificApi, type Seminariste } from "@/lib/api";
 import { bulletinsPDF, chargerRessourcesBulletin, type PageBulletin } from "@/lib/documents/bulletin";
 import { chargerAvatars, chargerPhotos } from "@/lib/documents/images";
 import { EDITION } from "@/lib/edition";
-import { type LigneEvaluation, toutesLesEvaluations } from "@/lib/evaluations";
+import {
+  bulletinComplet, compterOngletsBulletin, dansOngletBulletin, libelleManquantes, notesManquantesBulletin,
+  ONGLETS_BULLETIN, PARTIES_BULLETIN, type LigneEvaluation, type OngletBulletin, toutesLesEvaluations,
+} from "@/lib/evaluations";
 import { sansExpirees } from "@/lib/expiration-inscriptions";
+import { ecrireTri, lirePage, lireTri } from "@/lib/filtres-url";
+import { formatNombre, pluriel } from "@/lib/format";
+import { niveauSeminaire } from "@/lib/niveaux";
 import { parametresPrets } from "@/lib/parametres-edition";
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection";
 import { countLabel, matchesSearch } from "@/lib/table";
@@ -39,33 +44,55 @@ type SeminaristeEvalue = Seminariste & { evaluation?: LigneEvaluation };
 
 const messageErreur = (error: unknown, repli: string) => (error instanceof Error && error.message) || repli;
 
-/** Notes qui manquent encore pour générer le bulletin (la conduite est toujours calculée). */
-const notesManquantes = (s: SeminaristeEvalue) => {
-  const manquantes = [
-    s.evaluation?.test_entree == null && "test d'entrée",
-    s.evaluation?.test_sortie == null && "test de sortie",
-  ].filter(Boolean);
-  return manquantes as string[];
-};
+// Onglet, niveau, tri et page dans l'adresse ; la recherche jamais (décision D1)
+const DEFAUTS = { onglet: "tous", niveau: "tous", tri: "", page: "1" };
+const AUTORISES = { onglet: ONGLETS_BULLETIN.map((o) => o.value) };
+const COLONNES_TRIABLES = ["seminariste", "niveau", "bulletin"] as const;
+const ID_TABLE = "table-bulletins";
+
+const nomComplet = (s: Pick<Seminariste, "nom" | "prenom">) => `${s.nom.toUpperCase()} ${s.prenom ?? ""}`.trim();
+const libelleNiveau = (niveau: string | null | undefined) => niveauSeminaire(niveau)?.libelle ?? niveau ?? null;
+
+/** Pastilles Entrée · Conduite · Sortie : vertes si saisies ; texte équivalent pour les lecteurs d'écran. */
+function NotesSaisies({ evaluation }: { evaluation?: LigneEvaluation }) {
+  const manquantes = notesManquantesBulletin(evaluation);
+  const aria = "Notes : " + PARTIES_BULLETIN.map((p) => `${p.libelle} ${manquantes.includes(p.cle) ? "manquante" : "saisie"}`).join(", ");
+  return (
+    <span className="inline-flex gap-1" role="img" aria-label={aria}>
+      {PARTIES_BULLETIN.map((p) => (
+        <Tag key={p.cle} tone={manquantes.includes(p.cle) ? "missing" : "done"} aria-hidden="true">{p.libelle}</Tag>
+      ))}
+    </span>
+  );
+}
+
+const EtatBulletin = ({ evaluation }: { evaluation?: LigneEvaluation }) => bulletinComplet(evaluation)
+  ? <StatusBadge tone="success">Complet</StatusBadge>
+  : <StatusBadge tone="warning">Incomplet</StatusBadge>;
 
 export default function BulletinGenerationPage() {
   const edition = useEdition(); // aperçu ; le PDF lit EDITION au moment d'imprimer
   const blocage = useBlocageDocuments("bulletins");
+  const { valeurs: f, modifier, reinitialiser } = useFiltresUrl(DEFAUTS, AUTORISES);
+  const onglet = f.onglet as OngletBulletin;
   const [seminaristes, setSeminaristes] = useState<SeminaristeEvalue[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const query = useDebouncedValue(searchTerm);
-  const [selectedNiveau, setSelectedNiveau] = useState("tous");
   const [selectedSeminaristes, setSelectedSeminaristes] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
-  /** Bulletin enregistré du premier séminariste coché (null : pas encore généré). */
+  /** Séminariste sélectionné affiché dans l'aperçu (« 1 sur N ») */
+  const [indexApercu, setIndexApercu] = useState(0);
+  /** Bulletin enregistré du séminariste affiché (null : pas encore généré). */
   const [apercu, setApercu] = useState<{ matricule: string; bulletin: Bulletin | null } | null>(null);
   const [versionApercu, setVersionApercu] = useState(0);
   const [generationErrors, setGenerationErrors] = useState<string[]>([]);
   const [recalculating, setRecalculating] = useState(false);
 
-  const premier = selectedSeminaristes[0] ?? null;
+  const count = selectedSeminaristes.length;
+  const index = Math.min(indexApercu, Math.max(0, count - 1));
+  const courant = selectedSeminaristes[index] ?? null;
 
   // F-A4 : après correction de notes, recalcul des moyennes et rangs de toute l'édition
   const recalculer = async () => {
@@ -107,35 +134,43 @@ export default function BulletinGenerationPage() {
 
   // Lecture seule : l'aperçu montre le bulletin déjà généré (aucune écriture à la sélection)
   useEffect(() => {
-    if (!premier) return;
+    if (!courant) return;
     let actif = true;
-    bulletinsApi.list({ matricule: premier, annee_scolaire: EDITION.anneeScolaire, limit: 1 })
+    bulletinsApi.list({ matricule: courant, annee_scolaire: EDITION.anneeScolaire, limit: 1 })
       .then(({ data }) => data[0] ?? null, () => null)
-      .then((bulletin) => { if (actif) setApercu({ matricule: premier, bulletin }); });
+      .then((bulletin) => { if (actif) setApercu({ matricule: courant, bulletin }); });
     return () => { actif = false; };
-  }, [premier, versionApercu]);
+  }, [courant, versionApercu]);
 
   const niveaux = useMemo(() => niveauxOf(seminaristes), [seminaristes]);
-  const filteredSeminaristes = useMemo(() => seminaristes.filter((sem) =>
-    (selectedNiveau === "tous" || sem.niveau === selectedNiveau) &&
+  // Compteurs des onglets : tiennent compte du niveau et de la recherche, pas de l'onglet
+  const horsOnglet = useMemo(() => seminaristes.filter((sem) =>
+    (f.niveau === "tous" || sem.niveau === f.niveau) &&
     matchesSearch(query, [sem.nom, sem.prenom, sem.matricule])
-  ), [seminaristes, query, selectedNiveau]);
-  const filteredKeys = filteredSeminaristes.map((s) => s.matricule);
+  ), [seminaristes, query, f.niveau]);
+  const compteurs = useMemo(() => compterOngletsBulletin(horsOnglet.map((s) => s.evaluation)), [horsOnglet]);
+  const filtres = useMemo(() => horsOnglet.filter((s) => dansOngletBulletin(onglet, s.evaluation)), [horsOnglet, onglet]);
+  const clesFiltrees = filtres.map((s) => s.matricule);
 
+  const parMatricule = useMemo(() => new Map(seminaristes.map((s) => [s.matricule, s])), [seminaristes]);
+  const choisis = selectedSeminaristes.flatMap((m) => parMatricule.get(m) ?? []);
+  const complets = choisis.filter((s) => bulletinComplet(s.evaluation));
+  const exclus = choisis.length - complets.length;
+  const aGenerer = blocage ? 0 : complets.length;
+
+  // Bulletins incomplets exclus d'office (guide § 13.5) ; le serveur refuse aussi (422) et nomme les notes manquantes
   const generatePDF = async () => {
-    if (blocage || selectedSeminaristes.length === 0) return;
+    if (blocage || complets.length === 0) return;
     try {
       setGenerating(true);
       await parametresPrets();
-      const choisis = selectedSeminaristes.flatMap((m) => seminaristes.find((s) => s.matricule === m) ?? []);
       const echecs: string[] = [];
       const pages: PageBulletin[] = [];
-      for (const identite of choisis) {
+      for (const identite of complets) {
         try {
           const bulletin = await scientificApi.generateBulletin({ matricule: identite.matricule, annee_scolaire: EDITION.anneeScolaire });
           pages.push({ bulletin, identite });
         } catch (error) {
-          // 422 : le serveur nomme les notes manquantes
           echecs.push(`${identite.nom} ${identite.prenom ?? ""} (${identite.matricule}) : ${messageErreur(error, "erreur")}`);
         }
       }
@@ -145,7 +180,7 @@ export default function BulletinGenerationPage() {
         const [ressources, avatars, { photos, illisibles }, rangs] = await Promise.all([
           chargerRessourcesBulletin(),
           chargerAvatars(),
-          chargerPhotos(choisis.map((s) => ({ cle: s.matricule, photoUrl: s.photo_url }))),
+          chargerPhotos(complets.map((s) => ({ cle: s.matricule, photoUrl: s.photo_url }))),
           // Rangs relus à la fin : chaque bulletin généré peut déplacer ceux des précédents
           bulletinsApi.list({ annee_scolaire: EDITION.anneeScolaire, limit: 1000 }).then(({ data }) => new Map(data.map((b) => [b.numero, b]))),
         ]);
@@ -172,25 +207,33 @@ export default function BulletinGenerationPage() {
     }
   };
 
-  const filteredOut = selectedNiveau !== "tous" || !!query.trim();
+  const filteredOut = f.niveau !== "tous" || !!query.trim() || onglet !== "tous";
   const resetFilters = () => {
     setSearchTerm("");
-    setSelectedNiveau("tous");
+    reinitialiser();
   };
-  const firstSelected = seminaristes.find((s) => s.matricule === premier);
-  const bulletinApercu = apercu?.matricule === premier ? apercu : null;
-  const count = selectedSeminaristes.length;
+  const changerSelection = (suivante: string[]) => setSelectedSeminaristes(suivante);
+  const basculer = (matricule: string, coche: boolean) => changerSelection(coche
+    ? addToSelection(selectedSeminaristes, [matricule])
+    : selectedSeminaristes.filter((m) => m !== matricule));
+
+  const affiche = courant ? parMatricule.get(courant) : undefined;
+  const bulletinApercu = apercu?.matricule === courant ? apercu : null;
+  const libelleGenerer = `Générer ${formatNombre(aGenerer)} ${aGenerer > 1 ? "bulletins" : "bulletin"} (PDF)`;
 
   const columns: Column<SeminaristeEvalue>[] = [
-    ...seminaristeColumns<SeminaristeEvalue>(),
     {
-      id: "notes", header: "Notes", sortValue: (s) => notesManquantes(s).length,
-      cell: (s) => {
-        const manquantes = notesManquantes(s);
-        return manquantes.length === 0
-          ? <StatusBadge tone="success" icon={null}>Complètes</StatusBadge>
-          : <StatusBadge tone="neutral" icon={null}>Manque : {manquantes.join(", ")}</StatusBadge>;
-      },
+      id: "seminariste", header: "Séminariste", sortValue: (s) => `${s.nom} ${s.prenom ?? ""}`,
+      cell: (s) => <Cell2 title={nomComplet(s)} subtitle={s.matricule} mono />,
+    },
+    {
+      id: "niveau", header: "Niveau", sortValue: (s) => libelleNiveau(s.niveau) ?? "", hideBelow: "sm",
+      cell: (s) => libelleNiveau(s.niveau) ?? <span className="text-muted-foreground">Non classé</span>,
+    },
+    { id: "notes", header: "Notes saisies", cell: (s) => <NotesSaisies evaluation={s.evaluation} /> },
+    {
+      id: "bulletin", header: "Bulletin", sortValue: (s) => (bulletinComplet(s.evaluation) ? 1 : 0),
+      cell: (s) => <EtatBulletin evaluation={s.evaluation} />,
     },
   ];
 
@@ -208,7 +251,7 @@ export default function BulletinGenerationPage() {
       />
 
       {generationErrors.length > 0 && (
-        <div role="alert" className="mb-6 space-y-2 rounded-lg border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive-strong">
+        <div role="alert" className="mb-6 space-y-2 rounded-xl bg-destructive-soft px-4 py-3 text-sm text-destructive-strong">
           <div className="flex items-start justify-between gap-2">
             <p className="font-semibold">Bulletins à compléter</p>
             <Button variant="link" size="sm" className="h-auto p-0 text-destructive-strong" onClick={() => setGenerationErrors([])}>
@@ -221,95 +264,146 @@ export default function BulletinGenerationPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <ListPanel title="Séminaristes" description="Cochez les séminaristes dont vous voulez générer le bulletin.">
-            <FilterBar
-              search={searchTerm}
-              onSearchChange={setSearchTerm}
-              searchLabel="Rechercher un séminariste"
-              searchPlaceholder="Nom, prénom ou matricule…"
-              filters={<NiveauFilter value={selectedNiveau} onChange={setSelectedNiveau} niveaux={niveaux} />}
-              activeFilters={selectedNiveau !== "tous" ? [{ label: `Niveau : ${selectedNiveau}`, onRemove: () => setSelectedNiveau("tous") }] : []}
-              onReset={resetFilters}
-              count={seminaristes.length > 0 ? countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes") : undefined}
-              actions={
-                <>
-                  <SelectionActions
-                    filteredCount={filteredKeys.length}
-                    allFilteredSelected={isAllSelected(selectedSeminaristes, filteredKeys)}
-                    selectedCount={count}
-                    onSelectFiltered={() => setSelectedSeminaristes((prev) => addToSelection(prev, filteredKeys))}
-                    onClear={() => setSelectedSeminaristes([])}
-                  />
-                  <Button variant="outline" size="icon" onClick={fetchSeminaristes} disabled={loading} aria-label="Actualiser la liste">
-                    <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.62fr_1fr]">
+        <div className="min-w-0">
+          <DataTable
+            id={ID_TABLE}
+            caption="Séminaristes à sélectionner pour les bulletins"
+            toolbar={
+              <FilterBar
+                surface="carte"
+                tabs={
+                  <StatusTabs label="État des bulletins" controls={ID_TABLE} value={onglet}
+                    onChange={(o) => modifier({ onglet: o })}
+                    tabs={ONGLETS_BULLETIN.map((o) => ({ ...o, count: compteurs[o.value] }))} />
+                }
+                search={searchTerm}
+                onSearchChange={(v) => { setSearchTerm(v); if (lirePage(f.page) !== 1) modifier({ page: "1" }); }}
+                searchLabel="Rechercher un séminariste"
+                searchPlaceholder="Nom, prénom ou matricule…"
+                filters={
+                  <FilterSelect label="Niveau" value={f.niveau} defaultValue="tous" onChange={(niveau) => modifier({ niveau })}
+                    options={[{ value: "tous", label: "Tous" }, ...niveaux.map((n) => ({ value: n, label: libelleNiveau(n) ?? n }))]} />
+                }
+                activeFilters={f.niveau !== "tous" ? [{ label: `Niveau : ${libelleNiveau(f.niveau)}`, onRemove: () => modifier({ niveau: "tous" }) }] : []}
+                onReset={resetFilters}
+                count={seminaristes.length > 0 ? countLabel(filtres.length, seminaristes.length, "séminariste", "séminaristes") : undefined}
+                actions={!isAllSelected(selectedSeminaristes, clesFiltrees) && clesFiltrees.length > 0 ? (
+                  <Button type="button" variant="tonal" size="sm" onClick={() => changerSelection(addToSelection(selectedSeminaristes, clesFiltrees))}>
+                    Tout sélectionner ({formatNombre(clesFiltrees.length)})
                   </Button>
-                </>
-              }
-            />
-            <DataTable
-              caption="Séminaristes à sélectionner pour les bulletins"
-              columns={columns}
-              rows={filteredSeminaristes}
-              getRowKey={(s) => s.matricule}
-              loading={loading}
-              error={loadError}
-              onRetry={fetchSeminaristes}
-              pageSize={25}
-              selection={{
-                selected: new Set(selectedSeminaristes),
-                onChange: (next) => setSelectedSeminaristes((prev) => applySelection(prev, next)),
-                label: (s) => `${s.nom} ${s.prenom ?? ""}`.trim(),
-              }}
-              empty={
-                <EmptyState
-                  icon={Users}
-                  title={filteredOut ? "Aucun résultat" : "Aucun séminariste"}
-                  message={filteredOut ? "Aucun séminariste ne correspond à ces filtres." : "Aucun séminariste n'est encore inscrit."}
-                  action={filteredOut ? <Button variant="outline" onClick={resetFilters}>Réinitialiser les filtres</Button> : undefined}
-                />
-              }
-            />
-          </ListPanel>
+                ) : undefined}
+              />
+            }
+            columns={columns}
+            rows={filtres}
+            getRowKey={(s) => s.matricule}
+            loading={loading}
+            error={loadError}
+            onRetry={fetchSeminaristes}
+            pageSize={25}
+            noun={["séminariste", "séminaristes"]}
+            sort={lireTri(f.tri, COLONNES_TRIABLES)}
+            onSortChange={(tri) => modifier({ tri: ecrireTri(tri) })}
+            page={lirePage(f.page)}
+            onPageChange={(page) => modifier({ page: String(page) })}
+            selection={{
+              selected: new Set(selectedSeminaristes),
+              onChange: (next) => changerSelection(applySelection(selectedSeminaristes, next)),
+              label: (s) => `${s.nom} ${s.prenom ?? ""}`.trim(),
+            }}
+            bulkActions={() => (
+              <Button size="sm" onClick={generatePDF} disabled={aGenerer === 0 || generating}>
+                <Printer aria-hidden="true" /> {libelleGenerer}
+              </Button>
+            )}
+            renderCard={(s) => {
+              const coche = selectedSeminaristes.includes(s.matricule);
+              return (
+                <label className="flex cursor-pointer items-start gap-3 rounded-[18px] bg-card p-3.5 shadow-soft has-[:focus-visible]:shadow-(--focus)">
+                  <Checkbox checked={coche} onCheckedChange={(v) => basculer(s.matricule, v === true)}
+                    aria-label={`Sélectionner ${s.nom} ${s.prenom ?? ""}`.trim()} className="mt-0.5" />
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span className="flex items-start justify-between gap-2">
+                      <Cell2 title={nomComplet(s)} subtitle={s.matricule} mono nowrap={false} />
+                      <EtatBulletin evaluation={s.evaluation} />
+                    </span>
+                    <NotesSaisies evaluation={s.evaluation} />
+                  </span>
+                </label>
+              );
+            }}
+            empty={
+              <EmptyState
+                icon={Users}
+                title={filteredOut ? "Aucun résultat" : "Aucun séminariste"}
+                message={filteredOut ? "Aucun séminariste ne correspond à ces filtres." : "Aucun séminariste n'est encore inscrit."}
+                action={filteredOut ? <Button variant="tonal" size="sm" onClick={resetFilters}>Tout effacer</Button> : undefined}
+              />
+            }
+          />
         </div>
 
-        <div className="min-w-0 space-y-6">
-          {blocage && (
-            <Alert variant="destructive">
-              <AlertTriangle aria-hidden="true" />
-              <AlertTitle>Génération impossible</AlertTitle>
-              <AlertDescription>{blocage}</AlertDescription>
-            </Alert>
-          )}
+        <div className="min-w-0 space-y-6 lg:sticky lg:top-3 lg:self-start">
+          {blocage && <Note tone="warn" title="Génération impossible.">{blocage}</Note>}
           <PreviewPanel
             title="Aperçu du bulletin"
             emptyIcon={FileText}
-            emptyMessage="Sélectionnez un séminariste pour afficher l'aperçu de son bulletin."
-            footer={bulletinApercu?.bulletin?.a_recalculer ? (
-              <p className="text-sm text-warning-strong">
-                Une note a changé depuis la génération de ce bulletin : générez-le de nouveau ou recalculez les bulletins.
-              </p>
+            emptyMessage="Sélectionnez un séminariste pour voir son bulletin."
+            footer={count > 1 || bulletinApercu?.bulletin?.a_recalculer ? (
+              <div className="space-y-3">
+                {count > 1 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <Button variant="tonal" size="icon" onClick={() => setIndexApercu(Math.max(0, index - 1))} disabled={index === 0}
+                      aria-label="Séminariste précédent">
+                      <ChevronLeft aria-hidden="true" />
+                    </Button>
+                    <p className="text-sm text-muted-foreground" aria-live="polite">
+                      <b className="font-semibold text-foreground">{formatNombre(index + 1)}</b> sur {formatNombre(count)}
+                      {affiche && <span className="sr-only"> : {nomComplet(affiche)}</span>}
+                    </p>
+                    <Button variant="tonal" size="icon" onClick={() => setIndexApercu(Math.min(count - 1, index + 1))} disabled={index >= count - 1}
+                      aria-label="Séminariste suivant">
+                      <ChevronRight aria-hidden="true" />
+                    </Button>
+                  </div>
+                )}
+                {bulletinApercu?.bulletin?.a_recalculer && (
+                  <p className="text-sm text-warning-strong">
+                    Une note a changé depuis la génération de ce bulletin : générez-le de nouveau ou recalculez les bulletins.
+                  </p>
+                )}
+              </div>
             ) : undefined}
           >
-            {firstSelected && bulletinApercu ? (
+            {affiche && bulletinApercu ? (
               bulletinApercu.bulletin ? (
-                <ApercuBulletin bulletin={bulletinApercu.bulletin} identite={firstSelected} photoUrl={firstSelected.photo_url} edition={edition} />
+                <ApercuBulletin bulletin={bulletinApercu.bulletin} identite={affiche} photoUrl={affiche.photo_url} edition={edition} />
               ) : (
-                <p className="rounded-lg bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
-                  Le bulletin de {firstSelected.nom} {firstSelected.prenom} n&apos;est pas encore généré.
-                  {notesManquantes(firstSelected).length > 0 && ` Il manque : ${notesManquantes(firstSelected).join(", ")}.`}
+                <p className="w-full rounded-xl bg-tint px-4 py-6 text-center text-sm text-muted-foreground">
+                  Le bulletin de {affiche.nom} {affiche.prenom} n&apos;est pas encore généré.
+                  {!bulletinComplet(affiche.evaluation) && ` Il manque : ${libelleManquantes(notesManquantesBulletin(affiche.evaluation))}.`}
                 </p>
               )
             ) : null}
           </PreviewPanel>
 
           <GeneratePanel
-            label={`Générer ${count} bulletin${count > 1 ? "s" : ""} (PDF)`}
+            label={libelleGenerer}
             icon={Printer}
-            count={blocage ? 0 : count}
+            count={aGenerer}
             generating={generating}
             onGenerate={generatePDF}
+            description={count === 0 ? "Aucun séminariste sélectionné." : `${pluriel(count, "séminariste sélectionné", "séminaristes sélectionnés")}.`}
+            warning={exclus > 0 ? (
+              <Note tone="warn">
+                {formatNombre(exclus)} {exclus > 1 ? "bulletins incomplets seront exclus." : "bulletin incomplet sera exclu."}{" "}
+                <button type="button" className="font-semibold underline underline-offset-2 focus-visible:rounded-sm focus-visible:shadow-(--focus) focus-visible:outline-none"
+                  onClick={() => modifier({ onglet: "incomplets" })}>
+                  Voir les notes manquantes
+                </button>
+              </Note>
+            ) : undefined}
             notes={["A4 paysage, un bulletin par page", "Moyenne : (test d'entrée + conduite + 2 × test de sortie) / 4", "Rang parmi les séminaristes du même niveau"]}
           />
         </div>

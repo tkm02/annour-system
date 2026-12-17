@@ -4,21 +4,23 @@
 // aperçu du PDF réel (premier élément sélectionné), génération avec progression, fiches incomplètes signalées.
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
-import { AlertTriangle, Download, Eye, FileText, Loader2, RefreshCw, Users } from "lucide-react"
+import { Download, Eye, FileText, Loader2, Users } from "lucide-react"
 import { toast } from "sonner"
 
 import { DataTable, type Column } from "@/components/common/data-table"
-import { FilterBar } from "@/components/common/filter-bar"
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
+import { Note } from "@/components/common/note"
 import { EmptyState, errorText } from "@/components/common/states"
-import { ListPanel, SelectionActions } from "@/components/documents/document-panels"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Cell2 } from "@/components/common/table-cells"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { nomFichier, trierParGroupe } from "@/lib/documents/donnees"
 import type { Etape } from "@/lib/documents/generer"
 import { telecharger } from "@/lib/documents/generer"
+import { formatNombre } from "@/lib/format"
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection"
 import { countLabel, matchesSearch } from "@/lib/table"
 
@@ -148,15 +150,8 @@ export function ImpressionDocuments<D extends DonneesDocument>({
   const colonnes: Column<LigneDocument<D>>[] = [
     {
       id: "nom", header: "Nom et prénoms", sortValue: (l) => `${l.donnees.nom} ${l.donnees.prenoms ?? ""}`,
-      cell: (l) => (
-        <div className="min-w-0">
-          <div className="font-medium">{l.donnees.nom || "—"}</div>
-          <div className="text-sm text-muted-foreground">{l.donnees.prenoms}</div>
-        </div>
-      ),
+      cell: (l) => <Cell2 title={`${l.donnees.nom || "—"} ${l.donnees.prenoms ?? ""}`.trim()} subtitle={l.identifiant} mono />,
     },
-    { id: "identifiant", header: "Identifiant", hideBelow: "md", sortValue: (l) => l.identifiant,
-      cell: (l) => <span className="font-mono text-xs">{l.identifiant}</span> },
     ...criteres.map((c): Column<LigneDocument<D>> => ({
       id: c.id, header: c.libelle, hideBelow: "sm", sortValue: (l) => l.criteres[c.id] ?? "",
       cell: (l) => l.criteres[c.id] || <span className="text-muted-foreground">—</span>,
@@ -180,82 +175,95 @@ export function ImpressionDocuments<D extends DonneesDocument>({
 
   const nombre = choisies.length
   const pluriel = nombre > 1 ? "s" : ""
+  const filtre = filtresActifs.length > 0 || !!requete
+  const libelleTelecharger = `Télécharger ${nombre > 0 ? `${formatNombre(nombre)} ${unite}${pluriel}` : ""} (PDF)`.replace("  ", " ")
+  const basculer = (cle: string, coche: boolean) => setSelection((sel) => (coche ? addToSelection(sel, [cle]) : sel.filter((c) => c !== cle)))
+  const tableId = `table-${type}-${nomProfil}`
 
+  // Guide des écrans métier § 13.5 (même schéma que les bulletins) : liste à gauche, panneau collant à droite
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2">
-        <ListPanel title={titre} description={description}>
-          <FilterBar
-            search={recherche}
-            onSearchChange={setRecherche}
-            searchLabel={`Rechercher dans la liste : ${titre}`}
-            searchPlaceholder="Nom, prénoms ou identifiant…"
-            filters={criteres.map((c) => (
-              <Select key={c.id} value={filtres[c.id] ?? TOUS} onValueChange={(v) => setFiltres((f) => ({ ...f, [c.id]: v }))}>
-                <SelectTrigger className="w-full bg-card sm:w-52" aria-label={`Filtrer par ${c.libelle.toLowerCase()}`}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TOUS}>{c.tous}</SelectItem>
-                  {valeurs[c.id].map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            ))}
-            activeFilters={filtresActifs}
-            onReset={reinitialiser}
-            count={lignes.length > 0 ? countLabel(filtrees.length, lignes.length, "personne", "personnes") : undefined}
-            actions={
-              <>
-                <SelectionActions
-                  filteredCount={clesFiltrees.length}
-                  allFilteredSelected={isAllSelected(selection, clesFiltrees)}
-                  selectedCount={nombre}
-                  onSelectFiltered={() => setSelection((s) => addToSelection(s, clesFiltrees))}
-                  onClear={() => setSelection([])}
-                />
-                <Button variant="outline" size="icon" onClick={onRecharger} disabled={chargement} aria-label="Actualiser la liste">
-                  <RefreshCw className={chargement ? "animate-spin" : undefined} aria-hidden="true" />
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.62fr_1fr]">
+      <section aria-labelledby={`${tableId}-titre`} className="min-w-0 space-y-3">
+        <div>
+          <h2 id={`${tableId}-titre`} className="text-lg font-bold text-heading">{titre}</h2>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        <DataTable
+          id={tableId}
+          caption={`${titre} : sélection pour l'impression`}
+          toolbar={
+            <FilterBar
+              surface="carte"
+              search={recherche}
+              onSearchChange={setRecherche}
+              searchLabel={`Rechercher dans la liste : ${titre}`}
+              searchPlaceholder="Nom, prénoms ou identifiant…"
+              filters={criteres.map((c) => (
+                <FilterSelect key={c.id} label={c.libelle} value={filtres[c.id] ?? TOUS} defaultValue={TOUS}
+                  onChange={(v) => setFiltres((f) => ({ ...f, [c.id]: v }))}
+                  options={[{ value: TOUS, label: "Tous" }, ...valeurs[c.id].map((v) => ({ value: v, label: v }))]} />
+              ))}
+              activeFilters={filtresActifs}
+              onReset={reinitialiser}
+              count={lignes.length > 0 ? countLabel(filtrees.length, lignes.length, "personne", "personnes") : undefined}
+              actions={!isAllSelected(selection, clesFiltrees) && clesFiltrees.length > 0 ? (
+                <Button type="button" variant="tonal" size="sm" onClick={() => setSelection((sel) => addToSelection(sel, clesFiltrees))}>
+                  Tout sélectionner ({formatNombre(clesFiltrees.length)})
                 </Button>
-              </>
-            }
-          />
-          <DataTable
-            caption={`${titre} : sélection pour l'impression`}
-            columns={colonnes}
-            rows={filtrees}
-            getRowKey={(l) => l.donnees.cle}
-            loading={chargement}
-            error={erreur}
-            onRetry={onRecharger}
-            pageSize={25}
-            selection={{
-              selected: new Set(selection),
-              onChange: (next) => setSelection((s) => applySelection(s, next)),
-              label: (l) => `${l.donnees.nom} ${l.donnees.prenoms ?? ""}`.trim(),
-            }}
-            empty={
-              <EmptyState
-                icon={Users}
-                title={filtresActifs.length || requete ? "Aucun résultat" : "Liste vide"}
-                message={filtresActifs.length || requete ? "Personne ne correspond à ces filtres." : "Aucune personne à afficher pour l'édition en cours."}
-                action={filtresActifs.length || requete ? <Button variant="outline" onClick={reinitialiser}>Réinitialiser les filtres</Button> : undefined}
-              />
-            }
-          />
-        </ListPanel>
-      </div>
+              ) : undefined}
+            />
+          }
+          columns={colonnes}
+          rows={filtrees}
+          getRowKey={(l) => l.donnees.cle}
+          loading={chargement}
+          error={erreur}
+          onRetry={onRecharger}
+          pageSize={25}
+          noun={["personne", "personnes"]}
+          selection={{
+            selected: new Set(selection),
+            onChange: (next) => setSelection((sel) => applySelection(sel, next)),
+            label: (l) => `${l.donnees.nom} ${l.donnees.prenoms ?? ""}`.trim(),
+          }}
+          bulkActions={() => (
+            <Button size="sm" onClick={() => lancer(choisies, "telecharger")} disabled={nombre === 0 || occupe || !!blocage}>
+              <FileText aria-hidden="true" /> {type === "badges" ? "Imprimer les badges" : "Imprimer les diplômes"}
+            </Button>
+          )}
+          renderCard={(l) => (
+            <label className="flex cursor-pointer items-start gap-3 rounded-[18px] bg-card p-3.5 shadow-soft has-[:focus-visible]:shadow-(--focus)">
+              <Checkbox checked={selection.includes(l.donnees.cle)} onCheckedChange={(v) => basculer(l.donnees.cle, v === true)}
+                aria-label={`Sélectionner ${l.donnees.nom} ${l.donnees.prenoms ?? ""}`.trim()} className="mt-0.5" />
+              <span className="min-w-0 flex-1 space-y-1">
+                <Cell2 title={`${l.donnees.nom || "—"} ${l.donnees.prenoms ?? ""}`.trim()} subtitle={l.identifiant} mono nowrap={false} />
+                {criteres.some((c) => l.criteres[c.id]) && (
+                  <span className="block text-xs text-muted-foreground">{criteres.map((c) => l.criteres[c.id]).filter(Boolean).join(" · ")}</span>
+                )}
+                {l.donnees.manques.length > 0 && (
+                  <span className="block text-xs text-warning-strong">À compléter : {l.donnees.manques.map((m) => LIBELLES_MANQUES[m] ?? m).join(", ")}</span>
+                )}
+              </span>
+            </label>
+          )}
+          empty={
+            <EmptyState
+              icon={Users}
+              title={filtre ? "Aucun résultat" : "Liste vide"}
+              message={filtre ? "Personne ne correspond à ces filtres." : "Aucune personne à afficher pour l'édition en cours."}
+              action={filtre ? <Button variant="tonal" size="sm" onClick={reinitialiser}>Tout effacer</Button> : undefined}
+            />
+          }
+        />
+      </section>
 
-      <div className="space-y-6">
-        {blocage && (
-          <Alert variant="destructive">
-            <AlertTriangle aria-hidden="true" />
-            <AlertTitle>Génération impossible</AlertTitle>
-            <AlertDescription>{blocage}</AlertDescription>
-          </Alert>
-        )}
+      <div className="min-w-0 space-y-6 lg:sticky lg:top-3 lg:self-start">
+        {blocage && <Note tone="warn" title="Génération impossible.">{blocage}</Note>}
         <Card className="gap-4">
           <CardHeader>
             <CardTitle className="text-base">Génération</CardTitle>
             <CardDescription>
-              {nombre === 0 ? "Aucune personne sélectionnée." : `${nombre} personne${pluriel} sélectionnée${pluriel}.`}
+              {nombre === 0 ? "Aucune personne sélectionnée." : `${formatNombre(nombre)} personne${pluriel} sélectionnée${pluriel}.`}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -276,18 +284,18 @@ export function ImpressionDocuments<D extends DonneesDocument>({
             )}
             {options}
             {incompletes.length > 0 && (
-              <p className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning-strong">
+              <Note tone="warn">
                 {incompletes.length} fiche{incompletes.length > 1 ? "s" : ""} sélectionnée{incompletes.length > 1 ? "s" : ""} incomplète{incompletes.length > 1 ? "s" : ""} :
                 les informations absentes ne seront pas imprimées (colonne « À compléter »).
-              </p>
+              </Note>
             )}
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-              <Button variant="outline" onClick={() => lancer(choisies.slice(0, 1), "apercu")} disabled={nombre === 0 || occupe || !!blocage}>
+            <div className="grid gap-2 sm:grid-cols-[auto_1fr]">
+              <Button variant="tonal" onClick={() => lancer(choisies.slice(0, 1), "apercu")} disabled={nombre === 0 || occupe || !!blocage}>
                 <Eye aria-hidden="true" /> Aperçu
               </Button>
-              <Button onClick={() => lancer(choisies, "telecharger")} disabled={nombre === 0 || occupe || !!blocage}>
+              <Button onClick={() => lancer(choisies, "telecharger")} disabled={nombre === 0 || occupe || !!blocage} aria-busy={occupe || undefined}>
                 {occupe ? <Loader2 className="animate-spin" aria-hidden="true" /> : <FileText aria-hidden="true" />}
-                Télécharger {nombre > 0 ? `${nombre} ${unite}${pluriel}` : ""} (PDF)
+                {libelleTelecharger}
               </Button>
             </div>
             {etape && (
@@ -295,7 +303,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
                 {etape.libelle}{etape.total ? ` (${etape.faits ?? 0} / ${etape.total})` : "…"}
               </p>
             )}
-            <ul className="list-disc space-y-1 rounded-md bg-muted px-6 py-3 text-xs text-muted-foreground">
+            <ul className="list-disc space-y-1 rounded-xl bg-tint px-6 py-3 text-xs text-muted-foreground">
               {notes.map((note) => <li key={note}>{note}</li>)}
             </ul>
           </CardContent>
@@ -307,7 +315,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
               <Button variant="ghost" size="sm" onClick={() => setApercu(null)}>Fermer</Button>
             </CardHeader>
             <CardContent>
-              <iframe title={`Aperçu du ${unite}`} src={`${apercu}#toolbar=0&view=FitH`} className="h-[32rem] w-full rounded-md border border-border bg-white" />
+              <iframe title={`Aperçu du ${unite}`} src={`${apercu}#toolbar=0&view=FitH`} className="h-[32rem] w-full rounded-xl bg-white" />
             </CardContent>
           </Card>
         )}
