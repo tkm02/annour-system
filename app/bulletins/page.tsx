@@ -407,7 +407,7 @@ export default function BulletinGenerationPage() {
                 </button>
               </Note>
             ) : undefined}
-            notes={["A4 paysage, un bulletin par page", "Moyenne : (test d'entrée + conduite + 2 × test de sortie) / 4", "Rang parmi les séminaristes du même niveau"]}
+            notes={["A5, deux bulletins par feuille A4 paysage (trait de coupe au milieu)", "Moyenne : (test d'entrée + conduite + 2 × test de sortie) / 4", "Rang parmi les séminaristes du même niveau"]}
           />
         </div>
       </div>
