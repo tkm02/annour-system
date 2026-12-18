@@ -10,6 +10,7 @@ import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-c
 import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, errorText } from "@/components/common/states"
 import EvaluationDetailDialog from "@/components/evaluations/evaluation-detail-dialog"
+import { Note } from "@/components/common/note"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,8 +20,8 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useRemoteData } from "@/hooks/use-remote-data"
 import { evaluationsApi } from "@/lib/api"
 import {
-  BAREME_TEST_ENTREE, FILTRES_STATUT_EVALUATION, NIVEAUX_CORAN, formatNote, libelleManquantes, tonMention,
-  type FiltreStatutEvaluation, type LigneEvaluation,
+  BAREME_TEST_ENTREE, FILTRES_STATUT_EVALUATION, NIVEAUX_CORAN, formatNote, libelleManquantes, tableauAncien,
+  tonMention, type FiltreStatutEvaluation, type LigneEvaluation,
 } from "@/lib/evaluations"
 import { correspondNiveauFiltre, niveauSeminaire, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 import { canWriteEvaluations } from "@/lib/roles"
@@ -72,6 +73,8 @@ export default function EvaluationsPage() {
     && correspondNiveauFiltre(l.niveau, niveau)
     && (statut === "all" || STATUTS[statut](l))), [list, query, niveau, statut])
   const ligneDetail = list.find((l) => l.matricule === detail) ?? null
+  // Édition passée consultée (super_admin) : ancien modèle, en lecture (onglet Notes retiré le 2026-12-18)
+  const ancien = tableauAncien(list)
 
   const reset = () => {
     setSearchTerm("")
@@ -124,14 +127,14 @@ export default function EvaluationsPage() {
     { id: "coran", header: "Coran", cell: (l) => l.coran_niveau ?? <span className="text-muted-foreground">—</span>,
       sortValue: (l) => (l.coran_niveau ? NIVEAUX_CORAN.indexOf(l.coran_niveau as never) : null), hideBelow: "lg" },
     {
-      id: "conduite", header: "Conduite", sortValue: (l) => l.conduite.note, align: "right",
-      cell: (l) => (
+      id: "conduite", header: "Conduite", sortValue: (l) => l.conduite?.note ?? null, align: "right",
+      cell: (l) => l.conduite ? (
         <span className="tabular-nums" title={`${l.conduite.absences} absence(s) non justifiée(s)`}>
           {formatNote(l.conduite.note)}{l.conduite.absences > 0 && (
             <span className="ml-1 text-xs text-muted-foreground">({l.conduite.absences} abs.)</span>
           )}
         </span>
-      ),
+      ) : <span className="text-muted-foreground">—</span>,
     },
     { id: "sortie", header: "Sortie", cell: (l) => l.test_sortie === null ? <span className="text-muted-foreground">—</span>
       : <span className="tabular-nums">{formatNote(l.test_sortie)}</span>, sortValue: (l) => l.test_sortie, align: "right" },
@@ -144,6 +147,24 @@ export default function EvaluationsPage() {
       ),
     },
   ]
+
+  const evaluationAncienne = (i: number) => (l: LigneEvaluation) => l.evaluations_anciennes?.[i] ?? null
+  // Ancien modèle : test d'entrée + évaluations 1 à 3, moyenne et mention de l'ancien bulletin
+  const colonnesAnciennes: Column<LigneEvaluation>[] = [
+    ...columns.filter((c) => ["matricule", "nom", "niveau", "entree"].includes(c.id)),
+    ...[0, 1, 2].map((i): Column<LigneEvaluation> => ({
+      id: `evaluation-${i + 1}`, header: `Éval. ${i + 1}`, align: "right", sortValue: evaluationAncienne(i),
+      cell: (l) => <span className="tabular-nums">{formatNote(evaluationAncienne(i)(l))}</span>,
+    })),
+    ...columns.filter((c) => c.id === "moyenne"),
+  ]
+
+  // Carte (petits écrans) : mêmes notes que les colonnes du tableau
+  const casesCarte = (l: LigneEvaluation): [string, React.ReactNode][] => ancien
+    ? [["Entrée", entree(l)], ...[0, 1, 2].map((i): [string, React.ReactNode] =>
+      [`Éval. ${i + 1}`, formatNote(evaluationAncienne(i)(l))])]
+    : [["Entrée", entree(l)], ["Coran", l.coran_niveau ?? "—"], ["Conduite", formatNote(l.conduite?.note)],
+      ["Sortie", formatNote(l.test_sortie)]]
 
   const e = effectifs.data
   const chargement = lignes.loading && !lignes.data
@@ -176,7 +197,12 @@ export default function EvaluationsPage() {
           </StatGrid>
         ) : null}
 
-        {e && (
+        {ancien && (
+          <Note title="Édition passée, en lecture seule.">
+            Notes de l&apos;ancien modèle : test d&apos;entrée et évaluations 1 à 3 ; moyenne et mention de leur bulletin.
+          </Note>
+        )}
+        {e && !ancien && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="gap-3 py-4">
               <CardHeader className="px-4">
@@ -262,14 +288,14 @@ export default function EvaluationsPage() {
                     {NIVEAU_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <Select value={statut} onValueChange={(v) => setStatut(v as FiltreStatutEvaluation)}>
+                {!ancien && <Select value={statut} onValueChange={(v) => setStatut(v as FiltreStatutEvaluation)}>
                   <SelectTrigger className="w-full bg-card sm:w-[230px]" aria-label="Filtrer par statut">
                     <SelectValue placeholder="Statut" />
                   </SelectTrigger>
                   <SelectContent>
                     {FILTRES_STATUT_EVALUATION.map((f) => <SelectItem key={f.valeur} value={f.valeur}>{f.libelle}</SelectItem>)}
                   </SelectContent>
-                </Select>
+                </Select>}
               </>
             }
             activeFilters={filtresActifs}
@@ -279,7 +305,7 @@ export default function EvaluationsPage() {
 
           <DataTable
             caption="Évaluations des séminaristes"
-            columns={columns}
+            columns={ancien ? colonnesAnciennes : columns}
             rows={filtrees}
             getRowKey={(l) => l.matricule}
             loading={chargement}
@@ -303,8 +329,7 @@ export default function EvaluationsPage() {
                   {niveauBadge(l)}
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-center text-sm min-[480px]:grid-cols-4">
-                  {([["Entrée", entree(l)], ["Coran", l.coran_niveau ?? "—"], ["Conduite", formatNote(l.conduite.note)],
-                    ["Sortie", formatNote(l.test_sortie)]] as const).map(([t, v]) => (
+                  {casesCarte(l).map(([t, v]) => (
                     <div key={t} className="rounded-md bg-muted/60 p-1.5">
                       <dt className="text-xs text-muted-foreground">{t}</dt><dd className="font-semibold">{v}</dd>
                     </div>
@@ -312,7 +337,7 @@ export default function EvaluationsPage() {
                 </dl>
                 <div className="flex items-center justify-between gap-2">
                   {moyenne(l)}
-                  <Button size="sm" variant="outline" onClick={() => setDetail(l.matricule)}>Détail</Button>
+                  {!ancien && <Button size="sm" variant="outline" onClick={() => setDetail(l.matricule)}>Détail</Button>}
                 </div>
               </div>
             )}

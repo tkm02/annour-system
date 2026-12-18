@@ -82,6 +82,7 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
   }
 
   const c = ligne.conduite
+  if (!c) return null   // édition passée (ancien modèle) : pas de détail ni de saisie
   const ligneInfo = (libelle: string, contenu: React.ReactNode) => (
     <div className="flex items-start justify-between gap-3 border-b border-border py-2 text-sm">
       <dt className="text-muted-foreground">{libelle}</dt>

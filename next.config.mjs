@@ -9,6 +9,8 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Onglet Notes retiré (2026-12-18) : les notes se saisissent dans Évaluations
+  redirects: async () => [{ source: "/notes", destination: "/attributions", permanent: false }],
   headers: async () => [
     {
       source: "/:path*",

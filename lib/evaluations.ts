@@ -42,7 +42,8 @@ export interface LigneEvaluation {
   age_declare?: boolean
   coran_niveau: string | null
   coran_a_signaler: boolean
-  conduite: Conduite
+  /** null pour une édition passée (ancien modèle, sans conduite) */
+  conduite: Conduite | null
   test_sortie: number | null
   moyenne: number | null
   provisoire: number | null
@@ -50,12 +51,22 @@ export interface LigneEvaluation {
   manquantes: NoteManquante[]
   a_reclasser: boolean
   ancienne_note_entree?: number | null
+  /** « ancien » : édition passée (test d'entrée + évaluations 1 à 3, lecture seule), consultée par le super_admin */
+  modele?: "pondere" | "ancien"
+  /** Ancien modèle : évaluations 1 à 3 (null : manquante) */
+  evaluations_anciennes?: (number | null)[]
 }
+
+/** Vrai si le tableau vient d'une édition passée (ancien modèle de notes, en lecture). */
+export const tableauAncien = (lignes: readonly Pick<LigneEvaluation, "modele">[]) =>
+  lignes.some((l) => l.modele === "ancien")
 
 export interface Effectifs {
   total: number
   /** Pépinière : hors évaluation (ni test, ni séance, ni bulletin) */
   pepiniere?: number
+  /** Moyenne des moyennes complètes (null : aucune) */
+  moyenne_generale?: number | null
   classes: number
   non_classes: number
   tests_entree: number
@@ -124,6 +135,9 @@ export const BAREME_TEST_ENTREE: readonly { de: number; a: number; niveau: strin
 ]
 
 export const NIVEAUX_CORAN = ["Débutant", "Intermédiaire", "Avancé", "Avancé Pro"] as const
+
+/** Mentions du serveur (app/utils/evaluations.py:get_mention), de la meilleure à la plus basse. */
+export const MENTIONS = ["Excellent", "Très bien", "Bien", "Passable", "Insuffisant"] as const
 
 export const FILTRES_STATUT_EVALUATION: { valeur: FiltreStatutEvaluation; libelle: string }[] = [
   { valeur: "all", libelle: "Tous les statuts" },

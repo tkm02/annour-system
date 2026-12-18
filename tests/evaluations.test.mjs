@@ -5,9 +5,17 @@ import assert from "node:assert/strict";
 
 const {
   BAREME_TEST_ENTREE, feuilleCsv, formatNote, libelleChampHistorique, libelleCreneau, libelleManquantes, lireNote,
-  nomFichierFeuille, tauxSeance, tonMention,
+  nomFichierFeuille, tauxSeance, tonMention, tableauAncien, MENTIONS,
   bulletinComplet, compterOngletsBulletin, dansOngletBulletin, notesManquantesBulletin, PARTIES_BULLETIN,
 } = await import("../lib/evaluations.ts");
+
+test("édition passée : tableau de l'ancien modèle détecté ; mentions dans l'ordre du serveur", () => {
+  assert.equal(tableauAncien([{ modele: "ancien" }, { modele: "ancien" }]), true);
+  assert.equal(tableauAncien([{ modele: "pondere" }, {}]), false);
+  assert.equal(tableauAncien([]), false);
+  assert.deepEqual([...MENTIONS], ["Excellent", "Très bien", "Bien", "Passable", "Insuffisant"]);
+  for (const mention of MENTIONS) assert.ok(tonMention(mention));
+});
 
 test("barème du 2026-12-14 : bornes incluses, sans trou ni chevauchement de 0 à 20", () => {
   // Demi-points (2026-12-18) : aucun trou entre deux tranches (8,5 puis 9)
