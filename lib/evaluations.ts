@@ -54,6 +54,8 @@ export interface LigneEvaluation {
 
 export interface Effectifs {
   total: number
+  /** Pépinière : hors évaluation (ni test, ni séance, ni bulletin) */
+  pepiniere?: number
   classes: number
   non_classes: number
   tests_entree: number

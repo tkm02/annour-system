@@ -27,6 +27,7 @@ import { useFiltresUrl } from "@/hooks/use-filtres-url";
 import { type Bulletin, bulletinsApi, evaluationsApi, scientificApi, type Seminariste } from "@/lib/api";
 import { bulletinsPDF, chargerRessourcesBulletin, type PageBulletin } from "@/lib/documents/bulletin";
 import { chargerAvatars, chargerPhotos } from "@/lib/documents/images";
+import { estPepiniere } from "@/lib/documents/donnees";
 import { EDITION } from "@/lib/edition";
 import {
   bulletinComplet, compterOngletsBulletin, dansOngletBulletin, libelleManquantes, notesManquantesBulletin,
@@ -120,7 +121,9 @@ export default function BulletinGenerationPage() {
         toutesLesEvaluations(evaluationsApi.list),
       ]);
       const parMatricule = new Map(evaluations.map((e) => [e.matricule, e]));
-      setSeminaristes(sansExpirees(liste.data as Seminariste[]).map((s) => ({ ...s, evaluation: parMatricule.get(s.matricule) })));
+      // Pépinière : pas de bulletin (décision du 2026-12-18 ; l'API refuse aussi, 422)
+      setSeminaristes(sansExpirees(liste.data as Seminariste[]).filter((s) => !estPepiniere(s))
+        .map((s) => ({ ...s, evaluation: parMatricule.get(s.matricule) })));
     } catch (error) {
       setLoadError(errorText(error, "Chargement des séminaristes impossible"));
     } finally {

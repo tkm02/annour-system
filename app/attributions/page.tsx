@@ -165,7 +165,7 @@ export default function EvaluationsPage() {
         {!e && effectifs.loading ? <StatGridSkeleton count={4} /> : e ? (
           <StatGrid label="Indicateurs des évaluations" className="xl:grid-cols-4">
             <StatCard label="Séminaristes" value={e.total} icon={Users} tone="brand"
-              hint={`${e.classes} classé(s), ${e.non_classes} non classé(s)`} />
+              hint={`${e.classes} classé(s), ${e.non_classes} non classé(s)${e.pepiniere ? ` · Pépinière : ${e.pepiniere}, sans test` : ""}`} />
             <StatCard label="Tests d'entrée" value={e.tests_entree} icon={ClipboardList} tone="success"
               hint={e.a_reclasser ? `${e.a_reclasser} à reclasser (ancien barème)` : undefined}
               action={e.a_reclasser ? { label: "Voir", onClick: () => setStatut("a_reclasser") } : undefined} />
