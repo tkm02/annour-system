@@ -211,13 +211,14 @@ export default function EvaluationsPage() {
                 <dl className="space-y-2 text-sm">
                   {BAREME_TEST_ENTREE.map((b) => (
                     <div key={b.de} className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-                      <dt className="font-mono tabular-nums text-muted-foreground">{b.de} – {b.a}</dt>
+                      <dt className="font-mono tabular-nums text-muted-foreground">{formatNote(b.de)} – {formatNote(b.a)}</dt>
                       <dd className="text-right font-medium text-foreground">{b.niveau}</dd>
                     </div>
                   ))}
                 </dl>
                 <p className="mt-3 text-xs text-muted-foreground">
-                  Moyenne = (entrée + conduite + 2 × sortie) ÷ 4. Conduite : 17, −2 par absence non justifiée.
+                  Réponse incomplète : 0,5 point. Moyenne = (entrée + conduite + 2 × sortie) ÷ 4. Conduite : 17, −2 par
+                  absence non justifiée.
                 </p>
               </CardContent>
             </Card>
