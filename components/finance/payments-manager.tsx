@@ -26,6 +26,7 @@ import {
   ApiError, paymentsApi, type PaiementListItem, type PaymentDecision, type PaymentDetail,
 } from "@/lib/api"
 import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { echeancePaiement } from "@/lib/expiration-inscriptions"
 import { ESPECES, MODES_PAIEMENT, MOTIF_MAX, validateDecision } from "@/lib/finance-forms"
 import { canWriteFinance } from "@/lib/roles"
@@ -258,7 +259,8 @@ export default function PaymentsManager() {
   const canDecide = canWriteFinance(user?.role)
   const [statut, setStatut] = useState("a_traiter")
   const [search, setSearch] = useState("")
-  const [appliedSearch, setAppliedSearch] = useState("")
+  // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe, sans bouton « Rechercher »
+  const appliedSearch = useDebouncedValue(search.trim(), 300)
   const [page, setPage] = useState(1)
   const [items, setItems] = useState<PaiementListItem[]>([])
   const [total, setTotal] = useState(0)
@@ -332,15 +334,11 @@ export default function PaymentsManager() {
   return (
     <section aria-label="Paiements des inscriptions">
       <ExpirationsPanel version={version} />
-      <form
-        role="search"
-        aria-label="Rechercher un paiement"
-        onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}
-      >
+      <div role="search" aria-label="Rechercher un paiement">
         <FilterBar
           search={search}
-          onSearchChange={setSearch}
-          searchLabel="Rechercher"
+          onSearchChange={(v) => { setSearch(v); setPage(1) }}
+          searchLabel="Rechercher un paiement"
           searchPlaceholder="Nom, prénom, matricule ou transaction"
           filters={
             <Select value={statut} onValueChange={(v) => { setStatut(v); setPage(1) }}>
@@ -350,10 +348,9 @@ export default function PaymentsManager() {
               </SelectContent>
             </Select>
           }
-          actions={<Button type="submit" variant="outline">Rechercher</Button>}
           count={!loading && !error ? countLabel(total, total, "inscription", "inscriptions") : undefined}
         />
-      </form>
+      </div>
 
       <DataTable
         caption="Paiements des inscriptions"
@@ -365,7 +362,7 @@ export default function PaymentsManager() {
         onRetry={load}
         empty={<EmptyState icon={Wallet} title="Aucun paiement" message="Aucune inscription pour ce filtre." />}
         renderCard={(item) => (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+          <div className="space-y-2 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{item.nom} {item.prenom}</p>
               <p className="text-xs text-muted-foreground">

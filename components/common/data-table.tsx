@@ -2,12 +2,13 @@
 
 import type React from "react"
 import { useId, useMemo, useState } from "react"
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
+import { ArrowDown, ArrowUp, X } from "lucide-react"
 
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ErrorState, ListSkeleton } from "@/components/common/states"
 import Pager from "@/components/common/pager"
+import { formatNombre } from "@/lib/format"
 import { clampPage, paginate, sortRows, type SortDirection, type SortValue } from "@/lib/table"
 import { cn } from "@/lib/utils"
 
@@ -53,20 +54,49 @@ export interface DataTableProps<T> {
   initialSort?: { id: string; direction: SortDirection }
   /** Sélection de lignes (actions groupées) */
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; label: (row: T) => string }
-  /** Barre d'actions affichée quand au moins une ligne est sélectionnée */
+  /** Actions de la barre de sélection (collée en bas), affichée dès qu'une ligne est cochée */
   bulkActions?: (selectedKeys: string[]) => React.ReactNode
+  /**
+   * Onglets et filtres posés dans la carte du tableau (guide des écrans métier, § 8.1) : la carte reste affichée
+   * pendant le chargement, en erreur et quand la liste est vide.
+   */
+  toolbar?: React.ReactNode
+  /** Pied de la carte (pagination côté serveur), affiché sous le tableau quand il y a des lignes */
+  footer?: React.ReactNode
+  /** id du tableau (cible des onglets de statut, aria-controls) */
+  id?: string
+  /** Nom des lignes pour la pagination : ["réservation", "réservations"] */
+  noun?: [string, string]
+  /** Tri contrôlé (ex. gardé dans l'adresse) ; sinon interne */
+  sort?: { id: string; direction: SortDirection } | null
+  onSortChange?: (sort: { id: string; direction: SortDirection } | null) => void
+  /** Page contrôlée (ex. gardée dans l'adresse) ; sinon interne */
+  page?: number
+  onPageChange?: (page: number) => void
   className?: string
 }
+
+// Boutons posés sur la barre de sélection sombre : principal blanc, secondaire translucide (guide § 8.4)
+const BOUTONS_INVERSES = [
+  "[&_[data-variant=default]]:bg-white [&_[data-variant=default]]:text-heading [&_[data-variant=default]]:hover:bg-white/90",
+  "[&_[data-variant=outline]]:bg-white/15 [&_[data-variant=outline]]:text-white [&_[data-variant=outline]]:shadow-none [&_[data-variant=outline]]:hover:bg-white/25",
+  "dark:[&_[data-variant=default]]:bg-[#0b1621] dark:[&_[data-variant=default]]:text-white",
+  "dark:[&_[data-variant=outline]]:bg-black/10 dark:[&_[data-variant=outline]]:text-[#0b1621]",
+].join(" ")
 
 const alignClass = (align?: "left" | "right" | "center") =>
   align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left"
 
 export function DataTable<T>({
   columns, rows, getRowKey, caption, loading, error, onRetry, empty, renderCard,
-  pageSize, pageSizeOptions = [10, 25, 50, 100], initialSort, selection, bulkActions, className,
+  pageSize, pageSizeOptions = [10, 25, 50, 100], initialSort, selection, bulkActions, toolbar, footer, id, noun,
+  sort: sortControle, onSortChange, page: pageControlee, onPageChange, className,
 }: DataTableProps<T>) {
-  const [sort, setSort] = useState<{ id: string; direction: SortDirection } | null>(initialSort ?? null)
-  const [page, setPage] = useState(1)
+  const [sortInterne, setSortInterne] = useState<{ id: string; direction: SortDirection } | null>(initialSort ?? null)
+  const [pageInterne, setPageInterne] = useState(1)
+  const sort = sortControle !== undefined ? sortControle : sortInterne
+  const page = pageControlee ?? pageInterne
+  const setPage = (n: number) => (onPageChange ? onPageChange(n) : setPageInterne(n))
   const [size, setSize] = useState(pageSize ?? 0)
   const pageSizeId = useId()
 
@@ -83,10 +113,12 @@ export function DataTable<T>({
   const allVisibleSelected = !!selection && visibleKeys.length > 0 && visibleKeys.every((k) => selection.selected.has(k))
   const someVisibleSelected = !!selection && visibleKeys.some((k) => selection.selected.has(k))
 
-  const toggleSort = (id: string) => {
-    setSort((current) =>
-      current?.id !== id ? { id, direction: "asc" } : current.direction === "asc" ? { id, direction: "desc" } : null
-    )
+  const toggleSort = (colonne: string) => {
+    const suivant: typeof sort =
+      sort?.id !== colonne ? { id: colonne, direction: "asc" } : sort.direction === "asc" ? { id: colonne, direction: "desc" } : null
+    if (onSortChange) onSortChange(suivant)
+    else setSortInterne(suivant)
+    setPage(1)
   }
 
   const toggleRow = (key: string, checked: boolean) => {
@@ -107,20 +139,25 @@ export function DataTable<T>({
     selection.onChange(next)
   }
 
-  if (error) return <ErrorState message={error} onRetry={onRetry} />
-  if (loading) return <div className="rounded-lg border border-border bg-card px-4 py-1"><ListSkeleton /></div>
-  if (rows.length === 0) return <>{empty}</>
+  // Sans barre d'outils : l'état seul (comportement historique). Avec : dans la carte, sous les onglets et filtres.
+  const carte = (contenu: React.ReactNode) =>
+    toolbar ? (
+      <section className={cn("rounded-[18px] bg-card p-3 shadow-soft sm:p-5", className)}>
+        {toolbar}
+        {contenu}
+      </section>
+    ) : (
+      <>{contenu}</>
+    )
+  if (error) return carte(<ErrorState message={error} onRetry={onRetry} />)
+  if (loading) return carte(toolbar ? <ListSkeleton /> : <div className="rounded-[18px] bg-card shadow-soft px-4 py-1"><ListSkeleton /></div>)
+  if (rows.length === 0) return carte(empty)
 
-  return (
-    <div className={cn("space-y-3", className)}>
-      {selection && bulkActions && selectedCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-accent px-3 py-2 text-sm" role="region" aria-label="Actions groupées">
-          <span className="font-medium text-accent-foreground">
-            {selectedCount} sélectionné{selectedCount > 1 ? "s" : ""}
-          </span>
-          <div className="ml-auto flex flex-wrap gap-2">{bulkActions([...selection.selected])}</div>
-        </div>
-      )}
+  const toutesLesCles = sorted.map(getRowKey)
+  const tousSelectionnes = !!selection && toutesLesCles.length > 0 && toutesLesCles.every((k) => selection.selected.has(k))
+
+  const corps = (
+    <div className={cn("space-y-3", !toolbar && className)}>
 
       {/* Vue cartes (mobile) */}
       {renderCard && (
@@ -132,11 +169,12 @@ export function DataTable<T>({
       )}
 
       {/* Vue tableau */}
-      <div className={cn("relative overflow-x-auto rounded-lg border border-border bg-card", renderCard && "hidden md:block")}>
-        <table className="w-full caption-bottom text-sm">
+      <div className={cn("relative overflow-x-auto", !toolbar && "rounded-[18px] bg-card p-2 shadow-soft sm:p-3", renderCard && "hidden md:block")}>
+        <table id={id} className="w-full border-separate border-spacing-0 caption-bottom text-[13.5px]">
           <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 z-[1] bg-muted/60">
-            <tr className="border-b border-border">
+          {/* En-tête teinté aux coins arrondis, sans trait (guide § 8.2) */}
+          <thead className="[&_th]:bg-tint [&_th:first-child]:rounded-l-[10px] [&_th:last-child]:rounded-r-[10px]">
+            <tr>
               {selection && (
                 <th scope="col" className="w-10 px-3 py-2.5">
                   <Checkbox
@@ -156,6 +194,7 @@ export function DataTable<T>({
                     aria-sort={ariaSort}
                     className={cn(
                       "h-10 whitespace-nowrap px-3 text-xs font-semibold text-muted-foreground",
+                      active && "text-foreground",
                       alignClass(column.align),
                       column.hideBelow && HIDE_BELOW[column.hideBelow],
                       column.headerClassName
@@ -165,16 +204,20 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => toggleSort(column.id)}
+                        // Icône de tri visible seulement sur la colonne triée et au survol ou au focus (guide § 8.2)
                         className={cn(
-                          "-mx-1 inline-flex min-h-6 items-center gap-1 rounded px-1 py-0.5 hover:text-foreground",
+                          "group/tri -mx-1 inline-flex min-h-6 items-center gap-1 rounded px-1 py-0.5 hover:text-foreground focus-visible:shadow-(--focus) focus-visible:outline-none",
                           active && "text-foreground"
                         )}
                       >
                         {column.header}
-                        {active ? (
-                          sort.direction === "asc" ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        {active && sort.direction === "desc" ? (
+                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                         ) : (
-                          <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ArrowUp
+                            className={cn("h-3.5 w-3.5 transition-opacity", !active && "opacity-0 group-hover/tri:opacity-100 group-focus-visible/tri:opacity-100")}
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     ) : (
@@ -193,10 +236,11 @@ export function DataTable<T>({
                 <tr
                   key={key}
                   data-state={isSelected ? "selected" : undefined}
-                  className="border-b border-border transition-colors last:border-0 hover:bg-muted/50 data-[state=selected]:bg-accent/60"
+                  aria-selected={selection ? isSelected : undefined}
+                  className="transition-colors hover:[&>td]:bg-accent/45 data-[state=selected]:[&>td]:bg-accent/60 [&:last-child>td]:border-b-0"
                 >
                   {selection && (
-                    <td className="w-10 px-3 py-2.5">
+                    <td className="w-10 border-b border-shell px-3 py-3">
                       <Checkbox
                         checked={isSelected}
                         onCheckedChange={(v) => toggleRow(key, v === true)}
@@ -208,7 +252,7 @@ export function DataTable<T>({
                     <td
                       key={column.id}
                       className={cn(
-                        "px-3 py-2.5 align-middle",
+                        "border-b border-shell px-3 py-3 align-middle",
                         alignClass(column.align),
                         column.align === "right" && "tabular-nums",
                         column.hideBelow && HIDE_BELOW[column.hideBelow],
@@ -241,10 +285,45 @@ export function DataTable<T>({
             </Select>
           </div>
           <div className="sm:flex-1">
-            <Pager page={currentPage} limit={size} total={sorted.length} onPageChange={setPage} />
+            <Pager page={currentPage} limit={size} total={sorted.length} onPageChange={setPage} noun={noun} />
           </div>
+        </div>
+      )}
+
+      {footer}
+
+      {/* Barre de sélection collée en bas de la carte (guide § 8.4) : nombre, « tous les résultats », actions */}
+      {selection && bulkActions && selectedCount > 0 && (
+        <div
+          role="region"
+          aria-label="Actions sur la sélection"
+          className={`sticky bottom-4 z-[5] flex flex-wrap items-center gap-2 rounded-[14px] bg-heading py-2.5 pl-4 pr-3 text-sm text-white shadow-float dark:bg-[#e6ebf0] dark:text-[#0b1621] [&_[data-slot=button]]:h-8 ${BOUTONS_INVERSES}`}
+        >
+          <b className="font-semibold" aria-live="polite">
+            {formatNombre(selectedCount)} sélectionné{selectedCount > 1 ? "s" : ""}
+            {tousSelectionnes && sorted.length > visible.length ? " (tous les résultats)" : ""}
+          </b>
+          {!tousSelectionnes && sorted.length > selectedCount && (
+            <button
+              type="button"
+              onClick={() => selection.onChange(new Set([...selection.selected, ...toutesLesCles]))}
+              className="rounded-md px-1.5 text-sm font-semibold underline underline-offset-2 opacity-90 hover:opacity-100 focus-visible:shadow-(--focus) focus-visible:outline-none"
+            >
+              Sélectionner les {formatNombre(sorted.length)} résultats
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => selection.onChange(new Set())}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 text-sm opacity-80 hover:opacity-100 focus-visible:shadow-(--focus) focus-visible:outline-none"
+          >
+            <X className="size-3.5" aria-hidden="true" /> Désélectionner
+          </button>
+          <div className="ml-auto flex flex-wrap gap-2">{bulkActions([...selection.selected])}</div>
         </div>
       )}
     </div>
   )
+
+  return carte(corps)
 }

@@ -71,5 +71,5 @@ export function recentRegistrations<T extends SeminaristeResume>(rows: readonly 
 
 /** Pourcentage lisible : « 52 % », « 52,5 % ». */
 export function formatPercent(value: number): string {
-  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`
+  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 }).replace(/\s/g, " ")}\u00a0%`
 }

@@ -503,7 +503,7 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/sante/consultations", "/sante/statistiques",
   "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
   "/finances/paiements", "/finances/sync/status", "/finances/wave/comparaison",
-  "/terrain/evaluations", "/terrain/effectifs", "/presences/seances",
+  "/terrain/evaluations", "/terrain/effectifs", "/presences/seances", "/tableau-de-bord/evolution",
 ]);
 
 const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
@@ -569,6 +569,55 @@ export const editionsApi = {
     }),
   historique: (edition?: string | null) =>
     apiRequest<ModificationParametre[]>(`/editions/parametres/historique${toQuery({ edition })}`),
+};
+
+// --- Partie 6 de la refonte (2026-12-17) : notifications et évolution du tableau de bord ---
+
+export interface NotificationBackoffice {
+  id: string;
+  type: string;
+  titre: string;
+  message: string;
+  /** Page du back-office accessible au rôle destinataire */
+  lien: string | null;
+  date: string;
+  lue: boolean;
+}
+
+export interface RappelATraiter {
+  cle: string;
+  titre: string;
+  message: string;
+  nombre: number;
+  lien: string;
+}
+
+export interface ListeNotifications {
+  non_lues: number;
+  notifications: NotificationBackoffice[];
+  a_traiter: RappelATraiter[];
+}
+
+export const notificationsApi = {
+  compteur: () => apiRequest<{ non_lues: number }>("/notifications/compteur"),
+  lister: () => apiRequest<ListeNotifications>("/notifications"),
+  marquerLue: (id: string) =>
+    apiRequest<{ non_lues: number }>(`/notifications/${encodeURIComponent(id)}/lue`, { method: "POST" }),
+  toutMarquerLu: () => apiRequest<{ non_lues: number }>("/notifications/lues", { method: "POST" }),
+};
+
+export type IndicateurEvolution = "total" | "garcons" | "filles" | "pepiniere";
+
+export interface EvolutionIndicateurs {
+  disponible: boolean;
+  raison: string | null;
+  edition_precedente: { code: string; numero: string | null; libelle: string } | null;
+  date_reference: string | null;
+  indicateurs: Record<IndicateurEvolution, { actuel: number; precedent: number }> | null;
+}
+
+export const tableauDeBordApi = {
+  evolution: () => apiRequest<EvolutionIndicateurs>("/tableau-de-bord/evolution"),
 };
 
 /** Message exact du Backend (`app/utils/auth.py`, 403) pour un compte désactivé : pas encore de code d'erreur stable. */
@@ -768,7 +817,11 @@ export interface ComparaisonWave {
   solde_wave: { montant: number; consulte_at: string } | null;
   solde_comptable: number;
   ecart_solde: number | null;
-  comptabilite_wave: { entrees: number; sorties: number; par_categorie: Record<string, number> };
+  comptabilite_wave: {
+    entrees: number; sorties: number; par_categorie: Record<string, number>;
+    /** Détail par catégorie (API du 2026-12-17 ; absent avant) */
+    detail_categories?: Record<string, { operations: number; entrees: number; sorties: number }>;
+  };
   releve: {
     operations: number;
     jours_importes: number;
@@ -1731,6 +1784,9 @@ export interface DashboardFinance {
     "reference" | "type" | "categorie" | "montant" | "libelle" | "date_transaction" | "mode_paiement" | "nom_seminariste">>;
   repartition_entrees: Record<string, number>;
   repartition_sorties: Record<string, number>;
+  /** Nombre d'opérations et montant par catégorie (API du 2026-12-17) ; absents d'une API antérieure */
+  entrees_par_categorie?: Record<string, CountAmount>;
+  sorties_par_categorie?: Record<string, CountAmount>;
 }
 
 export type TypeRapport = "mensuel" | "trimestriel" | "annuel" | "personnalise";
@@ -1791,6 +1847,8 @@ export interface DonCreate {
 export interface VenteCreate {
   montant: number;
   libelle: string;
+  /** Facultatif, texte libre (2026-12-17) */
+  payeur?: string;
   description?: string;
   mode_paiement?: string;
   date_transaction?: string;

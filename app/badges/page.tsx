@@ -16,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
+import { useFiltresUrl } from "@/hooks/use-filtres-url"
 import { useListe } from "@/hooks/use-liste"
 import { formateursApi, recensementCoApi, scientificApi, standsApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
 import { sansExpirees } from "@/lib/expiration-inscriptions"
@@ -52,6 +53,11 @@ async function genererAvecAvertissements(liste: BadgeDonnees[], options: { inter
   }
 }
 
+// Profil affiché gardé dans l'adresse (décision D1)
+const PROFILS = ["seminaristes", "pepiniere", "co", "formateurs", "exposants", "visiteurs"] as const
+const DEFAUTS = { profil: "seminaristes" }
+const AUTORISES = { profil: PROFILS }
+
 const CRITERES_SEM: Critere[] = [
   { id: "niveau", libelle: "Niveau", tous: "Tous les niveaux" },
   { id: "dortoir", libelle: "Dortoir", tous: "Tous les dortoirs" },
@@ -70,6 +76,7 @@ const CRITERES_CO: Critere[] = [
 export default function BadgesPage() {
   const edition = codeEditionAnnee(EDITION.annee)
   const blocage = useBlocageDocuments("badges")
+  const { valeurs: f, modifier } = useFiltresUrl(DEFAUTS, AUTORISES)
   const seminaristes = useListe(chargerSeminaristes, "Impossible de charger les séminaristes.")
   const co = useListe(chargerCO, "Impossible de charger les fiches CO validées.")
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
@@ -126,7 +133,7 @@ export default function BadgesPage() {
         description={`Édition ${EDITION.annee} : badges par profil, imprimés par planches A4 de 4 badges recto / verso.`}
         actions={<Button variant="outline" asChild><Link href="/badges/anciens">Anciens modèles</Link></Button>}
       />
-      <Tabs defaultValue="seminaristes" className="space-y-6">
+      <Tabs value={f.profil} onValueChange={(profil) => modifier({ profil })} className="space-y-6">
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="seminaristes">Séminaristes ({lignesSem.length})</TabsTrigger>
           <TabsTrigger value="pepiniere">Pépinière ({lignesPep.length})</TabsTrigger>

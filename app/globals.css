@@ -76,7 +76,27 @@
   --chart-5: #7c3aed;
   --chart-6: #64748b;
   --radius: 0.5rem;
-  --sidebar: #ffffff;
+  /* Coque épurée (guide de refonte, itération 2 du 2026-12-17) : barre du haut, menu, fil d'Ariane et titre posés
+     sur le fond --shell ; chaque bloc est une carte blanche. Aucun trait de structure. Sur --shell, le texte méta
+     utilise --muted-foreground (6,85:1) : --subtle-foreground n'y atteint que 4,38:1. */
+  --shell: #f1f4f7;
+  --heading: #0f2236; /* titres de page, valeurs des indicateurs */
+  --nav-active: #dfeaf5;
+  --nav-active-foreground: #0b3a66;
+  --separator: rgb(0 69 118 / 0.14); /* seul trait toléré : séparateur de 1 × 24 px de la barre du haut */
+  --accent-hover: #e0ecf5;
+  --elevation-1: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 8px rgb(16 24 40 / 0.04);
+  --elevation-2: 0 12px 32px rgb(16 24 40 / 0.14), 0 2px 6px rgb(16 24 40 / 0.06);
+  /* Anneau de focus : 60 % (le guide propose 35 %, insuffisant : >= 3:1 exigé pour un indicateur de focus) */
+  --focus: 0 0 0 2px var(--shell), 0 0 0 5px rgb(0 69 118 / 0.6);
+  /* Curseur des barres de défilement, visible seulement pendant le défilement (>= 3:1 sur --shell) */
+  --scrollbar-thumb: rgb(0 69 118 / 0.55);
+  /* Écrans métier (guide du 2026-12-17) : champs remplis, en-têtes de tableau, pistes des barres, fond des fenêtres */
+  --tint: #f6f8fa; /* champs, en-têtes de tableau, éléments internes aux cartes */
+  --tint-2: #eef2f6; /* survol des champs, pistes des barres, compteurs d'onglets */
+  --overlay: rgb(15 34 54 / 0.38); /* fond derrière une fenêtre */
+  --bar-out: #7aa7c9; /* barres des sorties (distinctes des entrées) */
+  --sidebar: var(--shell);
   --sidebar-foreground: var(--an-neutral-600);
   --sidebar-primary: var(--an-blue-700);
   --sidebar-primary-foreground: #ffffff;
@@ -98,7 +118,7 @@
   --foreground: #e6ebf0;
   --card: #122130;
   --card-foreground: #e6ebf0;
-  --popover: #122130;
+  --popover: #16283a; /* un cran au-dessus des cartes : les menus flottants se détachent sans bordure */
   --popover-foreground: #e6ebf0;
   --primary: #6cb4e8;
   --primary-hover: #93c8ee;
@@ -140,7 +160,21 @@
   --chart-4: #2dd4bf;
   --chart-5: #a78bfa;
   --chart-6: #94a3b8;
-  --sidebar: #0f1c29;
+  --shell: #0b1621;
+  --heading: #f1f5f9;
+  --nav-active: #173550;
+  --nav-active-foreground: #d6e9f8;
+  --separator: rgb(170 182 194 / 0.2);
+  --accent-hover: #1d4064;
+  --elevation-1: 0 0 #0000; /* sombre : les cartes se détachent par leur teinte, sans ombre */
+  --elevation-2: 0 18px 44px -10px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.3);
+  --focus: 0 0 0 2px var(--shell), 0 0 0 5px rgb(140 196 238 / 0.6);
+  --scrollbar-thumb: rgb(108 180 232 / 0.6);
+  --tint: #172a3c;
+  --tint-2: #1d3347;
+  --overlay: rgb(0 0 0 / 0.55);
+  --bar-out: #4f86b0;
+  --sidebar: var(--shell);
   --sidebar-foreground: #aab6c2;
   --sidebar-primary: #6cb4e8;
   --sidebar-primary-foreground: #0b1621;
@@ -202,6 +236,18 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-shell: var(--shell);
+  --color-heading: var(--heading);
+  --color-nav-active: var(--nav-active);
+  --color-nav-active-foreground: var(--nav-active-foreground);
+  --color-separator: var(--separator);
+  --color-accent-hover: var(--accent-hover);
+  --color-tint: var(--tint);
+  --color-tint-2: var(--tint-2);
+  --color-overlay: var(--overlay);
+  --color-bar-out: var(--bar-out);
+  --shadow-soft: var(--elevation-1);
+  --shadow-float: var(--elevation-2);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -218,5 +264,46 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+  }
+
+  /*
+   * Barres de défilement discrètes, dans tout le système : fines, invisibles au repos. Le composant
+   * DefilementDiscret pose data-defile sur la zone qui défile (html pour la page) et le retire 0,9 s après.
+   * Une zone qui a le focus clavier garde sa barre visible.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  [data-defile],
+  :focus-visible {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  /* Animations réduites : les barres restent visibles (guide § 9) */
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  /* Anneau de focus commun (guide § 8.4) : éléments sans anneau propre ; boutons et champs ont le leur */
+  :where(a, [role="menuitem"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: none;
+    box-shadow: var(--focus);
+  }
+  /* Navigateurs sans scrollbar-color (Safari) */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background: transparent;
+    }
+    [data-defile]::-webkit-scrollbar-thumb,
+    :focus-visible::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+    }
   }
 }

@@ -155,6 +155,42 @@ export function formatNote(note: number | null | undefined): string {
 export const libelleManquantes = (manquantes: NoteManquante[]) =>
   manquantes.map((m) => LIBELLES_MANQUANTES[m] ?? m).join(", ")
 
+// ===== Bulletins (guide des écrans métier, § 13.5) =====
+
+/** Les trois notes du bulletin, dans l'ordre d'affichage des pastilles. */
+export const PARTIES_BULLETIN: readonly { cle: NoteManquante; libelle: string }[] = [
+  { cle: "test_entree", libelle: "Entrée" },
+  { cle: "conduite", libelle: "Conduite" },
+  { cle: "test_sortie", libelle: "Sortie" },
+]
+
+export type OngletBulletin = "tous" | "complets" | "incomplets"
+export const ONGLETS_BULLETIN: readonly { value: OngletBulletin; label: string }[] = [
+  { value: "tous", label: "Tous" },
+  { value: "complets", label: "Complets" },
+  { value: "incomplets", label: "Incomplets" },
+]
+
+/**
+ * Notes qui manquent au bulletin, selon le serveur (`manquantes`). Sans ligne d'évaluation, rien n'est connu : les
+ * trois notes sont considérées comme manquantes (jamais un bulletin « Complet » par défaut).
+ */
+export function notesManquantesBulletin(evaluation: Pick<LigneEvaluation, "manquantes"> | null | undefined): NoteManquante[] {
+  return evaluation ? evaluation.manquantes : PARTIES_BULLETIN.map((p) => p.cle)
+}
+
+/** Complet si et seulement si les trois notes sont saisies. */
+export const bulletinComplet = (evaluation: Pick<LigneEvaluation, "manquantes"> | null | undefined) =>
+  notesManquantesBulletin(evaluation).length === 0
+
+export const dansOngletBulletin = (onglet: OngletBulletin, evaluation: Pick<LigneEvaluation, "manquantes"> | null | undefined) =>
+  onglet === "tous" || (onglet === "complets") === bulletinComplet(evaluation)
+
+export function compterOngletsBulletin(evaluations: readonly (Pick<LigneEvaluation, "manquantes"> | null | undefined)[]): Record<OngletBulletin, number> {
+  const complets = evaluations.filter(bulletinComplet).length
+  return { tous: evaluations.length, complets, incomplets: evaluations.length - complets }
+}
+
 /** Libellé d'un champ de l'historique ; « presence:<id> » → « Présence ». */
 export function libelleChampHistorique(champ: string): string {
   if (champ.startsWith("presence:")) return "Présence"

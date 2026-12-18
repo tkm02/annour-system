@@ -1,8 +1,18 @@
 // Formulaires Finances : validation locale et corps envoyés (le serveur revalide tout).
 import type { DonCreate, PaymentDecision, SortieCreate, SortieUpdate, TransactionResponse, VenteCreate } from "./api"
 
+// Liste fermée, identique côté API (app/models/finance_schemas.py ModePaiement, app/models/schemas.py)
 export const MODES_PAIEMENT = ["Espèces", "Wave", "Orange Money", "MTN Money", "Moov Money", "Virement", "Chèque"]
 export const ESPECES = "Espèces"
+/** Choix exclusif de la fenêtre de saisie (guide § 13.3) : trois modes directs, les autres derrière « Autre ». */
+export const MODES_DIRECTS = ["Espèces", "Wave", "Virement"] as const
+export const MODES_AUTRES = MODES_PAIEMENT.filter((m) => !(MODES_DIRECTS as readonly string[]).includes(m))
+export const AUTRE_MODE = "autre"
+
+/** Option du choix exclusif pour un mode : le mode lui-même, ou « autre » (Orange Money, MTN, Moov, Chèque). */
+export function groupeMode(mode: string): string {
+  return (MODES_DIRECTS as readonly string[]).includes(mode) ? mode : AUTRE_MODE
+}
 export const CATEGORIES_SORTIE = ["Achat matériel", "Nourriture", "Transport", "Location", "Communication", "Salaires", "Santé", "Autre"]
 export const DELETE_REASON_MIN = 10 // règle du serveur (TransactionDelete)
 
@@ -14,6 +24,25 @@ export function parseMontant(raw: string): number | null {
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null
   const value = Number(normalized)
   return value > 0 ? value : null
+}
+
+/** Montant entier en FCFA (vente, don) : espaces tolérés, aucune décimale ; > 0 et ≤ 100 000 000 (règle de l'API). */
+export function parseMontantEntier(raw: string): number | null {
+  const normalized = raw.replace(/[\s\u00a0\u202f]/g, "")
+  if (!/^\d+$/.test(normalized)) return null
+  const value = Number(normalized)
+  return value > 0 && value <= 100_000_000 ? value : null
+}
+
+/**
+ * Mise en forme pendant la frappe (guide § 13.3) : « 5000 » → « 5 000 » (espace insécable). Les caractères autres que
+ * les chiffres sont retirés ; `decimales` garde une partie après la virgule (sorties existantes non entières).
+ */
+export function formaterSaisieMontant(raw: string, decimales = false): string {
+  const propre = raw.replace(decimales ? /[^\d,.]/g : /\D/g, "").replace(".", ",")
+  const [entier, ...reste] = propre.split(",")
+  const groupe = entier.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")
+  return decimales && reste.length ? `${groupe},${reste.join("").slice(0, 2)}` : groupe
 }
 
 /** Valeur datetime-local (heure locale) → ISO, ou undefined (le serveur prend « maintenant »). */
@@ -28,6 +57,8 @@ export interface EntreeForm {
   montant: string
   donateur: string
   libelle: string
+  /** Vente : payeur facultatif, texte libre (aucun lien à un matricule, décision D6) */
+  payeur?: string
   description: string
   mode_paiement: string
   date_transaction: string // datetime-local
@@ -35,16 +66,26 @@ export interface EntreeForm {
 
 export function validateEntree(form: EntreeForm): Errors {
   const errors: Errors = {}
-  if (parseMontant(form.montant) === null) errors.montant = "Montant invalide (nombre supérieur à 0)"
-  if (form.kind === "don" && !form.donateur.trim()) errors.donateur = "Donateur obligatoire"
-  if (form.kind === "vente" && !form.libelle.trim()) errors.libelle = "Libellé obligatoire"
+  if (parseMontantEntier(form.montant) === null) errors.montant = "Montant invalide : nombre entier de FCFA supérieur à 0"
+  if (form.kind === "don") {
+    const donateur = form.donateur.trim()
+    if (!donateur) errors.donateur = "Donateur obligatoire"
+    else if (donateur.length < 2 || donateur.length > 200) errors.donateur = "Entre 2 et 200 caractères"
+  }
+  if (form.kind === "vente") {
+    const libelle = form.libelle.trim()
+    if (!libelle) errors.libelle = "Libellé obligatoire"
+    else if (libelle.length < 3 || libelle.length > 120) errors.libelle = "Entre 3 et 120 caractères"
+    if ((form.payeur ?? "").trim().length > 120) errors.payeur = "120 caractères au plus"
+  }
+  if (form.mode_paiement && !MODES_PAIEMENT.includes(form.mode_paiement)) errors.mode_paiement = "Mode de paiement inconnu"
   checkFuture(form.date_transaction, errors)
   return errors
 }
 
 export function buildDon(form: EntreeForm): DonCreate {
   return {
-    montant: parseMontant(form.montant) as number,
+    montant: parseMontantEntier(form.montant) as number,
     donateur: form.donateur.trim(),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),
     ...(form.mode_paiement ? { mode_paiement: form.mode_paiement } : {}),
@@ -54,8 +95,9 @@ export function buildDon(form: EntreeForm): DonCreate {
 
 export function buildVente(form: EntreeForm): VenteCreate {
   return {
-    montant: parseMontant(form.montant) as number,
+    montant: parseMontantEntier(form.montant) as number,
     libelle: form.libelle.trim(),
+    ...(form.payeur?.trim() ? { payeur: form.payeur.trim() } : {}),
     ...(form.description.trim() ? { description: form.description.trim() } : {}),
     ...(form.mode_paiement ? { mode_paiement: form.mode_paiement } : {}),
     ...(form.date_transaction ? { date_transaction: toIso(form.date_transaction) } : {}),

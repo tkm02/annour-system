@@ -2,6 +2,7 @@
 
 import type React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CreditCard,
@@ -53,7 +54,7 @@ import {
   Seminariste,
   StaticMetadata,
 } from "@/lib/api";
-import { downloadBlob } from "@/lib/format";
+import { downloadBlob, formatNombre } from "@/lib/format";
 import { DELAI_PAIEMENT_JOURS, STATUT_EXPIREE } from "@/lib/expiration-inscriptions";
 import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
 import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
@@ -65,6 +66,7 @@ import {
   EMPTY_SEMINARISTE_FILTERS,
   TOUS,
   filterSeminaristes,
+  filtresDepuisAdresse,
   hasActiveSeminaristeFilters,
   seminaristeFilterOptions,
   type SeminaristeFilters,
@@ -98,13 +100,19 @@ export default function SeminaristesTable({
   onRefresh,
   onRetry,
 }: SeminaristesTableProps) {
-  // Filtres (recherche, genre, niveau, paiement, réinscription — TAF lot 2 —, dortoir)
-  const [filters, setFilters] = useState<SeminaristeFilters>(EMPTY_SEMINARISTE_FILTERS);
+  // Filtres (recherche, genre, niveau, paiement, réinscription — TAF lot 2 —, dortoir), initialisés depuis l'adresse
+  // (liens des cartes indicateurs du tableau de bord)
+  const params = useSearchParams();
+  const { user } = useAuth();
+  const isAdmin = isAdministration(user?.role);
+  const [filters, setFilters] = useState<SeminaristeFilters>(() => {
+    const initiaux = filtresDepuisAdresse(params);
+    // Le filtre de paiement n'est proposé qu'à l'administration : jamais de filtre caché pour les autres rôles
+    return isAdmin ? initiaux : { ...initiaux, paiement: TOUS };
+  });
   const [reinscription, setReinscription] = useState<{ seminariste: Seminariste; action: ReinscriptionAction } | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const { user } = useAuth();
-  const isAdmin = isAdministration(user?.role);
 
   const options = useMemo(() => seminaristeFilterOptions(seminaristes), [seminaristes]);
 
@@ -285,7 +293,7 @@ export default function SeminaristesTable({
     REINSCRIPTION_FILTRES.find(([code]) => code === filters.reinscription)?.[1] ?? filters.reinscription);
   addChip("dortoir", "Dortoir", filters.dortoir);
 
-  const fmt = (n: number) => n.toLocaleString("fr-FR");
+  const fmt = (n: number) => formatNombre(n);
   const count = loading || error
     ? undefined
     : countLabel(filteredSeminaristes.length, seminaristes.length, "séminariste", "séminaristes")
@@ -412,7 +420,7 @@ export default function SeminaristesTable({
   ];
 
   const renderCard = (s: Seminariste) => (
-    <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+    <div className="space-y-2 rounded-[18px] bg-card shadow-soft p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium">{s.nom} {s.prenom}</p>

@@ -50,6 +50,9 @@ const VALEURS = {
   signataireTitre: "Le Président du Sous-comité de Bingerville",
   /** Téléphones de l'organisation : verso des badges (ligne de 84 mm au plus) et pied des reçus */
   telAccueil: texteTelephones(["0142080537", "0574416529", "0787944973"]),
+  /** Mention sous « An-Nour » dans la barre du haut du back-office (guide de refonte § 4 ; modifiable dans les
+   *  Paramètres de l'édition une fois le champ ajouté à l'API) */
+  mentionBackoffice: "Séminaire & Formation",
   /** Adresse du site public imprimée sur les badges et les reçus */
   site: "annour.ci",
 }
@@ -81,6 +84,8 @@ export interface ParametresEdition {
   signataire_titre: string | null
   telephones: string[]
   site: string | null
+  /** Texte sous « An-Nour » dans la barre du back-office (refonte, partie 6) ; absent d'une API antérieure. */
+  mention_backoffice?: string | null
   dates: string | null
   periode_longue: string | null
   date_cloture: string | null
@@ -111,6 +116,7 @@ export function appliquerParametres(p: ParametresEdition): boolean {
     dateCloture: p.date_cloture, lieu: p.lieu, ville: p.ville_signature, arrivee: p.arrivee, theme: p.theme,
     organisation: p.organisation, signataireNom: p.signataire_nom, signataireTitre: p.signataire_titre,
     telAccueil: Array.isArray(p.telephones) ? texteTelephones(p.telephones) : null, site: p.site,
+    mentionBackoffice: p.mention_backoffice,
   }
   for (const [cle, valeur] of Object.entries(recues)) {
     if (typeof valeur === "string" && valeur.trim()) VALEURS[cle as keyof typeof VALEURS] = valeur

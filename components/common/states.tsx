@@ -45,8 +45,8 @@ export function EmptyState({ message, title, icon: Icon = Inbox, action }: {
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center">
-      <span className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-muted" aria-hidden="true">
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+      <span className="mb-1 flex size-[52px] items-center justify-center rounded-full bg-tint" aria-hidden="true">
         <Icon className="h-6 w-6 text-muted-foreground" />
       </span>
       {title && <p className="font-semibold text-foreground">{title}</p>}

@@ -70,3 +70,36 @@ test("formulaire : saisies refusées", () => {
   for (const [modif, champ] of cas) assert.deepEqual(Object.keys(S.verifier({ ...base, ...modif }, 2026)), [champ], champ);
   assert.deepEqual(S.verifier({ ...base, sous_theme: "" }, 2026), {});
 });
+
+test("mention du back-office (partie 6) : facultative, appliquée à la barre, < et > refusés", () => {
+  const base = S.versFormulaire(PARAMETRES);   // API antérieure : champ absent → vide
+  assert.equal(base.mention_backoffice, "");
+  assert.deepEqual(S.verifier(base, 2026), {});
+  assert.equal(S.versSaisie(base, PARAMETRES.version).mention_backoffice, null);
+  const saisie = { ...base, mention_backoffice: "  Back-office des comités " };
+  assert.equal(S.versSaisie(saisie, PARAMETRES.version).mention_backoffice, "Back-office des comités");
+  assert.deepEqual(Object.keys(S.verifier({ ...base, mention_backoffice: "<b>" }, 2026)), ["mention_backoffice"]);
+  assert.equal(S.libelleChamp("mention_backoffice"), "Mention du back-office (facultatif)");
+  E.appliquerParametres({ ...PARAMETRES, mention_backoffice: "Back-office des comités" });
+  assert.equal(E.EDITION.mentionBackoffice, "Back-office des comités");
+  E.appliquerParametres({ ...PARAMETRES, mention_backoffice: null });   // valeur absente : dernière connue gardée
+  assert.equal(E.EDITION.mentionBackoffice, "Back-office des comités");
+});
+
+test("écran des paramètres : site, téléphones affichés, champs modifiés, facultatifs", () => {
+  assert.equal(S.nettoyerSite("https://exemple.test"), "exemple.test");
+  assert.equal(S.nettoyerSite("  HTTP://exemple.test"), "exemple.test");
+  assert.equal(S.nettoyerSite("exemple.test"), "exemple.test");
+  assert.equal(S.telephoneAffiche("+2250700000001"), "07 00 00 00 01");
+  assert.equal(S.telephoneAffiche("0700"), "0700");
+  assert.equal(S.libelleCourt("sous_theme"), "Sous-thème");
+  assert.equal(S.estFacultatif("sous_theme"), true);
+  assert.equal(S.estFacultatif("theme"), false);
+  const f = S.versFormulaire(PARAMETRES);
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), []);
+  f.telephones[0] = "+225 07 00 00 00 01"; // même numéro, autre écriture : pas un changement
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), []);
+  f.theme = "Autre thème";
+  f.telephones[2] = "0100000003";
+  assert.deepEqual(S.clesModifiees(PARAMETRES, f), ["theme", "telephones"]);
+});

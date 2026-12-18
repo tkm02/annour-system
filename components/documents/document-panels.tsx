@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { Seminariste } from "@/lib/api"
+import { formatNombre } from "@/lib/format"
 import { niveauSeminaire } from "@/lib/niveaux"
 import type { Column } from "@/components/common/data-table"
 
@@ -82,32 +83,38 @@ export function PreviewPanel({ title = "Aperçu", verso, onToggleVerso, emptyIco
 }
 
 /** Bouton de génération du PDF et rappel du format produit. */
-export function GeneratePanel({ label, busyLabel = "Génération en cours…", icon: Icon, count, generating, onGenerate, notes }: {
+export function GeneratePanel({ label, busyLabel = "Génération en cours…", icon: Icon, count, generating, onGenerate, notes, description, warning }: {
   /** Libellé du bouton, ex. « Télécharger 3 badges (PDF) » */
   label: string
   busyLabel?: string
   icon: LucideIcon
+  /** Nombre de documents produits : le bouton est désactivé à 0 */
   count: number
   generating: boolean
   onGenerate: () => void
   /** Caractéristiques du document produit */
   notes?: string[]
+  /** Remplace « N éléments sélectionnés » (ex. « 3 séminaristes sélectionnés ») */
+  description?: string
+  /** Avertissement sous le bouton (ex. éléments exclus) */
+  warning?: React.ReactNode
 }) {
   return (
     <Card className="gap-4">
       <CardHeader>
         <CardTitle className="text-base">Génération</CardTitle>
         <CardDescription>
-          {count === 0 ? "Aucun élément sélectionné." : `${count} élément${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}.`}
+          {description ?? (count === 0 ? "Aucun élément sélectionné." : `${count} élément${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}.`)}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Button className="w-full" size="lg" onClick={onGenerate} disabled={count === 0 || generating}>
+        <Button className="h-[46px] w-full" size="lg" onClick={onGenerate} disabled={count === 0 || generating} aria-busy={generating || undefined}>
           {generating ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icon aria-hidden="true" />}
           {generating ? busyLabel : label}
         </Button>
+        {warning}
         {notes && notes.length > 0 && (
-          <ul className="list-disc space-y-1 rounded-md bg-muted px-6 py-3 text-xs text-muted-foreground">
+          <ul className="list-disc space-y-1 rounded-xl bg-tint px-6 py-3 text-xs text-muted-foreground">
             {notes.map((note) => <li key={note}>{note}</li>)}
           </ul>
         )}
@@ -128,12 +135,12 @@ export function SelectionActions({ filteredCount, allFilteredSelected, selectedC
     <>
       {!allFilteredSelected && filteredCount > 0 && (
         <Button type="button" variant="outline" size="sm" onClick={onSelectFiltered}>
-          Sélectionner les {filteredCount.toLocaleString("fr-FR")} résultats
+          Sélectionner les {formatNombre(filteredCount)} résultats
         </Button>
       )}
       {selectedCount > 0 && (
         <Button type="button" variant="ghost" size="sm" onClick={onClear}>
-          Effacer la sélection ({selectedCount.toLocaleString("fr-FR")})
+          Effacer la sélection ({formatNombre(selectedCount)})
         </Button>
       )}
     </>

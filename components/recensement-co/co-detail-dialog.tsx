@@ -307,7 +307,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
                       <Pencil className="h-4 w-4" aria-hidden="true" /> Corriger
                     </Button>
                     {detail.statut_fiche !== "rejetee" && (
-                      <Button variant="outline" className="gap-2 border-destructive/60" disabled={busy}
+                      <Button variant="outline" className="gap-2 bg-destructive-soft text-destructive-strong hover:bg-destructive-soft/80" disabled={busy}
                         onClick={() => { setRejectError(null); setPending("rejeter") }}>
                         <XCircle className="h-4 w-4 text-destructive" aria-hidden="true" /> Rejeter
                       </Button>

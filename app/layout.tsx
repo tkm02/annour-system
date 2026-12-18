@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { Plus_Jakarta_Sans } from "next/font/google"
 import { GeistMono } from "geist/font/mono"
 import AnalyticsSansJeton from "@/components/layout/analytics"
+import DefilementDiscret from "@/components/layout/defilement-discret"
 import { AuthProvider } from "@/contexts/auth-context"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import ThemeProvider from "@/components/layout/theme-provider"
@@ -12,7 +13,7 @@ import "./globals.css"
 // Police de l'identité An-Nour (ADR 0002) : chargée et auto-hébergée par Next au build, aucune dépendance ajoutée.
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-jakarta",
   display: "swap",
 })
@@ -41,6 +42,7 @@ export default function RootLayout({
             </Suspense>
           </AuthProvider>
         </ThemeProvider>
+        <DefilementDiscret />
         <AnalyticsSansJeton />
       </body>
     </html>

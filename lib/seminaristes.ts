@@ -26,6 +26,32 @@ export const EMPTY_SEMINARISTE_FILTERS: SeminaristeFilters = {
   dortoir: TOUS,
 }
 
+/** Longueur maximale d'une valeur de filtre lue dans l'adresse */
+const LONGUEUR_FILTRE_MAX = 80
+
+/**
+ * Filtres initiaux lus dans l'adresse (liens des cartes indicateurs du tableau de bord, ex. `?genre=F`,
+ * `?dortoir=Pépinière`). Seules les clés connues sont reprises, bornées en longueur ; le sexe n'accepte que M ou F.
+ * Les filtres restent appliqués aux lignes déjà chargées : rien n'est envoyé au serveur.
+ */
+export function filtresDepuisAdresse(params: Pick<URLSearchParams, "get"> | null | undefined): SeminaristeFilters {
+  const filtres: SeminaristeFilters = { ...EMPTY_SEMINARISTE_FILTERS }
+  if (!params) return filtres
+  const lire = (cle: string) => {
+    const valeur = params.get(cle)?.trim()
+    return valeur ? valeur.slice(0, LONGUEUR_FILTRE_MAX) : null
+  }
+  const genre = lire("genre")
+  if (genre === "M" || genre === "F") filtres.genre = genre
+  for (const cle of ["niveau", "paiement", "reinscription", "dortoir"] as const) {
+    const valeur = lire(cle)
+    if (valeur) filtres[cle] = valeur
+  }
+  const recherche = lire("q")
+  if (recherche) filtres.search = recherche
+  return filtres
+}
+
 export type SeminaristeFiltrable = Pick<
   Seminariste,
   "nom" | "prenom" | "matricule" | "sexe" | "niveau_academique" | "dortoir" | "payment_status"

@@ -1,121 +1,34 @@
 "use client"
 
-import type React from "react"
 import { useCallback, useEffect, useState } from "react"
-import { Gift, Inbox, Loader2, ShoppingCart } from "lucide-react"
-import { toast } from "sonner"
+import { Inbox, Plus, ShoppingCart } from "lucide-react"
 
+import { PeriodeField } from "@/components/common/date-fields"
 import { DataTable, type Column } from "@/components/common/data-table"
-import { FilterBar } from "@/components/common/filter-bar"
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
+import { Money } from "@/components/common/money"
 import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
-import Field from "@/components/common/field"
+import { Cell2, RefCode, Tag } from "@/components/common/table-cells"
+import { OperationDialog, type TypeOperation } from "@/components/finance/operation-dialog"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useFiltresUrl } from "@/hooks/use-filtres-url"
 import { canWriteFinance } from "@/lib/roles"
-import { ApiError, financeApi, type TransactionResponse } from "@/lib/api"
-import { MODES_PAIEMENT, buildDon, buildVente, validateEntree, type EntreeForm, type Errors } from "@/lib/finance-forms"
+import { financeApi, type TransactionResponse } from "@/lib/api"
+import { lirePage } from "@/lib/filtres-url"
 import { dayEndIso, dayStartIso, formatDate, formatMontant } from "@/lib/format"
-import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
 const CATEGORIES = ["Inscription", "Don", "Vente", "Stand"]
-const SANS_FILTRE = { categorie: "toutes", date_debut: "", date_fin: "", search: "" }
-
-const emptyForm = (kind: "don" | "vente"): EntreeForm => ({
-  kind, montant: "", donateur: "", libelle: "", description: "",
-  mode_paiement: kind === "don" ? "Wave" : "Espèces", date_transaction: "",
-})
-
-function EntreeDialog({ kind, onClose, onCreated }: { kind: "don" | "vente" | null; onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState<EntreeForm>(emptyForm("don"))
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (kind) {
-      setForm(emptyForm(kind))
-      setErrors({})
-    }
-  }, [kind])
-
-  const set = (field: keyof EntreeForm, value: string) => setForm((f) => ({ ...f, [field]: value }))
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const local = validateEntree(form)
-    setErrors(local)
-    if (Object.keys(local).length) return
-    setSaving(true)
-    try {
-      const created = form.kind === "don" ? await financeApi.createDon(buildDon(form)) : await financeApi.createVente(buildVente(form))
-      toast.success(`${form.kind === "don" ? "Don" : "Vente"} enregistré(e) — ${created.reference}`)
-      onCreated()
-      onClose()
-    } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
-        const mapped: Errors = {}
-        for (const [path, msg] of Object.entries(err.fieldErrors)) mapped[path.split(".").pop() || "_form"] = msg
-        setErrors(mapped)
-      } else {
-        setErrors({ _form: errorText(err, "Enregistrement impossible") })
-      }
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog open={!!kind} onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{kind === "vente" ? "Nouvelle vente" : "Nouveau don"}</DialogTitle>
-          <DialogDescription>Les champs marqués * sont obligatoires.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field id="entree-montant" label="Montant (F) *" error={errors.montant}>
-            {(p) => <Input {...p} inputMode="decimal" value={form.montant} onChange={(e) => set("montant", e.target.value)} />}
-          </Field>
-          {form.kind === "don" ? (
-            <Field id="entree-donateur" label="Donateur *" error={errors.donateur}>
-              {(p) => <Input {...p} value={form.donateur} maxLength={200} onChange={(e) => set("donateur", e.target.value)} />}
-            </Field>
-          ) : (
-            <Field id="entree-libelle" label="Libellé *" error={errors.libelle}>
-              {(p) => <Input {...p} value={form.libelle} maxLength={200} onChange={(e) => set("libelle", e.target.value)} />}
-            </Field>
-          )}
-          <Field id="entree-mode" label="Mode de paiement">
-            {(p) => (
-              <Select value={form.mode_paiement} onValueChange={(v) => set("mode_paiement", v)}>
-                <SelectTrigger {...p}><SelectValue /></SelectTrigger>
-                <SelectContent>{MODES_PAIEMENT.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-          </Field>
-          <Field id="entree-date" label="Date" error={errors.date_transaction} hint="Laisser vide pour maintenant">
-            {(p) => <Input {...p} type="datetime-local" value={form.date_transaction} onChange={(e) => set("date_transaction", e.target.value)} />}
-          </Field>
-          <Field id="entree-description" label="Description">
-            {(p) => <Textarea {...p} rows={2} maxLength={1000} value={form.description} onChange={(e) => set("description", e.target.value)} />}
-          </Field>
-          {errors._form && <p className="text-sm text-destructive-strong" role="alert">{errors._form}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Enregistrer</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
+const JOUR = /^\d{4}-\d{2}-\d{2}$/
+// Catégorie, période et page dans l'adresse ; la recherche jamais (décision D1)
+const DEFAUTS = { categorie: "toutes", debut: "", fin: "", page: "1" }
+const AUTORISES = { categorie: ["toutes", ...CATEGORIES] }
 
 function EntreeDetail({ reference, onClose }: { reference: string | null; onClose: () => void }) {
   const [detail, setDetail] = useState<TransactionResponse | null>(null)
@@ -160,16 +73,19 @@ function EntreeDetail({ reference, onClose }: { reference: string | null; onClos
 export default function EntreesPage() {
   const { user } = useAuth()
   const canWrite = canWriteFinance(user?.role)
-  // Saisie des filtres, puis filtres appliqués (bouton « Filtrer » ou Entrée, comme les sorties)
-  const [filters, setFilters] = useState(SANS_FILTRE)
-  const [applied, setApplied] = useState(SANS_FILTRE)
-  const [page, setPage] = useState(1)
+  const { valeurs: f, modifier, reinitialiser } = useFiltresUrl(DEFAUTS, AUTORISES)
+  const debut = JOUR.test(f.debut) ? f.debut : ""
+  const fin = JOUR.test(f.fin) ? f.fin : ""
+  const page = lirePage(f.page)
+  // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe
+  const [recherche, setRecherche] = useState("")
+  const requete = useDebouncedValue(recherche.trim(), 300)
   const [items, setItems] = useState<TransactionResponse[]>([])
   const [total, setTotal] = useState(0)
   const [totalMontant, setTotalMontant] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [creating, setCreating] = useState<"don" | "vente" | null>(null)
+  const [creating, setCreating] = useState<TypeOperation | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -179,10 +95,10 @@ export default function EntreesPage() {
       const res = await financeApi.getEntrees({
         page,
         limit: LIMIT,
-        categorie: applied.categorie === "toutes" ? undefined : applied.categorie,
-        search: applied.search.trim() || undefined,
-        date_debut: applied.date_debut ? dayStartIso(applied.date_debut) : undefined,
-        date_fin: applied.date_fin ? dayEndIso(applied.date_fin) : undefined,
+        categorie: f.categorie === "toutes" ? undefined : f.categorie,
+        search: requete || undefined,
+        date_debut: debut ? dayStartIso(debut) : undefined,
+        date_fin: fin ? dayEndIso(fin) : undefined,
       })
       setItems(res.data)
       setTotal(res.total)
@@ -192,41 +108,34 @@ export default function EntreesPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, applied])
+  }, [page, f.categorie, requete, debut, fin])
 
   useEffect(() => {
     load()
   }, [load])
 
-  const appliquer = (suivants: typeof SANS_FILTRE) => {
-    setFilters(suivants)
-    setApplied(suivants)
-    setPage(1)
-  }
-  const filtered = Object.keys(SANS_FILTRE).some((cle) => applied[cle as keyof typeof SANS_FILTRE] !== SANS_FILTRE[cle as keyof typeof SANS_FILTRE])
+  const filtered = f.categorie !== "toutes" || !!debut || !!fin || !!requete
+  const effacer = () => { setRecherche(""); reinitialiser() }
   const activeFilters = [
-    ...(applied.categorie === "toutes" ? [] : [{ label: `Catégorie : ${applied.categorie}`, onRemove: () => appliquer({ ...applied, categorie: "toutes" }) }]),
-    ...(applied.date_debut ? [{ label: `Depuis le ${formatDate(applied.date_debut)}`, onRemove: () => appliquer({ ...applied, date_debut: "" }) }] : []),
-    ...(applied.date_fin ? [{ label: `Jusqu'au ${formatDate(applied.date_fin)}`, onRemove: () => appliquer({ ...applied, date_fin: "" }) }] : []),
+    ...(f.categorie === "toutes" ? [] : [{ label: `Catégorie : ${f.categorie}`, onRemove: () => modifier({ categorie: "toutes" }) }]),
+    ...(debut || fin ? [{ label: `Période : ${debut ? formatDate(debut) : "…"} → ${fin ? formatDate(fin) : "…"}`, onRemove: () => modifier({ debut: "", fin: "" }) }] : []),
   ]
-
-  const libelle = (t: TransactionResponse) => `${t.libelle}${t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}`
 
   const columns: Column<TransactionResponse>[] = [
     { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
     {
-      id: "reference", header: "Référence",
+      id: "libelle", header: "Libellé",
       cell: (t) => (
-        <button type="button" className="min-h-6 rounded-sm font-mono text-xs text-primary underline-offset-2 hover:underline"
-          aria-label={`Voir le détail de l'entrée ${t.reference}`} onClick={() => setSelected(t.reference)}>
-          {t.reference}
+        <button type="button" onClick={() => setSelected(t.reference)} aria-label={`Voir le détail de l'entrée ${t.reference}`}
+          className="max-w-[22rem] rounded-md text-left hover:[&_b]:text-primary hover:[&_b]:underline focus-visible:shadow-(--focus) focus-visible:outline-none">
+          <Cell2 nowrap={false} title={t.libelle} subtitle={t.nom_seminariste ?? t.payeur ?? undefined} />
         </button>
       ),
     },
-    { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
-    { id: "libelle", header: "Libellé", cell: libelle },
+    { id: "categorie", header: "Catégorie", cell: (t) => <Tag>{t.categorie}</Tag> },
+    { id: "reference", header: "Référence", hideBelow: "xl", cell: (t) => <RefCode value={t.reference} /> },
     { id: "mode", header: "Mode", cell: (t) => t.mode_paiement, hideBelow: "lg" },
-    { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
+    { id: "montant", header: "Montant", align: "right", cell: (t) => <Money value={t.montant} className="font-semibold" /> },
   ]
 
   return (
@@ -238,88 +147,70 @@ export default function EntreesPage() {
           // TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403)
           canWrite && (
             <>
-              <Button variant="outline" onClick={() => setCreating("vente")}><ShoppingCart className="h-4 w-4" aria-hidden="true" />Vente</Button>
-              <Button onClick={() => setCreating("don")}><Gift className="h-4 w-4" aria-hidden="true" />Don</Button>
+              <Button variant="outline" onClick={() => setCreating("vente")}><ShoppingCart aria-hidden="true" />Nouvelle vente</Button>
+              <Button onClick={() => setCreating("entree")}><Plus aria-hidden="true" />Nouvelle entrée</Button>
             </>
           )
         }
       />
 
-      <form role="search" aria-label="Filtrer les entrées" onSubmit={(e) => { e.preventDefault(); appliquer(filters) }}>
-        <FilterBar
-          search={filters.search}
-          onSearchChange={(value) => setFilters({ ...filters, search: value })}
-          searchLabel="Recherche (libellé, payeur, matricule, référence)"
-          searchPlaceholder="Libellé, payeur, matricule…"
-          filters={
-            <>
-              <Select value={filters.categorie} onValueChange={(value) => appliquer({ ...filters, categorie: value })}>
-                <SelectTrigger className="w-full bg-card sm:w-48" aria-label="Filtrer par catégorie"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="toutes">Toutes les catégories</SelectItem>
-                  {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="entrees-debut" className="text-muted-foreground">Du</Label>
-                <Input id="entrees-debut" type="date" className="w-40 bg-card" value={filters.date_debut}
-                  onChange={(e) => setFilters({ ...filters, date_debut: e.target.value })} />
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="entrees-fin" className="text-muted-foreground">Au</Label>
-                <Input id="entrees-fin" type="date" className="w-40 bg-card" value={filters.date_fin}
-                  onChange={(e) => setFilters({ ...filters, date_fin: e.target.value })} />
-              </div>
-            </>
-          }
-          actions={<Button type="submit" variant="outline">Filtrer</Button>}
-          activeFilters={activeFilters}
-          onReset={() => appliquer(SANS_FILTRE)}
-          count={!loading && !error ? countLabel(total, total, "entrée", "entrées") : undefined}
-        />
-      </form>
-
-      {!error && (
-        <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
-          {filtered ? "Total des entrées filtrées" : "Total des entrées"} :{" "}
-          <span className="font-semibold tabular-nums text-foreground">{formatMontant(totalMontant)}</span>
-        </p>
-      )}
-
       <DataTable
         caption="Entrées financières"
+        toolbar={
+          <FilterBar
+            surface="carte"
+            search={recherche}
+            onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
+            searchLabel="Recherche (libellé, payeur, matricule, référence)"
+            searchPlaceholder="Libellé, payeur, matricule…"
+            filters={
+              <>
+                <FilterSelect label="Catégorie" value={f.categorie} defaultValue="toutes" onChange={(categorie) => modifier({ categorie })}
+                  options={[{ value: "toutes", label: "Toutes" }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]} />
+                <PeriodeField facultatif label="Période des entrées" className="w-full sm:w-[300px]"
+                  value={{ debut, fin }} onChange={(p) => modifier({ debut: p.debut, fin: p.fin })} />
+              </>
+            }
+            activeFilters={activeFilters}
+            onReset={effacer}
+            count={!error && !loading ? (
+              <>{filtered ? "Total filtré" : "Total des entrées"} : <b className="font-semibold text-foreground"><Money value={totalMontant} /></b></>
+            ) : undefined}
+          />
+        }
         columns={columns}
         rows={items}
         getRowKey={(t) => t.reference}
         loading={loading}
         error={error}
         onRetry={load}
+        footer={total > 0 ? <Pager page={page} limit={LIMIT} total={total} onPageChange={(n) => modifier({ page: String(n) })} disabled={loading} noun={["entrée", "entrées"]} /> : null}
         empty={
           <EmptyState
             icon={Inbox}
             title={filtered ? "Aucun résultat" : "Aucune entrée"}
             message={filtered ? "Aucune entrée pour ces filtres." : "Les inscriptions payées, dons, ventes et stands apparaîtront ici."}
-            action={!filtered ? undefined : <Button variant="outline" onClick={() => appliquer(SANS_FILTRE)}>Réinitialiser les filtres</Button>}
+            action={filtered
+              ? <Button variant="tonal" size="sm" onClick={effacer}>Tout effacer</Button>
+              : canWrite ? <Button variant="tonal" size="sm" onClick={() => setCreating("entree")}>Nouvelle entrée</Button> : undefined}
           />
         }
         renderCard={(t) => (
           <button type="button" onClick={() => setSelected(t.reference)}
             aria-label={`Voir le détail de l'entrée ${t.reference}`}
-            className="flex w-full items-start justify-between gap-3 rounded-lg border border-border bg-card p-3 text-left hover:bg-muted/50">
+            className="flex w-full items-start justify-between gap-3 rounded-[18px] bg-tint p-4 text-left hover:bg-tint-2">
             <span className="min-w-0">
-              <span className="block text-sm font-medium">{libelle(t)}</span>
+              <span className="block text-sm font-semibold">{t.libelle}</span>
               <span className="block text-xs text-muted-foreground">
                 {formatDate(t.date_transaction)} · {t.categorie} · {t.mode_paiement}
               </span>
-              <span className="block font-mono text-xs text-muted-foreground">{t.reference}</span>
             </span>
-            <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(t.montant)}</span>
+            <Money value={t.montant} className="shrink-0 text-sm font-bold" />
           </button>
         )}
       />
-      {!error && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={loading} />}
 
-      <EntreeDialog kind={creating} onClose={() => setCreating(null)} onCreated={load} />
+      {creating && <OperationDialog type={creating} open onClose={() => setCreating(null)} onSaved={load} />}
       <EntreeDetail reference={selected} onClose={() => setSelected(null)} />
     </DashboardLayout>
   )

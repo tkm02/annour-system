@@ -97,7 +97,7 @@ export default function ConnexionsJournal() {
           error={erreur}
           onRetry={() => { setErreur(null); setItems(null); charger() }}
           renderCard={(e) => (
-            <div className="space-y-1.5 rounded-lg border border-border bg-card p-3 text-sm">
+            <div className="space-y-1.5 rounded-[18px] bg-card shadow-soft p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <StatusBadge tone={tonEvenement(e.type)}>{libelleEvenement(e.type)}</StatusBadge>
                 <span className="text-xs text-muted-foreground">{formatDate(e.created_at, true)}</span>

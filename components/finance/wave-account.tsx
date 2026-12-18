@@ -1,376 +1,477 @@
 "use client"
 
-// Compte Wave Business (2026-12-14) : solde réel, comparaisons avec la comptabilité, import du relevé et suivi des
-// sessions de paiement. Finances et super_admin (l'API refuse les autres : 403) ; remboursement : super_admin seul.
+// Compte Wave Business (2026-12-14, refonte du 2026-12-17 : guide des écrans métier § 13.4) : rapprochement du
+// solde réel avec la comptabilité, attendu / encaissé, import du relevé, contrôles et sessions de paiement.
+// Finances et super_admin (l'API refuse les autres : 403) ; remboursement : super_admin seul.
 import type React from "react"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import {
-  AlertTriangle, ArrowDownRight, ArrowUpRight, CheckCircle2, Download, Info, Landmark, Loader2, Receipt, RefreshCw,
-  Scale, Search, Store, Undo2, Wallet,
-} from "lucide-react"
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Download, History, Loader2, Receipt, RefreshCw, Search, Store, Undo2, Wallet } from "lucide-react"
 
+import { PeriodeField } from "@/components/common/date-fields"
 import { DataTable, type Column } from "@/components/common/data-table"
-import { FilterBar } from "@/components/common/filter-bar"
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
+import { Money } from "@/components/common/money"
+import { Note } from "@/components/common/note"
+import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
-import { StatCard, StatGrid, StatGridSkeleton, type Tone as StatTone } from "@/components/common/stat-card"
+import { RatioBar } from "@/components/common/stat-card"
 import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, ErrorState, errorText } from "@/components/common/states"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { RefCode, RowMenu } from "@/components/common/table-cells"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Progress } from "@/components/ui/progress"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useFiltresUrl } from "@/hooks/use-filtres-url"
 import {
   waveFinanceApi, type AttenduWave, type ComparaisonWave, type SessionWaveFinance, type SoldeWave,
 } from "@/lib/api"
-import { formatDate, formatMontant } from "@/lib/format"
+import { lirePage } from "@/lib/filtres-url"
+import { formatDate, formatMontant, formatNombre } from "@/lib/format"
 import {
-  MOTIF_REMBOURSEMENT_MAX, STATUTS_SESSION_FILTRES, casEcartWave, estRemboursable, estVerifiable, montantSigne, operationWave,
-  periodeParDefaut, statutSessionWave, tauxEncaissement, tonEcart, validerMotifRemboursement, validerPeriodeImport,
-  type Ton,
+  MAX_JOURS_IMPORT, MOTIF_REMBOURSEMENT_MAX, STATUTS_SESSION_FILTRES, casEcartWave, estRemboursable, estVerifiable,
+  libellePayes, lignesComptaWave, operationWave, periodeParDefaut, statutSessionWave, tauxEncaissement,
+  validerMotifRemboursement, validerPeriodeImport, type LigneComptaWave,
 } from "@/lib/paiement-wave"
+import { erreurPeriode, type Periode } from "@/lib/periode"
 import { canRefundWave } from "@/lib/roles"
 import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
-const signe = (valeur: number | null | undefined) => montantSigne(valeur, formatMontant)
-const TON_CARTE: Record<Ton, StatTone> = {
-  neutral: "default", info: "info", success: "success", warning: "warning", danger: "danger",
+// Statut, objet et page des sessions dans l'adresse ; la référence recherchée jamais (décision D1)
+const DEFAUTS = { statut: "tous", objet: "tous", page: "1" }
+const AUTORISES = { statut: ["tous", ...STATUTS_SESSION_FILTRES], objet: ["tous", "inscription", "stand"] }
+
+type ARembourser = Pick<SessionWaveFinance, "id" | "objet" | "reference" | "montant">
+
+/** Valeur d'une ligne de définitions (relevé, contrôles, attendu). */
+function Valeur({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={className ?? "font-semibold tabular-nums text-foreground"}>{children}</dd>
+    </div>
+  )
 }
 
-// ===================== Solde =====================
+// ===================== Rapprochement =====================
 
-function SoldeCard({ solde, erreur, chargement, onActualiser }: {
+/** Solde Wave − solde comptable = écart, présenté comme une opération (guide § 13.4, bloc 2). */
+function Rapprochement({ solde, erreurSolde, lecture, onActualiser, comparaison }: {
   solde: SoldeWave | null
-  erreur: string | null
-  chargement: boolean
+  erreurSolde: string | null
+  lecture: boolean
   onActualiser: () => void
+  comparaison: ComparaisonWave | null
 }) {
+  // Le solde Wave de l'opération est celui qui a servi au calcul de l'écart (API /comparaison)
+  const soldeWave = comparaison?.solde_wave ?? (solde ? { montant: solde.montant, consulte_at: solde.consulte_at } : null)
+  const ecart = comparaison?.ecart_solde ?? null
+  return (
+    <section aria-labelledby="rapprochement-titre" className="rounded-[18px] bg-card shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
+        <h2 id="rapprochement-titre" className="text-base font-bold text-heading">Rapprochement du solde</h2>
+        <Button type="button" size="sm" variant="tonal" onClick={onActualiser} disabled={lecture}>
+          <RefreshCw className={lecture ? "animate-spin" : undefined} aria-hidden="true" /> Actualiser
+        </Button>
+      </div>
+      <dl className="grid grid-cols-1 gap-px md:grid-cols-3 [&>div]:px-6 [&>div]:py-5" aria-live="polite">
+        <div>
+          <dt className="text-[13px] font-semibold text-muted-foreground">Solde du compte Wave Business</dt>
+          <dd className="mt-1">
+            {erreurSolde && !soldeWave ? (
+              <span className="text-sm text-destructive-strong" role="alert">{erreurSolde}</span>
+            ) : !soldeWave ? (
+              <Skeleton className="h-8 w-40" />
+            ) : (
+              <>
+                <Money value={soldeWave.montant} className="text-[26px] font-extrabold tracking-[-0.02em] text-heading" />
+                <span className="mt-0.5 block text-xs text-muted-foreground">
+                  Lu le {formatDate(soldeWave.consulte_at, true)}
+                  {solde?.source === "cache" ? " (lecture récente réutilisée)" : ""}
+                </span>
+              </>
+            )}
+          </dd>
+        </div>
+        <div className="md:bg-tint/60">
+          <dt className="text-[13px] font-semibold text-muted-foreground">− Solde comptable (Finances)</dt>
+          <dd className="mt-1">
+            {!comparaison ? <Skeleton className="h-8 w-40" /> : (
+              <>
+                <Money value={comparaison.solde_comptable} className="text-[26px] font-extrabold tracking-[-0.02em] text-heading" />
+                <span className="mt-0.5 block text-xs text-muted-foreground">Entrées − sorties de l&apos;édition</span>
+              </>
+            )}
+          </dd>
+        </div>
+        <div className={ecart === null ? "md:bg-tint" : ecart === 0 ? "bg-success-soft" : "bg-warning-soft"}>
+          <dt className={ecart === null ? "text-[13px] font-semibold text-muted-foreground"
+            : ecart === 0 ? "text-[13px] font-semibold text-success-strong" : "text-[13px] font-semibold text-warning-strong"}>
+            = Écart à expliquer
+          </dt>
+          <dd className="mt-1">
+            {!comparaison ? <Skeleton className="h-8 w-40" /> : ecart === null ? (
+              <span className="text-sm text-muted-foreground">Solde Wave pas encore lu</span>
+            ) : ecart === 0 ? (
+              <span className="text-[26px] font-extrabold tracking-[-0.02em] text-success-strong">Aucun écart</span>
+            ) : (
+              <Money value={ecart} signed className="text-[26px] font-extrabold tracking-[-0.02em] text-warning-strong" />
+            )}
+          </dd>
+        </div>
+      </dl>
+      <div className="px-6 pb-5">
+        <Note title="Lecture de l'écart.">
+          Positif : plus d&apos;argent chez Wave qu&apos;en comptabilité (ex. dépôt non saisi). Négatif : l&apos;inverse
+          (ex. sortie Wave ou frais non saisis). Les montants Finances sont bruts, frais Wave compris.
+        </Note>
+      </div>
+    </section>
+  )
+}
+
+// ===================== Attendu / encaissé =====================
+
+function AttenduCard({ titre, icone: Icone, donnees }: { titre: string; icone: typeof Receipt; donnees: AttenduWave }) {
+  const payes = donnees.payees ?? donnees.payes ?? 0
+  // Pourcentage en montant (guide § 13.4) ; le nombre de paiements est écrit à part
+  const taux = tauxEncaissement(donnees.encaisse, donnees.attendu)
+  return (
+    <section aria-label={`${titre} : attendu et encaissé`} className="space-y-4 rounded-[18px] bg-card px-6 py-5 shadow-soft">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground" aria-hidden="true">
+            <Icone className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-heading">{titre}</h3>
+            <p className="text-xs text-muted-foreground">{libellePayes(payes, donnees.nombre)}</p>
+          </div>
+        </div>
+        <p className="shrink-0 text-[28px] leading-none font-extrabold tracking-[-0.02em] tabular-nums text-heading">
+          {taux}<small className="ml-0.5 text-base font-bold">%</small>
+        </p>
+      </div>
+      <RatioBar ratio={taux / 100} thick label={`${taux} % du montant attendu encaissé`} />
+      <dl className="grid grid-cols-3 gap-3 text-sm">
+        <Valeur label="Attendu"><Money value={donnees.attendu} /></Valeur>
+        <Valeur label="Encaissé" className="font-semibold tabular-nums text-success-strong"><Money value={donnees.encaisse} /></Valeur>
+        <Valeur label="Reste à encaisser"><Money value={donnees.reste} /></Valeur>
+      </dl>
+    </section>
+  )
+}
+
+// ===================== Relevé : import, synthèse, contrôles =====================
+
+function ImportReleve({ periode, onPeriode, enCours, erreur, onImporter }: {
+  periode: Periode
+  onPeriode: (p: Periode) => void
+  enCours: boolean
+  erreur: string | null
+  onImporter: () => void
+}) {
+  const invalide = erreurPeriode(periode, MAX_JOURS_IMPORT) !== null
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <CardTitle className="text-base">Solde du compte Wave Business</CardTitle>
-          <CardDescription>Lu chez Wave (une minute de cache) ; chaque lecture est conservée dans l&apos;historique.</CardDescription>
-        </div>
-        <Button type="button" size="sm" variant="outline" className="gap-2 self-start" onClick={onActualiser} disabled={chargement}>
-          <RefreshCw className={chargement ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" /> Actualiser
-        </Button>
+      <CardHeader>
+        <CardTitle className="text-base">Importer le relevé</CardTitle>
+        <CardDescription>{MAX_JOURS_IMPORT} jours au plus par import. Réimporter une période est sans risque.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3" aria-live="polite">
-        {erreur ? (
-          <p className="text-sm text-destructive-strong" role="alert">{erreur}</p>
-        ) : !solde ? (
-          <p className="text-sm text-muted-foreground">Lecture du solde…</p>
-        ) : (
-          <>
-            {solde.simulation && (
-              <StatusBadge tone="warning" icon={AlertTriangle} className="whitespace-normal">Simulateur (testbed) : ce n&apos;est pas un vrai solde</StatusBadge>
-            )}
-            <p className="text-3xl font-bold tabular-nums">{formatMontant(solde.montant)}</p>
-            <p className="text-xs text-muted-foreground">
-              Lu le {formatDate(solde.consulte_at, true)} {solde.source === "cache" ? "(lecture récente réutilisée)" : ""}
-            </p>
-            {solde.historique.length > 1 && (
-              <details className="text-sm">
-                <summary className="cursor-pointer py-1.5 text-muted-foreground">Historique des soldes ({solde.historique.length})</summary>
-                <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-                  {[...solde.historique].reverse().map((h, index) => (
-                    <li key={`${h.consulte_at}-${index}`} className="flex justify-between gap-3 tabular-nums">
-                      <span className="text-muted-foreground">{formatDate(h.consulte_at, true)}</span>
-                      <span>{formatMontant(h.montant)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
+      <CardContent>
+        <form onSubmit={(e) => { e.preventDefault(); onImporter() }} noValidate className="space-y-3">
+          <PeriodeField label="Période du relevé" maxJours={MAX_JOURS_IMPORT} value={periode} onChange={onPeriode} className="w-full" />
+          <Button type="submit" className="w-full" disabled={enCours || invalide} aria-busy={enCours || undefined}>
+            {enCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+            Importer le relevé
+          </Button>
+          {erreur && <p className="text-sm text-destructive-strong" role="alert">{erreur}</p>}
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ReleveImporte({ releve, enCours, onImporterDefaut }: {
+  releve: ComparaisonWave["releve"]
+  enCours: boolean
+  onImporterDefaut: () => void
+}) {
+  if (releve.operations === 0) {
+    return (
+      <Card>
+        <CardHeader><CardTitle className="text-base">Relevé importé</CardTitle></CardHeader>
+        <CardContent>
+          <EmptyState icon={Download} title="Aucun relevé importé"
+            message="Sans relevé, les contrôles et le rapprochement des sessions sont impossibles."
+            action={<Button variant="tonal" size="sm" onClick={onImporterDefaut} disabled={enCours}>Importer les 7 derniers jours</Button>} />
+        </CardContent>
+      </Card>
+    )
+  }
+  const types = Object.entries(releve.par_type)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Relevé importé</CardTitle>
+        <CardDescription>
+          Du {formatDate(releve.premier_jour)} au {formatDate(releve.dernier_jour)} · {formatNombre(releve.operations)}{" "}
+          {releve.operations > 1 ? "opérations" : "opération"} sur {releve.jours_importes} {releve.jours_importes > 1 ? "jours" : "jour"}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <Valeur label="Entrées brutes"><Money value={releve.entrees_brutes} /></Valeur>
+          <Valeur label="Frais"><Money value={releve.frais} /></Valeur>
+          <Valeur label="Entrées nettes"><Money value={releve.entrees_nettes} /></Valeur>
+          <Valeur label="Sorties"><Money value={releve.sorties} /></Valeur>
+          <Valeur label="Variation"><Money value={releve.variation} signed tone="auto" /></Valeur>
+          <Valeur label="Dernier solde du relevé">
+            {releve.dernier_solde_releve === null ? "—" : <Money value={releve.dernier_solde_releve} />}
+          </Valeur>
+        </dl>
+        {types.length > 0 && (
+          <ul className="mt-4 space-y-1.5 rounded-xl bg-tint px-3.5 py-3 text-[13px]" aria-label="Opérations par type">
+            {types.map(([type, ligne]) => (
+              <li key={type} className="flex justify-between gap-3">
+                <span>{operationWave(type)} <span className="text-muted-foreground">· {formatNombre(ligne.nombre)}</span></span>
+                <Money value={ligne.montant} signed className="font-semibold" />
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>
   )
 }
 
-// ===================== Import du relevé =====================
-
-function ImportReleve({ onImporte }: { onImporte: () => void }) {
-  const [periode, setPeriode] = useState(periodeParDefaut)
-  const [erreur, setErreur] = useState<string | null>(null)
-  const [enCours, setEnCours] = useState(false)
-
-  const importer = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const probleme = validerPeriodeImport(periode.du, periode.au)
-    setErreur(probleme)
-    if (probleme) return
-    setEnCours(true)
-    try {
-      const resultat = await waveFinanceApi.importerReleve(periode.du, periode.au)
-      toast.success(`Relevé importé : ${resultat.nouvelles} nouvelle(s) opération(s), ${resultat.mises_a_jour} mise(s) à jour`)
-      onImporte()
-    } catch (err) {
-      setErreur(errorText(err, "Import du relevé impossible"))
-    } finally {
-      setEnCours(false)
-    }
-  }
-
+function Controles({ donnees }: { donnees: ComparaisonWave }) {
+  const { releve, controle_recus: recus } = donnees
+  const sansReleve = releve.operations === 0
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Relevé Wave</CardTitle>
-        <CardDescription>
-          Importez les opérations du compte (31 jours au plus par import). Réimporter une période est sans risque.
-        </CardDescription>
+        <CardTitle className="text-base">Contrôles</CardTitle>
+        {sansReleve && <CardDescription>Disponibles après l&apos;import du relevé.</CardDescription>}
       </CardHeader>
       <CardContent>
-        <form onSubmit={importer} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end" noValidate>
-          <div className="space-y-1">
-            <Label htmlFor="releve-du">Du</Label>
-            <Input id="releve-du" type="date" value={periode.du} onChange={(e) => setPeriode((p) => ({ ...p, du: e.target.value }))} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="releve-au">Au</Label>
-            <Input id="releve-au" type="date" value={periode.au} max={periodeParDefaut().au}
-              onChange={(e) => setPeriode((p) => ({ ...p, au: e.target.value }))} />
-          </div>
-          <Button type="submit" className="gap-2" disabled={enCours}>
-            {enCours ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
-            Importer le relevé
-          </Button>
-        </form>
-        {erreur && <p className="mt-2 text-sm text-destructive-strong" role="alert">{erreur}</p>}
+        <dl className="space-y-3 text-sm">
+          <Valeur label="Relevé Wave − Finances (mode Wave)">
+            {sansReleve ? "—" : <Money value={donnees.ecart_releve_compta} signed />}
+          </Valeur>
+          <Valeur label="Frais Wave de la période">{sansReleve ? "—" : <Money value={releve.frais} />}</Valeur>
+          <Valeur label="Anciens paiements par reçu retrouvés au relevé">
+            {recus.total === 0 ? "Aucun paiement par reçu" : !recus.fiable ? "—" : `${formatNombre(recus.trouves)} / ${formatNombre(recus.total)}`}
+          </Valeur>
+        </dl>
+        {recus.fiable && recus.introuvables.length > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Introuvables : <span className="font-mono">{recus.introuvables.join(", ")}</span>
+          </p>
+        )}
       </CardContent>
     </Card>
   )
 }
 
-// ===================== Comparaisons =====================
+// ===================== Comptabilité Finances en mode Wave =====================
 
-function AttenduCard({ titre, icone: Icone, donnees }: {
-  titre: string
-  icone: typeof Receipt
-  donnees: AttenduWave
+function ComptaWave({ compta }: { compta: ComparaisonWave["comptabilite_wave"] }) {
+  const lignes = lignesComptaWave(compta)
+  const avecNombre = lignes.some((l) => l.operations !== null)
+  const colonnes: Column<LigneComptaWave>[] = [
+    { id: "categorie", header: "Catégorie", cell: (l) => <span className="font-semibold text-foreground">{l.categorie}</span> },
+    ...(avecNombre ? [{ id: "operations", header: "Opérations", align: "right" as const, cell: (l: LigneComptaWave) => l.operations === null ? "—" : formatNombre(l.operations) }] : []),
+    { id: "entrees", header: "Entrées", align: "right", cell: (l) => l.entrees ? <Money value={l.entrees} /> : <span className="text-muted-foreground">—</span> },
+    { id: "sorties", header: "Sorties", align: "right", cell: (l) => l.sorties ? <Money value={-l.sorties} signed /> : <span className="text-muted-foreground">—</span> },
+  ]
+  return (
+    <DataTable
+      caption="Comptabilité Finances en mode Wave, par catégorie"
+      toolbar={
+        <div className="flex flex-wrap items-baseline justify-between gap-3 px-1 pt-1">
+          <div>
+            <h2 className="text-base font-bold text-heading">Comptabilité Finances en mode Wave</h2>
+            <p className="text-xs text-muted-foreground">Entrées et sorties enregistrées avec le mode de paiement « Wave ».</p>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Total : <Money value={compta.entrees - compta.sorties} signed tone="auto" className="text-base font-bold" />
+          </p>
+        </div>
+      }
+      columns={colonnes}
+      rows={lignes}
+      getRowKey={(l) => l.categorie}
+      renderCard={(l) => (
+        <div className="flex items-start justify-between gap-3 rounded-xl bg-tint px-3.5 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="font-semibold text-foreground">{l.categorie}</p>
+            {l.operations !== null && <p className="text-xs text-muted-foreground">{formatNombre(l.operations)} {l.operations > 1 ? "opérations" : "opération"}</p>}
+          </div>
+          <div className="shrink-0 text-right">
+            {l.entrees > 0 && <Money value={l.entrees} className="block font-semibold" />}
+            {l.sorties > 0 && <Money value={-l.sorties} signed className="block font-semibold" />}
+          </div>
+        </div>
+      )}
+      empty={<EmptyState icon={Wallet} title="Aucune opération" message="Aucune entrée ni sortie en mode Wave pour cette édition." />}
+    />
+  )
+}
+
+// ===================== Écarts sessions ↔ relevé, stands à rembourser =====================
+
+function EcartsSessions({ donnees }: { donnees: ComparaisonWave }) {
+  const { rapprochement } = donnees
+  const sansReleve = donnees.releve.operations === 0
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Sessions de paiement ↔ relevé</CardTitle>
+        <CardDescription>
+          {formatNombre(rapprochement.rapproches)} rapprochée(s) sur {formatNombre(rapprochement.sessions)} session(s)
+          {" · "}{formatNombre(rapprochement.ecarts.length)} écart(s)
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {rapprochement.ecarts.length === 0 ? (
+          // Contrôle non fait : jamais présenté comme un contrôle réussi
+          sansReleve
+            ? <Note>Rapprochement impossible : importez d&apos;abord le relevé Wave.</Note>
+            : <Note tone="ok">Aucun écart entre les sessions et le relevé.</Note>
+        ) : (
+          <ul className="space-y-2">
+            {rapprochement.ecarts.map((e, index) => (
+              <li key={`${e.session_id}-${index}`} className="space-y-1 rounded-xl bg-tint px-3.5 py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge tone="warning">{casEcartWave(e.cas).label}</StatusBadge>
+                  {e.reference && <span className="text-xs">{e.objet} <span className="font-mono">{e.reference}</span></span>}
+                  <span className="text-xs text-muted-foreground">{formatDate(e.date, true)}</span>
+                </div>
+                <p className="tabular-nums">
+                  En base : {e.montant_base === null ? "—" : formatMontant(e.montant_base)} · chez Wave :{" "}
+                  {e.montant_wave === null ? "—" : formatMontant(e.montant_wave)}
+                  {e.transaction_id && <> · <span className="font-mono text-xs">{e.transaction_id}</span></>}
+                </p>
+                <p className="text-xs text-muted-foreground">{casEcartWave(e.cas).action}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function StandsARembourser({ stands, peutRembourser, onRembourser }: {
+  stands: NonNullable<ComparaisonWave["stands_a_rembourser"]>
+  peutRembourser: boolean
+  onRembourser: (paiement: ARembourser) => void
 }) {
-  const payes = donnees.payees ?? donnees.payes ?? 0
-  const taux = tauxEncaissement(donnees.encaisse, donnees.attendu)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Icone className="h-4 w-4" aria-hidden="true" /> {titre} : attendu / encaissé
+          <Undo2 className="size-4 text-warning-strong" aria-hidden="true" /> Stands refusés à rembourser ({stands.length})
         </CardTitle>
+        <CardDescription>Payés à l&apos;envoi puis refusés par l&apos;organisation : remboursement par le super administrateur.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-2 text-sm">
-        <Progress value={taux} aria-label={`${taux} % encaissé`} />
-        <p className="tabular-nums">{payes} / {donnees.nombre} payé(s) — {taux} %</p>
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums">
-          <div><dt className="text-xs text-muted-foreground">Attendu</dt><dd>{formatMontant(donnees.attendu)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Encaissé</dt><dd>{formatMontant(donnees.encaisse)}</dd></div>
-          <div><dt className="text-xs text-muted-foreground">Reste</dt><dd>{formatMontant(donnees.reste)}</dd></div>
-        </dl>
+      <CardContent>
+        <ul className="space-y-2">
+          {stands.map((s) => (
+            <li key={s.reference} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-tint px-3.5 py-2.5 text-sm">
+              <span className="flex flex-wrap items-center gap-2">
+                <b className="font-semibold">{s.entreprise}</b>
+                <RefCode value={s.reference} />
+                <Money value={s.montant_paye ?? s.montant ?? 0} />
+              </span>
+              {peutRembourser && s.paiement_id ? (
+                <Button size="sm" variant="tonal" aria-label={`Rembourser le paiement du stand ${s.reference}`}
+                  onClick={() => onRembourser({ id: s.paiement_id as string, objet: "stand", reference: s.reference, montant: s.montant_paye ?? s.montant ?? 0 })}>
+                  <Undo2 aria-hidden="true" /> Rembourser
+                </Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  {s.paiement_id ? "Remboursement : super administrateur" : "Session Wave introuvable : vérifier"}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   )
 }
 
-type ARembourser = Pick<SessionWaveFinance, "id" | "objet" | "reference" | "montant">
+// ===================== Historique des soldes =====================
 
-function Comparaisons({ donnees, peutRembourser, onRembourser }: {
-  donnees: ComparaisonWave
-  peutRembourser: boolean
-  onRembourser: (paiement: ARembourser) => void
+const jourCourt = (iso: string) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })
+}
+
+/** Panneau latéral : courbe (une série, sans légende) puis la liste des lectures, qui sert de vue en tableau. */
+function HistoriqueSoldes({ ouvert, onOuvert, historique }: {
+  ouvert: boolean
+  onOuvert: (ouvert: boolean) => void
+  historique: SoldeWave["historique"]
 }) {
-  const { releve, rapprochement, controle_recus: recus } = donnees
-  const sansReleve = releve.operations === 0
-  const standsARembourser = donnees.stands_a_rembourser ?? []
+  const points = historique.map((h) => ({ date: h.consulte_at, montant: h.montant }))
   return (
-    <div className="space-y-6">
-      {standsARembourser.length > 0 && (
-        <Card className="border-warning/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Undo2 className="h-4 w-4" aria-hidden="true" /> Stands refusés à rembourser ({standsARembourser.length})
-            </CardTitle>
-            <CardDescription>
-              Demandes payées à l&apos;envoi puis refusées par l&apos;organisation : remboursement par le super
-              administrateur.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2">
-              {standsARembourser.map((s) => (
-                <li key={s.reference} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
-                  <span>
-                    <span className="font-medium">{s.entreprise}</span>{" "}
-                    <span className="font-mono text-xs">{s.reference}</span> ·{" "}
-                    <span className="tabular-nums">{formatMontant(s.montant_paye ?? s.montant)}</span>
-                  </span>
-                  {peutRembourser && s.paiement_id ? (
-                    <Button size="sm" variant="outline" className="gap-1"
-                      aria-label={`Rembourser le paiement du stand ${s.reference}`}
-                      onClick={() => onRembourser({ id: s.paiement_id as string, objet: "stand", reference: s.reference,
-                        montant: s.montant_paye ?? s.montant ?? 0 })}>
-                      <Undo2 className="h-4 w-4" aria-hidden="true" /> Rembourser
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {s.paiement_id ? "Remboursement : super administrateur" : "Session Wave introuvable : vérifier"}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-      <StatGrid label="Comparaisons" className="lg:grid-cols-3 xl:grid-cols-3">
-        <StatCard
-          label="Solde Wave − solde comptable"
-          value={signe(donnees.ecart_solde)}
-          icon={Scale}
-          tone={TON_CARTE[tonEcart(donnees.ecart_solde)]}
-          hint={donnees.solde_wave
-            ? `Wave ${formatMontant(donnees.solde_wave.montant)} · comptabilité ${formatMontant(donnees.solde_comptable)}`
-            : "Solde Wave pas encore lu"}
-        />
-        <StatCard
-          label="Relevé Wave − Finance (mode Wave)"
-          value={sansReleve ? "—" : signe(donnees.ecart_releve_compta)}
-          icon={Landmark}
-          tone={sansReleve ? "default" : TON_CARTE[tonEcart(donnees.ecart_releve_compta)]}
-          hint={sansReleve ? "Importez le relevé pour comparer"
-            : `Relevé ${formatMontant(releve.entrees_brutes - releve.sorties)} · Finance ${formatMontant(donnees.comptabilite_wave.entrees - donnees.comptabilite_wave.sorties)}`}
-        />
-        <StatCard
-          label="Frais Wave de la période"
-          value={formatMontant(releve.frais)}
-          icon={Receipt}
-          hint={sansReleve ? "Selon le relevé importé" : `${releve.operations} opération(s) sur ${releve.jours_importes} jour(s)`}
-        />
-      </StatGrid>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <AttenduCard titre="Inscriptions" icone={Receipt} donnees={donnees.attendu.inscriptions} />
-        <AttenduCard titre="Stands" icone={Store} donnees={donnees.attendu.stands} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Relevé importé</CardTitle>
-            <CardDescription>
-              {sansReleve ? "Aucune opération importée pour cette édition."
-                : `Du ${formatDate(releve.premier_jour)} au ${formatDate(releve.dernier_jour)} (${releve.jours_importes} jour(s) importé(s)).`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-              <div><dt className="text-xs text-muted-foreground">Entrées brutes</dt><dd>{formatMontant(releve.entrees_brutes)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Frais</dt><dd>{formatMontant(releve.frais)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Entrées nettes</dt><dd>{formatMontant(releve.entrees_nettes)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Sorties</dt><dd>{formatMontant(releve.sorties)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Variation</dt><dd>{signe(releve.variation)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Dernier solde du relevé</dt><dd>{releve.dernier_solde_releve === null ? "—" : formatMontant(releve.dernier_solde_releve)}</dd></div>
-            </dl>
-            {Object.keys(releve.par_type).length > 0 && (
-              <ul className="mt-3 space-y-1 text-sm">
-                {Object.entries(releve.par_type).map(([type, ligne]) => (
-                  <li key={type} className="flex justify-between gap-3 tabular-nums">
-                    <span>{operationWave(type)}</span>
-                    <span>{ligne.nombre} · {signe(ligne.montant)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Comptabilité Finance (mode Wave)</CardTitle>
-            <CardDescription>Entrées et sorties enregistrées avec le mode de paiement « Wave ».</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-              <div><dt className="text-xs text-muted-foreground">Entrées</dt><dd>{formatMontant(donnees.comptabilite_wave.entrees)}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Sorties</dt><dd>{formatMontant(donnees.comptabilite_wave.sorties)}</dd></div>
-            </dl>
-            <ul className="mt-3 space-y-1 text-sm">
-              {Object.entries(donnees.comptabilite_wave.par_categorie).map(([categorie, montant]) => (
-                <li key={categorie} className="flex justify-between gap-3 tabular-nums">
-                  <span>{categorie}</span><span>{signe(montant)}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Rapprochement sessions ↔ relevé</CardTitle>
-          <CardDescription>
-            {rapprochement.rapproches} paiement(s) rapproché(s) sur {rapprochement.sessions} session(s) ;
-            {" "}{rapprochement.ecarts.length} écart(s).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {rapprochement.ecarts.length === 0 ? (sansReleve ? (
-            // Contrôle non fait : jamais présenté comme un contrôle réussi
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Info className="h-4 w-4 shrink-0" aria-hidden="true" /> Rapprochement impossible : importez d&apos;abord le relevé Wave.
-            </p>
-          ) : (
-            <p className="flex items-center gap-2 text-sm text-success-strong">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Aucun écart.
-            </p>
-          )
-          ) : (
-            <ul className="space-y-2">
-              {rapprochement.ecarts.map((e, index) => (
-                <li key={`${e.session_id}-${index}`} className="space-y-1 rounded-md border p-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge tone="warning">{casEcartWave(e.cas).label}</StatusBadge>
-                    {e.reference && <span className="font-mono text-xs">{e.objet} {e.reference}</span>}
-                    <span className="text-muted-foreground">{formatDate(e.date, true)}</span>
-                  </div>
-                  <p className="tabular-nums">
-                    En base : {e.montant_base === null ? "—" : formatMontant(e.montant_base)} · chez Wave :{" "}
-                    {e.montant_wave === null ? "—" : formatMontant(e.montant_wave)}
-                    {e.transaction_id && <> · <span className="font-mono text-xs">{e.transaction_id}</span></>}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{casEcartWave(e.cas).action}</p>
-                </li>
-              ))}
-            </ul>
+    <Sheet open={ouvert} onOpenChange={onOuvert}>
+      <SheetContent className="w-full gap-0 sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Historique des soldes</SheetTitle>
+          <SheetDescription>{formatNombre(historique.length)} lecture(s) du solde Wave, conservées à chaque consultation.</SheetDescription>
+        </SheetHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-6">
+          {points.length > 1 && (
+            <div className="h-48 rounded-xl bg-tint p-2" aria-hidden="true">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="date" tickFormatter={jourCourt} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                    tickLine={false} axisLine={false} minTickGap={24} />
+                  <YAxis width={56} tickFormatter={(v: number) => formatNombre(v)} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                    tickLine={false} axisLine={false} />
+                  <Tooltip
+                    cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
+                    content={({ active, payload }) => {
+                      const p = active && payload?.[0]?.payload as { date: string; montant: number } | undefined
+                      if (!p) return null
+                      return (
+                        <div className="rounded-lg bg-popover px-3 py-2 text-xs shadow-md">
+                          <p className="text-muted-foreground">{formatDate(p.date, true)}</p>
+                          <p className="font-semibold text-foreground">{formatMontant(p.montant)}</p>
+                        </div>
+                      )
+                    }}
+                  />
+                  <Line type="monotone" dataKey="montant" stroke="var(--chart-1)" strokeWidth={2} dot={false}
+                    activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           )}
-        </CardContent>
-      </Card>
-
-      {recus.total > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Anciens paiements par reçu retrouvés dans le relevé</CardTitle>
-            <CardDescription>
-              Inscriptions validées par reçu (lecture automatique ou manuelle) dont l&apos;ID de transaction figure au relevé.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p className="tabular-nums">{recus.trouves} / {recus.total} retrouvé(s).</p>
-            {!recus.fiable && <p className="text-muted-foreground">Relevé non importé : contrôle impossible.</p>}
-            {recus.fiable && recus.introuvables.length > 0 && (
-              <p>Introuvables : <span className="font-mono text-xs">{recus.introuvables.join(", ")}</span></p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-    </div>
+          <ul className="divide-y text-sm" aria-label="Lectures du solde, de la plus récente à la plus ancienne">
+            {[...historique].reverse().map((h, index) => (
+              <li key={`${h.consulte_at}-${index}`} className="flex justify-between gap-3 py-2">
+                <span className="text-muted-foreground">{formatDate(h.consulte_at, true)}</span>
+                <Money value={h.montant} className="font-semibold" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -425,8 +526,8 @@ function RemboursementDialog({ session, onClose, onFait }: {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={enCours}>Annuler</Button>
-            <Button type="submit" variant="destructive" className="gap-2" disabled={enCours}>
-              {enCours && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Rembourser
+            <Button type="submit" variant="destructive" disabled={enCours}>
+              {enCours && <Loader2 className="animate-spin" aria-hidden="true" />} Rembourser
             </Button>
           </DialogFooter>
         </form>
@@ -435,12 +536,14 @@ function RemboursementDialog({ session, onClose, onFait }: {
   )
 }
 
+const objetLibelle = (objet: string) => (objet === "stand" ? "Stand" : "Inscription")
+
 function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boolean; onChange: () => void; version: number }) {
-  const [statut, setStatut] = useState("tous")
-  const [objet, setObjet] = useState("tous")
+  const { valeurs: f, modifier, reinitialiser } = useFiltresUrl(DEFAUTS, AUTORISES)
+  const page = lirePage(f.page)
+  // Filtres appliqués tout de suite (guide § 5) : référence exacte 300 ms après la dernière frappe
   const [recherche, setRecherche] = useState("")
-  const [reference, setReference] = useState("")
-  const [page, setPage] = useState(1)
+  const reference = useDebouncedValue(recherche.trim(), 300)
   const [lignes, setLignes] = useState<SessionWaveFinance[]>([])
   const [total, setTotal] = useState(0)
   const [chargement, setChargement] = useState(true)
@@ -453,8 +556,8 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
     setErreur(null)
     try {
       const reponse = await waveFinanceApi.sessions({
-        statut: statut === "tous" ? undefined : statut,
-        objet: objet === "tous" ? undefined : objet,
+        statut: f.statut === "tous" ? undefined : f.statut,
+        objet: f.objet === "tous" ? undefined : f.objet,
         reference: reference || undefined,
         page,
         limit: LIMIT,
@@ -466,7 +569,7 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
     } finally {
       setChargement(false)
     }
-  }, [statut, objet, reference, page])
+  }, [f.statut, f.objet, reference, page])
 
   useEffect(() => {
     charger()
@@ -485,22 +588,16 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
     }
   }
 
-  const actions = (s: SessionWaveFinance) => (
-    <div className="flex flex-wrap justify-end gap-2">
-      {estVerifiable(s.statut) && (
-        <Button size="sm" variant="outline" className="gap-1" disabled={verification === s.id} onClick={() => verifier(s)}
-          aria-label={`Vérifier chez Wave la session de ${s.reference}`}>
-          {verification === s.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Search className="h-4 w-4" aria-hidden="true" />}
-          Vérifier
-        </Button>
-      )}
-      {peutRembourser && estRemboursable(s.statut) && (
-        <Button size="sm" variant="outline" className="gap-1" onClick={() => setARembourser(s)}
-          aria-label={`Rembourser le paiement de ${s.reference}`}>
-          <Undo2 className="h-4 w-4" aria-hidden="true" /> Rembourser
-        </Button>
-      )}
-    </div>
+  const menu = (s: SessionWaveFinance) => (
+    <RowMenu
+      label={`Actions sur la session de ${s.reference}`}
+      actions={[
+        { label: verification === s.id ? "Vérification…" : "Vérifier chez Wave", icon: Search, onSelect: () => verifier(s),
+          hidden: !estVerifiable(s.statut), disabled: verification === s.id },
+        { label: "Rembourser", icon: Undo2, onSelect: () => setARembourser(s), destructive: true,
+          hidden: !peutRembourser || !estRemboursable(s.statut) },
+      ]}
+    />
   )
 
   const statutCellule = (s: SessionWaveFinance) => {
@@ -513,73 +610,74 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
     )
   }
 
+  const filtre = f.statut !== "tous" || f.objet !== "tous" || !!reference
+  const effacer = () => { setRecherche(""); reinitialiser() }
   const colonnes: Column<SessionWaveFinance>[] = [
     { id: "date", header: "Créée le", cell: (s) => <span className="whitespace-nowrap">{formatDate(s.created_at, true)}</span> },
-    { id: "objet", header: "Objet", cell: (s) => <span>{s.objet === "stand" ? "Stand" : "Inscription"} <span className="font-mono text-xs">{s.reference}</span></span> },
-    { id: "montant", header: "Montant", align: "right", cell: (s) => <span className="whitespace-nowrap tabular-nums">{formatMontant(s.montant)}</span> },
+    { id: "objet", header: "Objet", cell: (s) => <span className="flex items-center gap-2">{objetLibelle(s.objet)} <RefCode value={s.reference} /></span> },
+    { id: "montant", header: "Montant", align: "right", cell: (s) => <Money value={s.montant} className="font-semibold" /> },
     { id: "statut", header: "Statut", cell: statutCellule },
     { id: "transaction", header: "Transaction", hideBelow: "lg", cell: (s) => <span className="font-mono text-xs">{s.transaction_id ?? "—"}</span> },
     { id: "paye", header: "Payée le", hideBelow: "lg", cell: (s) => <span className="whitespace-nowrap">{formatDate(s.paye_at, true)}</span> },
-    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
+    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: menu },
   ]
 
   return (
-    <section aria-label="Sessions de paiement Wave" className="space-y-3">
-      <h2 className="text-lg font-semibold">Sessions de paiement</h2>
-      <form role="search" aria-label="Rechercher une session"
-        onSubmit={(e) => { e.preventDefault(); setPage(1); setReference(recherche.trim()) }}>
-        <FilterBar
-          search={recherche}
-          onSearchChange={setRecherche}
-          searchLabel="Référence"
-          searchPlaceholder="Matricule ou référence de stand exacte"
-          filters={
-            <>
-              <Select value={statut} onValueChange={(v) => { setStatut(v); setPage(1) }}>
-                <SelectTrigger className="w-full bg-card sm:w-52" aria-label="Filtrer par statut"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">Tous les statuts</SelectItem>
-                  {STATUTS_SESSION_FILTRES.map((s) => <SelectItem key={s} value={s}>{statutSessionWave(s).label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={objet} onValueChange={(v) => { setObjet(v); setPage(1) }}>
-                <SelectTrigger className="w-full bg-card sm:w-44" aria-label="Filtrer par objet"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">Inscriptions et stands</SelectItem>
-                  <SelectItem value="inscription">Inscriptions</SelectItem>
-                  <SelectItem value="stand">Stands</SelectItem>
-                </SelectContent>
-              </Select>
-            </>
-          }
-          actions={<Button type="submit" variant="outline">Rechercher</Button>}
-          count={!chargement && !erreur ? countLabel(total, total, "session", "sessions") : undefined}
-        />
-      </form>
+    <section aria-labelledby="sessions-titre" className="space-y-3">
+      <h2 id="sessions-titre" className="text-lg font-bold text-heading">Sessions de paiement</h2>
       <DataTable
         caption="Sessions de paiement Wave"
+        toolbar={
+          <FilterBar
+            surface="carte"
+            search={recherche}
+            onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
+            searchLabel="Référence exacte (matricule ou référence de stand)"
+            searchPlaceholder="Matricule ou référence de stand"
+            filters={
+              <>
+                <FilterSelect label="Statut" value={f.statut} defaultValue="tous" onChange={(statut) => modifier({ statut })}
+                  options={[{ value: "tous", label: "Tous" }, ...STATUTS_SESSION_FILTRES.map((s) => ({ value: s, label: statutSessionWave(s).label }))]} />
+                <FilterSelect label="Objet" value={f.objet} defaultValue="tous" onChange={(objet) => modifier({ objet })}
+                  options={[{ value: "tous", label: "Tous" }, { value: "inscription", label: "Inscriptions" }, { value: "stand", label: "Stands" }]} />
+              </>
+            }
+            activeFilters={[
+              ...(f.statut === "tous" ? [] : [{ label: `Statut : ${statutSessionWave(f.statut).label}`, onRemove: () => modifier({ statut: "tous" }) }]),
+              ...(f.objet === "tous" ? [] : [{ label: `Objet : ${f.objet === "stand" ? "Stands" : "Inscriptions"}`, onRemove: () => modifier({ objet: "tous" }) }]),
+            ]}
+            onReset={effacer}
+            count={!chargement && !erreur ? countLabel(total, total, "session", "sessions") : undefined}
+          />
+        }
         columns={colonnes}
         rows={lignes}
         getRowKey={(s) => s.id}
         loading={chargement}
         error={erreur}
         onRetry={charger}
-        empty={<EmptyState icon={Wallet} title="Aucune session" message="Aucun paiement Wave pour ce filtre." />}
+        footer={total > 0 ? <Pager page={page} limit={LIMIT} total={total} onPageChange={(n) => modifier({ page: String(n) })} disabled={chargement} noun={["session", "sessions"]} /> : null}
+        empty={
+          <EmptyState icon={Wallet} title={filtre ? "Aucun résultat" : "Aucune session"}
+            message={filtre ? "Aucune session de paiement pour ces filtres." : "Les paiements Wave en ligne apparaîtront ici."}
+            action={filtre ? <Button variant="tonal" size="sm" onClick={effacer}>Tout effacer</Button> : undefined} />
+        }
         renderCard={(s) => (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+          <div className="space-y-2 rounded-[18px] bg-card p-3.5 shadow-soft">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">{s.objet === "stand" ? "Stand" : "Inscription"} <span className="font-mono text-xs">{s.reference}</span></p>
+                <p className="flex flex-wrap items-center gap-2 font-semibold">{objetLibelle(s.objet)} <RefCode value={s.reference} /></p>
                 <p className="text-xs text-muted-foreground">{formatDate(s.created_at, true)}</p>
               </div>
-              <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMontant(s.montant)}</p>
+              <div className="flex shrink-0 items-center gap-1">
+                <Money value={s.montant} className="text-sm font-semibold" />
+                {menu(s)}
+              </div>
             </div>
             <div>{statutCellule(s)}</div>
-            {actions(s)}
           </div>
         )}
       />
-      {!erreur && total > 0 && <Pager page={page} limit={LIMIT} total={total} onPageChange={setPage} disabled={chargement} />}
       {/* key : motif et erreur remis à zéro pour chaque paiement */}
       <RemboursementDialog key={aRembourser?.id ?? "aucun"} session={aRembourser} onClose={() => setARembourser(null)} onFait={onChange} />
     </section>
@@ -588,15 +686,23 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
 
 // ===================== Page =====================
 
+const versPeriode = (p: { du: string; au: string }): Periode => ({ debut: p.du, fin: p.au })
+
 export default function WaveAccount() {
   const { user } = useAuth()
   const [solde, setSolde] = useState<SoldeWave | null>(null)
   const [erreurSolde, setErreurSolde] = useState<string | null>(null)
-  const [lectureSolde, setLectureSolde] = useState(false)
+  const [lectureSolde, setLectureSolde] = useState(true)
+  // Première lecture du solde tentée : la comparaison attend, pour calculer l'écart sur la lecture la plus récente
+  const [soldeTente, setSoldeTente] = useState(false)
   const [comparaison, setComparaison] = useState<ComparaisonWave | null>(null)
   const [erreurComparaison, setErreurComparaison] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
   const [standARembourser, setStandARembourser] = useState<ARembourser | null>(null)
+  const [historique, setHistorique] = useState(false)
+  const [periode, setPeriode] = useState<Periode>(() => versPeriode(periodeParDefaut()))
+  const [importEnCours, setImportEnCours] = useState(false)
+  const [erreurImport, setErreurImport] = useState<string | null>(null)
   const peutRembourser = canRefundWave(user?.role)
 
   const lireSolde = useCallback(async (forcer = false) => {
@@ -608,6 +714,7 @@ export default function WaveAccount() {
       setErreurSolde(errorText(err, "Solde Wave indisponible"))
     } finally {
       setLectureSolde(false)
+      setSoldeTente(true)
     }
   }, [])
 
@@ -625,40 +732,81 @@ export default function WaveAccount() {
   }, [lireSolde])
 
   useEffect(() => {
-    comparer()
-  }, [comparer, version])
+    if (soldeTente) comparer()
+  }, [comparer, soldeTente, version])
 
   const rafraichir = () => setVersion((v) => v + 1)
 
+  const importer = async (p: Periode) => {
+    const probleme = validerPeriodeImport(p.debut, p.fin)
+    setErreurImport(probleme)
+    if (probleme) return
+    setImportEnCours(true)
+    try {
+      const resultat = await waveFinanceApi.importerReleve(p.debut, p.fin)
+      toast.success(`Relevé importé : ${resultat.nouvelles} nouvelle(s) opération(s), ${resultat.mises_a_jour} mise(s) à jour`)
+      rafraichir()
+    } catch (err) {
+      setErreurImport(errorText(err, "Import du relevé impossible"))
+    } finally {
+      setImportEnCours(false)
+    }
+  }
+
+  const lectures = solde?.historique.length ?? 0
+  const stands = comparaison?.stands_a_rembourser ?? []
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <SoldeCard solde={solde} erreur={erreurSolde} chargement={lectureSolde}
+    <>
+      <PageHeader
+        title="Compte Wave"
+        description="Solde du compte Wave Business, rapprochement avec la comptabilité et paiements en ligne."
+        actions={
+          <Button variant="outline" onClick={() => setHistorique(true)} disabled={lectures === 0}>
+            <History aria-hidden="true" /> Historique des soldes{lectures > 0 ? ` (${formatNombre(lectures)})` : ""}
+          </Button>
+        }
+      />
+      <div className="space-y-6">
+        {solde?.simulation && (
+          // Guide § 13.4 : bouton « Paramètres Wave » non repris, aucun écran ne règle Wave (configuration de l'API)
+          <Note tone="warn" title="Mode simulateur (testbed).">Les soldes et relevés affichés ne sont pas réels.</Note>
+        )}
+
+        <Rapprochement solde={solde} erreurSolde={erreurSolde} lecture={lectureSolde} comparaison={comparaison}
           onActualiser={async () => { await lireSolde(true); rafraichir() }} />
-        <ImportReleve onImporte={rafraichir} />
+
+        {erreurComparaison ? (
+          <ErrorState message={erreurComparaison} onRetry={comparer} />
+        ) : !comparaison ? (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2" aria-busy="true">
+            <Skeleton className="h-44 rounded-[18px]" />
+            <Skeleton className="h-44 rounded-[18px]" />
+          </div>
+        ) : (
+          <>
+            {stands.length > 0 && <StandsARembourser stands={stands} peutRembourser={peutRembourser} onRembourser={setStandARembourser} />}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <AttenduCard titre="Inscriptions" icone={Receipt} donnees={comparaison.attendu.inscriptions} />
+              <AttenduCard titre="Stands" icone={Store} donnees={comparaison.attendu.stands} />
+            </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <ImportReleve periode={periode} onPeriode={(p) => { setPeriode(p); setErreurImport(null) }}
+                enCours={importEnCours} erreur={erreurImport} onImporter={() => importer(periode)} />
+              <ReleveImporte releve={comparaison.releve} enCours={importEnCours}
+                onImporterDefaut={() => importer(versPeriode(periodeParDefaut()))} />
+              <Controles donnees={comparaison} />
+            </div>
+            <ComptaWave compta={comparaison.comptabilite_wave} />
+            <EcartsSessions donnees={comparaison} />
+          </>
+        )}
+
+        <Sessions peutRembourser={peutRembourser} onChange={rafraichir} version={version} />
       </div>
-
-      {erreurComparaison ? (
-        <ErrorState message={erreurComparaison} onRetry={comparer} />
-      ) : !comparaison ? (
-        <StatGridSkeleton count={3} />
-      ) : (
-        <Comparaisons donnees={comparaison} peutRembourser={peutRembourser} onRembourser={setStandARembourser} />
-      )}
-
-      <Alert>
-        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        <AlertTitle>Lecture des écarts</AlertTitle>
-        <AlertDescription>
-          Un écart positif signifie « plus chez Wave qu&apos;en comptabilité » (ex. dépôt non saisi) ; un écart négatif,
-          l&apos;inverse (ex. sortie Wave non saisie, frais <ArrowDownRight className="inline h-3 w-3" aria-hidden="true" />).
-          Les montants Finance sont bruts (frais Wave compris).
-        </AlertDescription>
-      </Alert>
-
-      <Sessions peutRembourser={peutRembourser} onChange={rafraichir} version={version} />
+      <HistoriqueSoldes ouvert={historique} onOuvert={setHistorique} historique={solde?.historique ?? []} />
       <RemboursementDialog key={standARembourser?.id ?? "aucun-stand"} session={standARembourser}
         onClose={() => setStandARembourser(null)} onFait={rafraichir} />
-    </div>
+    </>
   )
 }

@@ -13,12 +13,18 @@ export function PageHeader({ title, description, actions, className }: {
   className?: string
 }) {
   return (
-    <div className={cn("mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", className)}>
+    <div className={cn("mb-[22px] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {/* Titre sur le fond, 36 px en 800 (guide § 6) */}
+        <h1 className="text-[28px] leading-[1.15] font-extrabold tracking-[-0.025em] text-heading sm:text-4xl sm:leading-[1.15]">{title}</h1>
+        {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {/* Actions de page : 40 px (décision 4 du 2026-12-17) ; tableaux et formulaires gardent 36 px */}
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5 [&_[data-slot=button][data-size=default]]:h-10 [&_[data-slot=button][data-size=default]]:px-4 [&_[data-slot=button][data-size=sm]]:h-10 [&_[data-slot=button][data-size=sm]]:px-4 [&_[data-slot=button][data-size=icon]]:size-10">
+          {actions}
+        </div>
+      )}
     </div>
   )
 }

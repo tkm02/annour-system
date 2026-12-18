@@ -54,7 +54,7 @@ marque ne porte plus de texte (F-02). Les statuts (paiement, comptes) passent pa
 
 ## 4. Typographie et formes (constaté)
 Tailles les plus utilisées : `text-sm` ×239, `text-xs` ×95, `text-lg` ×37, `text-2xl` ×37 ; graisses `font-bold`
-×136, `font-medium` ×119, `font-semibold` ×78. Rayons : `rounded`/`rounded-md`/`rounded-lg` mélangés.
+×136, `font-medium` ×119, `font-semibold` ×78. Rayons : `rounded`/`rounded-md`/`rounded-lg` mélangés (avant la refonte épurée : voir § 6).
 Cible : titres `text-2xl font-semibold`, sous-titres `text-lg font-medium`, texte `text-sm`, rayon par défaut
 `rounded-md` (= `--radius`).
 
@@ -80,3 +80,54 @@ formulaire modifié. Deux boutons de pied de dialogue qui se remplacent (« Modi
 `key` distincte, sinon le clic sur le premier envoie le formulaire du second (`tests/interface.test.mjs`).
 **Titres d'onglet** : un `layout.tsx` par route avec `lib/titre-page.ts` ; écrans pleine page (introuvable, erreur,
 accès refusé) : `components/layout/ecran-message.tsx`.
+
+## 6. Coque épurée (refonte du 2026-12-17, itération 2)
+Source : `docs/Guide implementation refonte An-Nour.md` du dossier de travail (décisions finales). Règles appliquées :
+- **Aucun trait de structure.** Seul trait toléré : le séparateur de 1 × 24 px (`bg-separator`) de la barre du haut.
+- **Barre du haut pleine largeur** (72 px, fixe, sur le fond `--shell`) : marque (pastille ronde blanche de l'emblème
+  `public/annour-embleme.png`, « An-Nour », mention `EDITION.mentionBackoffice`) de la largeur du menu, recherche en
+  pilule blanche alignée sur les cartes (Ctrl K, navigation seulement), édition en pilule blanche à point vert,
+  séparateur, thème (Clair / Sombre / Système), compte. Ombre douce seulement quand le contenu passe dessous.
+  Sous 768 px : deux lignes, recherche en pleine largeur, thème dans le menu du compte.
+- **Défilement de la page** conservé (décision du 2026-12-17) : barre du haut et menu fixes, pas de colonne interne.
+- **Menu latéral** sans logo : entrées de 42 px, coins de 12 px ; entrée active `bg-nav-active` +
+  `text-nav-active-foreground`, gras, icône légèrement remplie, point vert de 8 px, sans ombre. « Réduire le menu » :
+  chevron, 12,5 px.
+- **Plus de surface blanche** : fil d'Ariane (`components/layout/fil-ariane.tsx`) et titre (`PageHeader`, 36 px en
+  800, `text-heading`) sur le fond ; chaque bloc est une carte blanche (`rounded-[18px]`, `shadow-soft`, sans
+  bordure). Ne plus écrire `rounded-lg border border-border bg-card`.
+- **Texte sur `--shell`** : `text-muted-foreground` (6,85:1). `text-subtle-foreground` n'y fait que 4,38:1 : interdit.
+- **Indicateurs** (`StatCard`) : rond d'icône de 48 px, valeur de 32 px en 800 ; `href` rend toute la carte cliquable
+  (chevron). Les cartes du tableau de bord ouvrent `/seminaristes` filtré (`?genre=M|F`, `?dortoir=…`, `?q=…`,
+  lus par `filtresDepuisAdresse`). L'évolution par rapport à l'édition précédente attend l'API.
+- **Boutons** : coins de 12 px. `outline` n'a plus de bordure : blanc avec ombre sur le fond, tonal dans une carte
+  (`Card`) ou un dialogue, tonal en sombre. Variantes explicites `white` et `tonal`. Actions de `PageHeader` à 40 px ;
+  tableaux et formulaires gardent 36 px. Focus : anneau `--focus` (60 % d'opacité, >= 3:1).
+- **Tableaux** : filets de la couleur du fond (`border-shell`) ; en-tête teinté depuis les écrans métier (§ 7).
+- **Barres de défilement** : invisibles au repos dans tout le système, 6 px, curseur `--scrollbar-thumb` pendant le
+  défilement et 0,9 s après (`components/layout/defilement-discret.tsx`, `lib/defilement.ts`), au focus clavier, et
+  toujours visibles si les animations sont réduites.
+- **Menus flottants, listes, dialogues** : `rounded-xl`/`rounded-2xl`, sans bordure, `shadow-float` ; séparateurs =
+  espace. En sombre, `--popover` est un cran au-dessus des cartes. Lien « Tout voir » en couleur d'accent.
+- Non retenus pour l'instant : cloche de notifications (aucun système côté API), « Mon profil » (pas de page).
+
+## 7. Écrans métier (2026-12-17)
+Source : `docs/Guide implementation ecrans metier An-Nour.md` du dossier de travail, décisions D1 à D9.
+- **Jetons ajoutés** : `--tint`, `--tint-2` (fonds des champs et des en-têtes), `--overlay` (fond des fenêtres),
+  `--bar-out` (barres des sorties), redéfinis en sombre.
+- **Nombres** : `formatNombre`, `formatMontant`, `formatMontantSigne`, `formatPourcentage`, `pluriel` (`lib/format.ts`)
+  et `Money` (`components/common/money.tsx`) ; espace insécable U+00A0 (Plus Jakarta Sans n'affiche pas U+202F),
+  vrai signe moins (−), unité « FCFA » en petit.
+- **Champs** : remplis (`bg-tint`, sans contour, 40 px pour rester alignés sur les boutons ; le guide en demande 44),
+  blanc avec anneau de focus, fond rouge pâle et filet intérieur en erreur. `Field` : `optional`, `usedOn`, `span`,
+  aide et erreur reliées ; `FormGrid` (2 colonnes dès 640 px). `Segmented`, `PeriodeField`, `DateMaintenant`.
+- **Listes** : `DataTable` avec `toolbar` (onglets `StatusTabs` et `FilterBar surface="carte"` dans la carte),
+  `footer` (pagination serveur), tri et page contrôlés ; `FilterSelect` (pilule bleue quand le filtre est actif) ;
+  `useFiltresUrl` (`hooks/`) garde onglet, filtres, tri et page dans l'adresse, jamais la recherche. Cellules : `Cell2`,
+  `RefCode`, `Tag`, `RowMenu` (actions destructives séparées). Barre de sélection collée en bas.
+- **Tuiles et synthèses** : `StatCard compact`, `SummaryCard`, `RatioBar` (`components/common/stat-card.tsx`).
+- **Messages** : `Note` (info, avertissement, succès) ; une seule icône, à gauche, jamais dans la phrase.
+- **Fenêtres** : `FormDialog` (formulaire, Entrée pour enregistrer, confirmation d'abandon) ; Dialog Radix conservé
+  (D2), feuille montante sous 640 px.
+- **Risque connu** : les champs sans contour s'appuient sur le contraste du fond teinté (WCAG 1.4.11 à contrôler en
+  recette, surtout en sombre).

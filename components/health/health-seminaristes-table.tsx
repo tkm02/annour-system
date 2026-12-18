@@ -9,6 +9,7 @@ import Pager from "@/components/common/pager"
 import { EmptyState, errorText } from "@/components/common/states"
 import HealthSeminaristModal from "@/components/health/health-seminarist-modal"
 import { Button } from "@/components/ui/button"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { scientificApi, type Seminariste } from "@/lib/api"
 import { niveauSeminaire } from "@/lib/niveaux"
@@ -28,7 +29,8 @@ const niveauTexte = (s: Seminariste) => niveauSeminaire(s.niveau)?.libelle ?? (s
 /** F-S2 : séminaristes réels (pagination serveur), ouverture de la fiche médicale. */
 export default function HealthSeminaristesTable({ santeInitiale }: { santeInitiale?: string }) {
   const [search, setSearch] = useState("")
-  const [appliedSearch, setAppliedSearch] = useState("")
+  // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe
+  const appliedSearch = useDebouncedValue(search.trim(), 300)
   const [sexe, setSexe] = useState("tous")
   const [sante, setSante] = useState(() => FILTRES_SANTE.find((f) => f.valeur === santeInitiale)?.valeur ?? "tous")
   const [page, setPage] = useState(1)
@@ -80,11 +82,10 @@ export default function HealthSeminaristesTable({ santeInitiale }: { santeInitia
 
   return (
     <>
-      {/* Recherche appliquée à la validation (Entrée ou bouton), comme avant ; le filtre Sexe s'applique dès le choix */}
-      <form role="search" onSubmit={(e) => { e.preventDefault(); setPage(1); setAppliedSearch(search.trim()) }}>
+      <div role="search">
         <FilterBar
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={(v) => { setSearch(v); setPage(1) }}
           searchLabel="Rechercher un séminariste"
           searchPlaceholder="Nom, prénom ou matricule"
           filters={
@@ -106,10 +107,9 @@ export default function HealthSeminaristesTable({ santeInitiale }: { santeInitia
               </Select>
             </>
           }
-          actions={<Button type="submit" variant="outline">Rechercher</Button>}
           count={!loading && !error ? countLabel(total, total, "séminariste", "séminaristes") : undefined}
         />
-      </form>
+      </div>
 
       <DataTable
         caption="Séminaristes : accès aux fiches médicales"
@@ -127,7 +127,7 @@ export default function HealthSeminaristesTable({ santeInitiale }: { santeInitia
           />
         }
         renderCard={(s) => (
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="flex items-start justify-between gap-3 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{s.nom} {s.prenom}</p>
               <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>

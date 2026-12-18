@@ -22,7 +22,7 @@ export default function ExpirationsPanel({ version }: { version: number }) {
   if (data.actif && listes.length === 0) return null
 
   return (
-    <section aria-labelledby="expirations-titre" className="mb-4 rounded-lg border border-border bg-card p-4">
+    <section aria-labelledby="expirations-titre" className="mb-4 rounded-[18px] bg-card shadow-soft p-4">
       <h2 id="expirations-titre" className="flex items-center gap-2 text-sm font-semibold">
         <Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Échéances de paiement
       </h2>

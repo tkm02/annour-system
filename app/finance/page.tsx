@@ -2,51 +2,58 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowDownRight, ArrowUpRight, Gift, Info, Inbox, Receipt, Scale, ShoppingCart, Smartphone, Store, Wallet } from "lucide-react"
+import {
+  ArrowDownRight, ArrowUpRight, ChevronRight, FileText, Gift, Info, Inbox, Plus, Receipt, Scale, ShoppingCart, Smartphone,
+  Store, Wallet, type LucideIcon,
+} from "lucide-react"
 
-import SimpleBarChart, { recordToBars } from "@/components/common/bar-chart"
-import { DataTable, type Column } from "@/components/common/data-table"
+import { Money } from "@/components/common/money"
+import { Note } from "@/components/common/note"
 import { PageHeader } from "@/components/common/page-header"
-import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-card"
+import { RatioBar, StatGridSkeleton, SummaryCard } from "@/components/common/stat-card"
 import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, ErrorState, ListSkeleton, LoadingState, errorText } from "@/components/common/states"
+import { Tag } from "@/components/common/table-cells"
+import { OperationDialog, type TypeOperation } from "@/components/finance/operation-dialog"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useAuth } from "@/contexts/auth-context"
-import { ApiError, financeApi, waveFinanceApi, type DashboardFinance, type SoldeWave, type SyncStatus } from "@/lib/api"
-import { canViewWave } from "@/lib/roles"
-import { formatDate, formatMontant } from "@/lib/format"
+import { financeApi, type DashboardFinance, type SyncStatus } from "@/lib/api"
+import { comparaison, ecartSoldeNegatif, entreesParSource, sortiesParCategorie, type LigneSource } from "@/lib/finance-synthese"
+import { canViewWave, canWriteFinance } from "@/lib/roles"
+import { formatDate, formatMontant, formatPourcentage, pluriel } from "@/lib/format"
+import { cn } from "@/lib/utils"
 
 type Recente = DashboardFinance["transactions_recentes"][number]
 
-const operations = (count: number) => `${count} opération${count > 1 ? "s" : ""}`
-
-/** Type d'opération : icône + libellé (le sens ne repose pas sur la couleur). */
-function TypeBadge({ type }: { type: Recente["type"] }) {
-  return type === "ENTREE"
-    ? <StatusBadge tone="success" icon={ArrowUpRight}>Entrée</StatusBadge>
-    : <StatusBadge tone="neutral" icon={ArrowDownRight}>Sortie</StatusBadge>
+const ICONES_SOURCES: Record<string, LucideIcon> = {
+  inscriptions: Receipt, stands: Store, dons: Gift, ventes: ShoppingCart, autres_entrees: Wallet,
 }
 
-const libelleComplet = (t: Recente) => `${t.libelle}${t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}`
-const montantSigne = (t: Recente) => `${t.type === "SORTIE" ? "− " : ""}${formatMontant(t.montant)}`
-
-const RECENT_COLUMNS: Column<Recente>[] = [
-  { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
-  {
-    id: "type", header: "Type",
-    cell: (t) => (
-      <span className="inline-flex flex-wrap items-center gap-2">
-        <TypeBadge type={t.type} />
-        <span className="text-xs text-muted-foreground">{t.categorie}</span>
-      </span>
-    ),
-  },
-  { id: "libelle", header: "Libellé", cell: libelleComplet },
-  { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{montantSigne(t)}</span> },
-]
+/** Une ligne « source » : icône, nom, barre, « N opérations · P % », montant (guide § 13.2). À 0 : atténuée. */
+function LigneMontant({ ligne, icon: Icon, tone, countConnu = true }: { ligne: LigneSource; icon?: LucideIcon; tone: "in" | "out"; countConnu?: boolean }) {
+  return (
+    <li className={cn("flex items-center gap-3 py-2.5", ligne.montant === 0 && "opacity-55")}>
+      {Icon && (
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", tone === "in" ? "bg-accent text-accent-foreground" : "bg-tint text-muted-foreground")} aria-hidden="true">
+          <Icon className="size-4" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="truncate text-sm font-semibold">{ligne.libelle}</span>
+          <Money value={ligne.montant} className="text-sm font-bold" />
+        </div>
+        <RatioBar ratio={ligne.barre} tone={tone} />
+        <p className="mt-1 text-xs text-muted-foreground">
+          {countConnu ? `${pluriel(ligne.count, "opération", "opérations")} · ` : ""}{formatPourcentage(ligne.part)} du total
+        </p>
+      </div>
+    </li>
+  )
+}
 
 /** F-F7 : état de synchronisation en lecture seule (pas de synchronisation complète proposée). */
 function SyncCard() {
@@ -88,51 +95,15 @@ function SyncCard() {
   )
 }
 
-/** Solde réel du compte Wave Business (finances et super_admin ; l'API refuse les autres). */
-function SoldeWaveCard() {
-  const [solde, setSolde] = useState<SoldeWave | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
-
-  useEffect(() => {
-    waveFinanceApi.solde().then(setSolde).catch((err) => setMessage(
-      err instanceof ApiError && err.status === 503 ? "Paiement en ligne Wave désactivé" : errorText(err, "Solde indisponible")))
-  }, [])
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Smartphone className="h-4 w-4" aria-hidden="true" /> Compte Wave Business
-        </CardTitle>
-        <CardDescription>Solde réel lu chez Wave{solde?.simulation ? " (simulateur du testbed)" : ""}.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {message ? (
-          <p className="text-sm text-muted-foreground" role="status">{message}</p>
-        ) : !solde ? (
-          <LoadingState />
-        ) : (
-          <>
-            <p className="text-2xl font-bold tabular-nums">{formatMontant(solde.montant)}</p>
-            <p className="text-xs text-muted-foreground">Lu le {formatDate(solde.consulte_at, true)}</p>
-          </>
-        )}
-        <Button asChild size="sm" variant="outline">
-          <Link href="/finance/wave">Comparaisons et paiements en ligne</Link>
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
-
 export default function FinanceDashboardPage() {
   const { user } = useAuth()
+  const canWrite = canWriteFinance(user?.role)
   const [data, setData] = useState<DashboardFinance | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [creation, setCreation] = useState<TypeOperation | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
-    setData(null)
     try {
       setData(await financeApi.getDashboard())
     } catch (err) {
@@ -144,91 +115,145 @@ export default function FinanceDashboardPage() {
     load()
   }, [load])
 
+  const sources = data ? entreesParSource(data) : []
+  const sorties = data ? sortiesParCategorie(data) : []
+  const barres = data ? comparaison(data.total_entrees, data.total_sorties) : { entrees: 0, sorties: 0 }
+  const ecart = data ? ecartSoldeNegatif(data.solde) : null
+  const nbEntrees = sources.reduce((n, l) => n + l.count, 0)
+  const recentes = data?.transactions_recentes.slice(0, 5) ?? []
+
   return (
     <DashboardLayout>
-      <PageHeader title="Finances" description="Vue d'ensemble des entrées, sorties et du solde." />
+      <PageHeader
+        title="Finances"
+        description="Vue d'ensemble des entrées, des sorties et du solde de l'édition."
+        actions={
+          <>
+            {canViewWave(user?.role) && (
+              <Button asChild variant="ghost"><Link href="/finance/wave"><Smartphone aria-hidden="true" />Compte Wave</Link></Button>
+            )}
+            <Button asChild variant="outline"><Link href="/finance/rapports"><FileText aria-hidden="true" />Rapports</Link></Button>
+            {canWrite && (
+              <>
+                <Button variant="white" onClick={() => setCreation("sortie")}><ArrowDownRight aria-hidden="true" />Nouvelle sortie</Button>
+                <Button onClick={() => setCreation("entree")}><Plus aria-hidden="true" />Nouvelle entrée</Button>
+              </>
+            )}
+          </>
+        }
+      />
 
       {error ? (
         <ErrorState message={error} onRetry={load} />
       ) : !data ? (
-        <div className="space-y-6">
-          <StatGridSkeleton count={3} />
+        <div className="space-y-[18px]">
           <StatGridSkeleton count={4} />
-          <div className="rounded-lg border border-border bg-card p-6"><ListSkeleton rows={4} /></div>
+          <div className="rounded-[18px] bg-card p-6 shadow-soft"><ListSkeleton rows={5} /></div>
         </div>
       ) : (
-        <div className="space-y-6">
-          <StatGrid label="Synthèse" className="lg:grid-cols-3 xl:grid-cols-3">
-            <StatCard label="Total des entrées" value={formatMontant(data.total_entrees)} icon={ArrowUpRight} tone="success" />
-            {/* Le total des sorties est le montant des sorties (même calcul côté API) : le nombre d'opérations en complément */}
-            <StatCard label="Total des sorties" value={formatMontant(data.total_sorties)} icon={ArrowDownRight}
-              hint={operations(data.sorties.count)} />
-            <StatCard
-              label="Solde"
-              value={<span className={data.solde < 0 ? "text-destructive-strong" : undefined}>{formatMontant(data.solde)}</span>}
-              icon={Scale}
-              tone={data.solde < 0 ? "danger" : "brand"}
-              hint={data.solde < 0 ? "Solde négatif" : undefined}
-            />
-          </StatGrid>
+        <div className="space-y-[18px]">
+          {/* Une carte : entrées, sorties, solde et comparaison (guide § 7.2) */}
+          <SummaryCard label="Synthèse de l'édition">
+            <div>
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+                <ArrowUpRight className="size-4 text-success-strong" aria-hidden="true" />Total des entrées
+              </p>
+              <Money value={data.total_entrees} className="mt-1 block text-[26px] font-extrabold text-success-strong" />
+              <p className="mt-0.5 text-xs text-muted-foreground">{pluriel(nbEntrees, "opération", "opérations")}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+                <ArrowDownRight className="size-4" aria-hidden="true" />Total des sorties
+              </p>
+              <Money value={data.total_sorties} className="mt-1 block text-[26px] font-extrabold text-heading" />
+              <p className="mt-0.5 text-xs text-muted-foreground">{pluriel(data.sorties.count, "opération", "opérations")}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+                <Scale className="size-4" aria-hidden="true" />Solde
+              </p>
+              <Money value={data.solde} className={cn("mt-1 block text-[26px] font-extrabold", data.solde < 0 ? "text-destructive-strong" : "text-heading")} />
+              {data.solde < 0 && <StatusBadge tone="danger" className="mt-1">Solde négatif</StatusBadge>}
+            </div>
+            <div className="space-y-3 bg-tint">
+              <p className="text-[13px] font-semibold text-muted-foreground">Entrées et sorties</p>
+              <div>
+                <div className="mb-1 flex justify-between text-xs"><span>Entrées</span><Money value={data.total_entrees} unit={false} /></div>
+                <RatioBar ratio={barres.entrees} thick />
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-xs"><span>Sorties</span><Money value={data.total_sorties} unit={false} /></div>
+                <RatioBar ratio={barres.sorties} tone="out" thick />
+              </div>
+            </div>
+          </SummaryCard>
 
-          <StatGrid label="Entrées par source">
-            <StatCard label="Inscriptions" value={formatMontant(data.inscriptions.montant)} icon={Receipt} hint={operations(data.inscriptions.count)} />
-            <StatCard label="Dons" value={formatMontant(data.dons.montant)} icon={Gift} hint={operations(data.dons.count)} />
-            <StatCard label="Ventes" value={formatMontant(data.ventes.montant)} icon={ShoppingCart} hint={operations(data.ventes.count)} />
-            {data.stands && (
-              <StatCard label="Stands" value={formatMontant(data.stands.montant)} icon={Store} hint={operations(data.stands.count)} />
-            )}
-            <StatCard label="Autres entrées" value={formatMontant(data.autres_entrees.montant)} icon={Wallet} hint={operations(data.autres_entrees.count)} />
-          </StatGrid>
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[3fr_2fr]">
             <Card>
-              <CardHeader><CardTitle className="text-base">Entrées par catégorie</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-base">Entrées par source</CardTitle></CardHeader>
               <CardContent>
-                <SimpleBarChart data={recordToBars(data.repartition_entrees)} seriesName="Montant des entrées" formatValue={formatMontant} />
+                <ul aria-label="Entrées par source">
+                  {sources.map((l) => <LigneMontant key={l.cle} ligne={l} icon={ICONES_SOURCES[l.cle]} tone="in" />)}
+                </ul>
               </CardContent>
             </Card>
-            <Card>
-              <CardHeader><CardTitle className="text-base">Sorties par catégorie</CardTitle></CardHeader>
-              <CardContent>
-                <SimpleBarChart data={recordToBars(data.repartition_sorties)} seriesName="Montant des sorties" formatValue={formatMontant} />
-              </CardContent>
-            </Card>
+            <div className="space-y-[18px]">
+              <Card>
+                <CardHeader><CardTitle className="text-base">Sorties par catégorie</CardTitle></CardHeader>
+                <CardContent>
+                  {sorties.length === 0 ? (
+                    <EmptyState icon={Inbox} title="Aucune sortie" message="Les dépenses enregistrées apparaîtront ici." />
+                  ) : (
+                    <ul aria-label="Sorties par catégorie">
+                      {sorties.map((l) => <LigneMontant key={l.cle} ligne={l} tone="out" countConnu={l.countConnu} />)}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+              {ecart !== null && (
+                <Note tone="warn" title="Solde négatif.">
+                  Les sorties dépassent les entrées de {formatMontant(ecart)}.
+                </Note>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <Card className="min-w-0 lg:col-span-2">
-              <CardHeader><CardTitle className="text-base">10 dernières opérations</CardTitle></CardHeader>
+          <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-[3fr_2fr]">
+            <Card className="min-w-0">
+              <CardHeader className="flex-row items-center justify-between">
+                <CardTitle className="text-base">Dernières opérations</CardTitle>
+                <div className="flex gap-3 text-sm font-semibold">
+                  <Link href="/finance/entrees" className="inline-flex items-center text-primary hover:underline">Entrées<ChevronRight className="size-4" aria-hidden="true" /></Link>
+                  <Link href="/finance/sorties" className="inline-flex items-center text-primary hover:underline">Sorties<ChevronRight className="size-4" aria-hidden="true" /></Link>
+                </div>
+              </CardHeader>
               <CardContent>
-                <DataTable
-                  caption="10 dernières opérations"
-                  columns={RECENT_COLUMNS}
-                  rows={data.transactions_recentes}
-                  getRowKey={(t) => t.reference}
-                  empty={<EmptyState icon={Inbox} message="Aucune opération." />}
-                  renderCard={(t) => (
-                    <div className="rounded-lg border border-border bg-card p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium">{libelleComplet(t)}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(t.date_transaction)} · {t.categorie}</p>
-                        </div>
-                        <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{montantSigne(t)}</p>
-                      </div>
-                      <div className="mt-2"><TypeBadge type={t.type} /></div>
-                    </div>
-                  )}
-                />
+                {recentes.length === 0 ? (
+                  <EmptyState icon={Inbox} title="Aucune opération" message="Les entrées et sorties de l'édition apparaîtront ici." />
+                ) : (
+                  <ul aria-label="5 dernières opérations">
+                    {recentes.map((t: Recente) => (
+                      <li key={t.reference} className="flex items-center gap-3 border-b border-shell py-2.5 last:border-0">
+                        <span className="w-20 shrink-0 text-xs text-muted-foreground tabular-nums">{formatDate(t.date_transaction)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{t.libelle}{t.nom_seminariste ? ` — ${t.nom_seminariste}` : ""}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <Tag className="h-5">{t.categorie}</Tag>{t.mode_paiement}
+                          </span>
+                        </span>
+                        <span className="sr-only">{t.type === "SORTIE" ? "Sortie" : "Entrée"}</span>
+                        <Money value={t.type === "SORTIE" ? -t.montant : t.montant} signed tone="auto" className="shrink-0 text-sm font-bold" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </CardContent>
             </Card>
-            <div className="space-y-6">
-              {canViewWave(user?.role) && <SoldeWaveCard />}
-              <SyncCard />
-            </div>
+            <SyncCard />
           </div>
         </div>
       )}
+      {creation && <OperationDialog type={creation} open onClose={() => setCreation(null)} onSaved={load} />}
     </DashboardLayout>
   )
 }

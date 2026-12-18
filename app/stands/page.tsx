@@ -8,81 +8,118 @@
 // pas abouti à l'envoi.
 import type React from "react"
 import { useCallback, useMemo, useState } from "react"
-import { Check, Copy, Download, Link2, Loader2, Store, X } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import {
+  AlertTriangle, BadgeCheck, Check, Copy, Download, Eye, Link2, Loader2, Store, Undo2, Wallet, X, Zap,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import ConfirmDialog from "@/components/common/confirm-dialog"
 import { DataTable, type Column } from "@/components/common/data-table"
 import Field from "@/components/common/field"
-import { FilterBar } from "@/components/common/filter-bar"
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
+import { Money } from "@/components/common/money"
 import { PageHeader } from "@/components/common/page-header"
+import { StatCard } from "@/components/common/stat-card"
 import { EmptyState, errorText } from "@/components/common/states"
 import { StatusBadge } from "@/components/common/status-badge"
+import { StatusTabs } from "@/components/common/status-tabs"
+import { Cell2, RefCode, RowMenu, Tag } from "@/components/common/table-cells"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
-import { StatCard } from "@/components/common/stat-card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useFiltresUrl } from "@/hooks/use-filtres-url"
 import { useListe } from "@/hooks/use-liste"
 import { standsApi, type ReservationStand, type StatutReservationStand } from "@/lib/api"
 import { telecharger } from "@/lib/documents/generer"
 import { toutesLesPages } from "@/lib/documents/sources"
-import { formatDate } from "@/lib/format"
+import { ecrireTri, lirePage, lireTri } from "@/lib/filtres-url"
+import { formatDate, formatMontant, pluriel } from "@/lib/format"
 import { lienPaiementPossible, paiementStand, standPaye, standValidable } from "@/lib/paiement-wave"
 import { canManageAccess } from "@/lib/roles"
 import {
-  analyserNumerosStand, BADGES_SUPPLEMENTAIRES_MAX, badgesPrevus, exposantsDe, formaterPrix, LIBELLES_SEXE, libelleExposant,
-  libelleOffre, NUMEROS_PAR_RESERVATION, OFFRES_STAND, STATUTS_STAND, totauxStands, type CodeOffre, type Sexe, type StatutStand,
+  analyserNumerosStand, BADGES_SUPPLEMENTAIRES_MAX, badgesPrevus, compterOngletsStand, exposantsDe, formaterPrix,
+  LIBELLES_SEXE, libelleExposant, libelleOffre, NUMEROS_PAR_RESERVATION, ONGLETS_STAND, OFFRES_STAND, ongletStand,
+  STATUTS_STAND, syntheseStands, type CodeOffre, type OngletStand, type Sexe,
 } from "@/lib/stands"
-import { countLabel, matchesSearch } from "@/lib/table"
+import { matchesSearch } from "@/lib/table"
 
 const TOUS = "tous"
+const PAR_PAGE = 20
 const chargerReservations = () => toutesLesPages((skip, limit) => standsApi.list({ skip, limit }))
 
+// Onglet, filtres, tri et page gardés dans l'adresse (guide § 5, décision D1 : jamais la recherche)
+const DEFAUTS = { onglet: "toutes", offre: TOUS, domaine: TOUS, paiement: TOUS, tri: "exposant", page: "1" }
+const AUTORISES = {
+  onglet: ONGLETS_STAND.map((o) => o.value),
+  offre: [TOUS, ...Object.keys(OFFRES_STAND)],
+  paiement: [TOUS, "paye", "non_paye", "a_rembourser"],
+}
+const COLONNES_TRIABLES = ["exposant", "offre", "domaine", "stands", "badges", "statut", "paiement"]
+const PAIEMENTS = [
+  { value: TOUS, label: "Tous" }, { value: "paye", label: "Payé" }, { value: "non_paye", label: "Non payé" },
+  { value: "a_rembourser", label: "À rembourser" },
+]
+
+/** Filtre de l'onglet pour l'export (mêmes critères que l'écran, côté API). */
+function filtreExportOnglet(onglet: string): { statut?: StatutReservationStand; paiement?: "paye" | "non_paye" } {
+  if (onglet === "validees") return { statut: "validee" }
+  if (onglet === "refusees") return { statut: "refusee" }
+  if (onglet === "attente_paiement") return { statut: "en_attente", paiement: "non_paye" }
+  if (onglet === "payees_a_valider") return { statut: "en_attente", paiement: "paye" }
+  return {}
+}
+
 export default function StandsPage() {
+  const router = useRouter()
   const { user } = useAuth()
   const superAdmin = canManageAccess(user?.role)
   const liste = useListe(chargerReservations, "Impossible de charger les réservations de stand.")
   const [modifiees, setModifiees] = useState<Record<string, ReservationStand>>({})
   const [recherche, setRecherche] = useState("")
-  const requete = useDebouncedValue(recherche)
-  const [statut, setStatut] = useState<string>(TOUS)
-  const [domaine, setDomaine] = useState<string>(TOUS)
-  const [offre, setOffre] = useState<string>(TOUS)
-  const [paiement, setPaiement] = useState<string>(TOUS)
+  const requete = useDebouncedValue(recherche, 300)
+  const { valeurs: f, modifier, reinitialiser: effacerAdresse } = useFiltresUrl(DEFAUTS, AUTORISES)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const [exportEnCours, setExportEnCours] = useState(false)
+  const [lienEnCours, setLienEnCours] = useState<string | null>(null)
 
   const reservations = useMemo(() => liste.donnees.map((r) => modifiees[r.id] ?? r), [liste.donnees, modifiees])
   const mettreAJour = useCallback((r: ReservationStand) => setModifiees((m) => ({ ...m, [r.id]: r })), [])
-  const totaux = totauxStands(reservations)
+  const synthese = syntheseStands(reservations)
   const domaines = useMemo(() => [...new Set(reservations.map((r) => r.domaine))].sort((a, b) => a.localeCompare(b, "fr")), [reservations])
-  const filtrees = useMemo(() => reservations.filter((r) =>
-    (statut === TOUS || r.statut === statut) && (domaine === TOUS || r.domaine === domaine) &&
-    (offre === TOUS || r.offre === offre) &&
-    (paiement === TOUS || (paiement === "non_paye" ? !standPaye(r.statut_paiement) : r.statut_paiement === paiement)) &&
+
+  // Autres filtres d'abord (les compteurs d'onglets en tiennent compte), puis l'onglet
+  const horsOnglet = useMemo(() => reservations.filter((r) =>
+    (f.domaine === TOUS || r.domaine === f.domaine) &&
+    (f.offre === TOUS || r.offre === f.offre) &&
+    (f.paiement === TOUS || (f.paiement === "non_paye" ? !standPaye(r.statut_paiement) : r.statut_paiement === f.paiement)) &&
     matchesSearch(requete, [r.reference, r.nom_prenoms, r.exposant2_nom_prenoms ?? "", r.entreprise, r.telephone, r.stands_attribues.join(" ")])
-  ), [reservations, statut, domaine, offre, paiement, requete])
-  const payees = reservations.filter((r) => r.statut_paiement === "paye")
-  const montantEncaisse = payees.reduce((total, r) => total + (r.prix ?? 0), 0)
-  const aValider = reservations.filter((r) => r.statut === "en_attente" && r.statut_paiement === "paye").length
-  const aRembourser = reservations.filter((r) => r.statut_paiement === "a_rembourser").length
+  ), [reservations, f.domaine, f.offre, f.paiement, requete])
+  const compteurs = compterOngletsStand(horsOnglet)
+  const filtrees = useMemo(
+    () => (f.onglet === "toutes" ? horsOnglet : horsOnglet.filter((r) => ongletStand(r) === f.onglet)),
+    [horsOnglet, f.onglet],
+  )
   const selection = reservations.find((r) => r.id === ouverte) ?? null
 
   const exporter = async () => {
     setExportEnCours(true)
     try {
-      // Export fidèle aux filtres affichés (mêmes critères côté API)
+      // Export fidèle à l'écran (onglet et filtres) ; la recherche est transmise à l'API, jamais mise dans l'adresse
+      const onglet = filtreExportOnglet(f.onglet)
+      const paiement = onglet.paiement ?? (f.paiement !== TOUS ? (f.paiement as "paye" | "non_paye" | "a_rembourser") : undefined)
       const { blob, filename } = await standsApi.exporter({
         format: "xlsx",
-        ...(statut !== TOUS ? { statut: statut as StatutReservationStand } : {}),
-        ...(domaine !== TOUS ? { domaine } : {}),
-        ...(offre === "petit" || offre === "grand" ? { offre } : {}),
-        ...(paiement === "paye" || paiement === "non_paye" || paiement === "a_rembourser" ? { paiement } : {}),
+        ...(onglet.statut ? { statut: onglet.statut } : {}),
+        ...(f.domaine !== TOUS ? { domaine: f.domaine } : {}),
+        ...(f.offre === "petit" || f.offre === "grand" ? { offre: f.offre } : {}),
+        ...(paiement ? { paiement } : {}),
         ...(requete.trim() ? { q: requete.trim().slice(0, 100) } : {}),
       })
       telecharger(blob, filename ?? "reservations-stands.xlsx")
@@ -93,151 +130,188 @@ export default function StandsPage() {
     }
   }
 
+  // Lien personnel de paiement (jeton signé de 30 jours) copié depuis le menu ⋯ ; jamais stocké
+  const copierLienPaiement = async (r: ReservationStand) => {
+    setLienEnCours(r.id)
+    try {
+      const { lien } = await standsApi.lienPaiement(r.id)
+      try {
+        await navigator.clipboard.writeText(lien)
+        toast.success("Lien de paiement copié")
+      } catch {
+        setOuverte(r.id)
+        toast.info("Ouvrez la fiche pour copier le lien")
+      }
+    } catch (e) {
+      toast.error(errorText(e, "Lien de paiement indisponible"))
+    } finally {
+      setLienEnCours(null)
+    }
+  }
+
+  const statutPill = (r: ReservationStand) => <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge>
+  const paiementPill = (r: ReservationStand) => {
+    const p = paiementStand(r.statut_paiement)
+    return <StatusBadge tone={p.tone}>{p.label}</StatusBadge>
+  }
+  const standTag = (r: ReservationStand) =>
+    r.stands_attribues.length ? <Tag>Stand {r.stands_attribues.join(", ")}</Tag> : <Tag tone="pending">À attribuer</Tag>
+
   const colonnes: Column<ReservationStand>[] = [
     {
       id: "exposant", header: "Exposant", sortValue: (r) => r.entreprise,
       cell: (r) => (
-        <div className="min-w-0">
-          <div className="font-medium">{r.entreprise}</div>
-          <div className="text-sm text-muted-foreground">{r.nom_prenoms}</div>
-        </div>
+        <button type="button" onClick={() => setOuverte(r.id)}
+          className="max-w-[16rem] rounded-md text-left hover:[&_b]:text-primary hover:[&_b]:underline focus-visible:shadow-(--focus) focus-visible:outline-none">
+          <Cell2 title={<span className="block truncate">{r.entreprise}</span>} subtitle={<span className="block truncate">{r.nom_prenoms}</span>} />
+        </button>
       ),
     },
-    { id: "reference", header: "Référence", hideBelow: "lg", sortValue: (r) => r.reference, cell: (r) => <span className="font-mono text-xs">{r.reference}</span> },
+    { id: "reference", header: "Référence", hideBelow: "lg", cell: (r) => <RefCode value={r.reference} /> },
     {
       id: "offre", header: "Offre", sortValue: (r) => r.prix ?? 0,
+      cell: (r) => <Cell2 title={libelleOffre(r.offre)} subtitle={<Money value={r.prix} />} />,
+    },
+    {
+      id: "domaine", header: "Domaine", hideBelow: "xl", sortValue: (r) => r.domaine,
+      cell: (r) => <span className="block max-w-[11rem] truncate" title={r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine}>{r.domaine}</span>,
+    },
+    { id: "stands", header: "Stand", sortValue: (r) => r.stands_attribues.join(",") || "~", cell: standTag },
+    { id: "badges", header: "Badges", align: "right", hideBelow: "md", sortValue: (r) => badgesPrevus(r), cell: (r) => badgesPrevus(r) },
+    {
+      id: "electricite", header: "Élec.", align: "center", hideBelow: "lg",
+      cell: (r) => r.electricite
+        ? <Zap className="mx-auto size-4 text-warning-strong" role="img" aria-label="Électricité : oui" />
+        : <span aria-label="Électricité : non">—</span>,
+    },
+    { id: "statut", header: "Statut", sortValue: (r) => r.statut, cell: statutPill },
+    { id: "paiement", header: "Paiement", sortValue: (r) => r.statut_paiement ?? "non_paye", cell: paiementPill },
+    {
+      id: "actions", header: <span className="sr-only">Actions</span>, align: "right", headerClassName: "w-11",
       cell: (r) => (
-        <div className="min-w-0">
-          <div>{libelleOffre(r.offre)}</div>
-          <div className="text-sm text-muted-foreground tabular-nums">{formaterPrix(r.prix)}</div>
-        </div>
+        <RowMenu
+          label={r.entreprise}
+          actions={[
+            { label: "Voir la demande", icon: Eye, onSelect: () => setOuverte(r.id) },
+            {
+              label: r.statut === "validee" ? "Changer de stand" : "Valider et attribuer un stand", icon: BadgeCheck,
+              onSelect: () => setOuverte(r.id), disabled: !standValidable(r.statut, r.statut_paiement), hidden: r.statut === "refusee",
+            },
+            {
+              label: "Copier le lien de paiement", icon: Link2, onSelect: () => copierLienPaiement(r),
+              hidden: !lienPaiementPossible(r.statut, r.statut_paiement), disabled: lienEnCours === r.id,
+            },
+            // Le remboursement se fait sur la page Compte Wave (super_admin, motif obligatoire), décision D4
+            { label: "Rembourser (Compte Wave)", icon: Undo2, onSelect: () => router.push("/finance/wave"), hidden: !superAdmin || r.statut_paiement !== "a_rembourser" },
+            { label: "Refuser", icon: X, onSelect: () => setOuverte(r.id), destructive: true, hidden: r.statut === "refusee" },
+          ]}
+        />
       ),
     },
-    { id: "domaine", header: "Domaine", hideBelow: "lg", sortValue: (r) => r.domaine, cell: (r) => r.domaine_precision ? `${r.domaine} (${r.domaine_precision})` : r.domaine },
-    {
-      id: "stands", header: "Stand", sortValue: (r) => r.stands_attribues.join(",") || "~",
-      cell: (r) => r.stands_attribues.length ? <span className="font-medium">{r.stands_attribues.join(", ")}</span> : <span className="text-muted-foreground">À attribuer</span>,
-    },
-    { id: "badges", header: "Badges", hideBelow: "sm", sortValue: (r) => badgesPrevus(r), cell: (r) => badgesPrevus(r) },
-    { id: "electricite", header: "Électricité", hideBelow: "lg", sortValue: (r) => (r.electricite ? 1 : 0), cell: (r) => (r.electricite ? "Oui" : "Non") },
-    { id: "statut", header: "Statut", sortValue: (r) => r.statut, cell: (r) => <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge> },
-    {
-      id: "paiement", header: "Paiement", sortValue: (r) => r.statut_paiement ?? "non_paye",
-      cell: (r) => <StatusBadge tone={paiementStand(r.statut_paiement).tone}>{paiementStand(r.statut_paiement).label}</StatusBadge>,
-    },
-    { id: "date", header: "Reçue le", hideBelow: "xl", sortValue: (r) => r.created_at, cell: (r) => formatDate(r.created_at) },
-    {
-      id: "actions", header: <span className="sr-only">Actions</span>, align: "right",
-      cell: (r) => <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Voir</Button>,
-    },
   ]
 
-  const reinitialiser = () => { setRecherche(""); setStatut(TOUS); setDomaine(TOUS); setOffre(TOUS); setPaiement(TOUS) }
-
+  const reinitialiser = () => { setRecherche(""); effacerAdresse() }
   const filtresActifs = [
-    ...(statut !== TOUS ? [{ label: `Statut : ${STATUTS_STAND[statut as StatutStand].libelle}`, onRemove: () => setStatut(TOUS) }] : []),
-    ...(domaine !== TOUS ? [{ label: `Domaine : ${domaine}`, onRemove: () => setDomaine(TOUS) }] : []),
-    ...(offre !== TOUS ? [{ label: `Offre : ${libelleOffre(offre)}`, onRemove: () => setOffre(TOUS) }] : []),
-    ...(paiement !== TOUS ? [{ label: `Paiement : ${paiement === "paye" ? "payé" : paiement === "a_rembourser" ? "à rembourser" : "non payé"}`, onRemove: () => setPaiement(TOUS) }] : []),
+    ...(f.offre !== TOUS ? [{ label: `Offre : ${libelleOffre(f.offre)}`, onRemove: () => modifier({ offre: TOUS }) }] : []),
+    ...(f.domaine !== TOUS ? [{ label: `Domaine : ${f.domaine}`, onRemove: () => modifier({ domaine: TOUS }) }] : []),
+    ...(f.paiement !== TOUS ? [{ label: `Paiement : ${PAIEMENTS.find((p) => p.value === f.paiement)?.label.toLowerCase()}`, onRemove: () => modifier({ paiement: TOUS }) }] : []),
   ]
+
+  const toolbar = (
+    <FilterBar
+      surface="carte"
+      tabs={
+        <StatusTabs
+          label="Statut des réservations"
+          controls="table-stands"
+          value={f.onglet}
+          onChange={(onglet) => modifier({ onglet })}
+          tabs={ONGLETS_STAND.map((o) => ({ ...o, count: compteurs[o.value as OngletStand] }))}
+        />
+      }
+      search={recherche}
+      onSearchChange={setRecherche}
+      searchLabel="Rechercher une réservation"
+      searchPlaceholder="Exposant, entreprise, référence, téléphone…"
+      filters={
+        <>
+          <FilterSelect label="Offre" value={f.offre} defaultValue={TOUS} onChange={(offre) => modifier({ offre })}
+            options={[{ value: TOUS, label: "Toutes" }, ...(Object.keys(OFFRES_STAND) as CodeOffre[]).map((o) => ({ value: o, label: OFFRES_STAND[o].libelle }))]} />
+          <FilterSelect label="Domaine" value={f.domaine} defaultValue={TOUS} onChange={(domaine) => modifier({ domaine })}
+            options={[{ value: TOUS, label: "Tous" }, ...domaines.map((d) => ({ value: d, label: d })),
+              ...(f.domaine !== TOUS && !domaines.includes(f.domaine) ? [{ value: f.domaine, label: f.domaine }] : [])]} />
+          <FilterSelect label="Paiement" value={f.paiement} defaultValue={TOUS} onChange={(paiement) => modifier({ paiement })} options={PAIEMENTS} />
+        </>
+      }
+      activeFilters={filtresActifs}
+      onReset={reinitialiser}
+    />
+  )
 
   return (
     <DashboardLayout>
       <PageHeader
-        title="Réservations de stand"
-        description="Demandes reçues par le formulaire du site : validation avec un numéro de stand, ou refus motivé. L'exposant paie avec Wave à l'envoi du formulaire : seule une demande payée peut être validée (numéro de stand) ; un refus d'une demande payée la passe « à rembourser ». Un email est envoyé à l'exposant quand il a donné son adresse."
+        title="Réservations de stands"
+        description="Demandes reçues par le formulaire du site. L'exposant paie avec Wave à l'envoi : seule une demande payée peut être validée avec un numéro de stand ; refuser une demande payée la passe « à rembourser »."
         actions={
           <Button variant="outline" onClick={exporter} disabled={exportEnCours}>
             {exportEnCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-            Exporter (Excel)
+            Exporter
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4 md:gap-4">
-        <StatCard label="Demandes" value={totaux.demandes} />
-        <StatCard label="En attente" value={totaux.enAttente} />
-        <StatCard label="À valider (payées)" value={aValider} />
-        <StatCard label="Validées" value={totaux.validees} />
-        <StatCard label="Montant des demandes validées" value={formaterPrix(totaux.montantValide)} />
-        <StatCard label="Payées (Wave)" value={payees.length} />
-        <StatCard label="Montant encaissé" value={formaterPrix(montantEncaisse)} />
-        <StatCard label="À rembourser" value={aRembourser} />
-      </div>
-      <FilterBar
-        search={recherche}
-        onSearchChange={setRecherche}
-        searchLabel="Rechercher une réservation"
-        searchPlaceholder="Exposant, entreprise, référence, téléphone ou stand…"
-        filters={
-          <>
-            <Select value={statut} onValueChange={setStatut}>
-              <SelectTrigger className="w-full bg-card sm:w-44" aria-label="Filtrer par statut"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUS}>Tous les statuts</SelectItem>
-                {(Object.keys(STATUTS_STAND) as StatutStand[]).map((s) => <SelectItem key={s} value={s}>{STATUTS_STAND[s].libelle}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={offre} onValueChange={setOffre}>
-              <SelectTrigger className="w-full bg-card sm:w-40" aria-label="Filtrer par offre"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUS}>Toutes les offres</SelectItem>
-                {(Object.keys(OFFRES_STAND) as CodeOffre[]).map((o) => <SelectItem key={o} value={o}>{OFFRES_STAND[o].libelle}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={paiement} onValueChange={setPaiement}>
-              <SelectTrigger className="w-full bg-card sm:w-40" aria-label="Filtrer par paiement"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUS}>Tous les paiements</SelectItem>
-                <SelectItem value="paye">Payées</SelectItem>
-                <SelectItem value="non_paye">Non payées</SelectItem>
-                <SelectItem value="a_rembourser">À rembourser</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={domaine} onValueChange={setDomaine}>
-              <SelectTrigger className="w-full bg-card sm:w-56" aria-label="Filtrer par domaine"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TOUS}>Tous les domaines</SelectItem>
-                {domaines.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </>
-        }
-        activeFilters={filtresActifs}
-        onReset={reinitialiser}
-        count={reservations.length ? countLabel(filtrees.length, reservations.length, "réservation", "réservations") : undefined}
-      />
+      <section aria-label="Indicateurs des stands" className="mb-[18px] grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-[18px] xl:grid-cols-4">
+        <StatCard compact icon={BadgeCheck} tone="info" label="Montant validé" value={<Money value={synthese.montantValide} />}
+          hint={pluriel(synthese.nbValidees, "stand validé", "stands validés")} />
+        <StatCard compact icon={Wallet} tone="success" label="Montant encaissé" value={<Money value={synthese.montantEncaisse} />}
+          hint={pluriel(synthese.nbPaiements, "paiement Wave", "paiements Wave")} />
+        <StatCard compact icon={Store} tone="warning" label="Payées, à valider" value={synthese.nbAValider}
+          hint={synthese.nbAValider ? `${formatMontant(synthese.montantEnSuspens)} en suspens` : "Aucune demande en suspens"} />
+        <StatCard compact icon={synthese.nbARembourser ? AlertTriangle : Undo2} tone={synthese.nbARembourser ? "danger" : "info"}
+          label="À rembourser" value={synthese.nbARembourser}
+          hint={synthese.nbARembourser
+            ? <>{formatMontant(synthese.montantARembourser)} dû{superAdmin ? <> · <Link href="/finance/wave" className="font-semibold text-primary underline-offset-2 hover:underline">Compte Wave</Link></> : null}</>
+            : "Aucun remboursement dû"} />
+      </section>
       <DataTable
+        id="table-stands"
         caption="Réservations de stand"
+        toolbar={toolbar}
         columns={colonnes}
         rows={filtrees}
         getRowKey={(r) => r.id}
         loading={liste.chargement}
         error={liste.erreur}
         onRetry={liste.recharger}
-        pageSize={25}
+        pageSize={PAR_PAGE}
+        pageSizeOptions={[20, 50, 100]}
+        noun={["réservation", "réservations"]}
+        sort={lireTri(f.tri, COLONNES_TRIABLES)}
+        onSortChange={(tri) => modifier({ tri: ecrireTri(tri) || "-" })}
+        page={lirePage(f.page)}
+        onPageChange={(page) => modifier({ page: String(page) })}
         empty={reservations.length > 0 ? (
-          <EmptyState icon={Store} title="Aucun résultat" message="Aucune demande ne correspond à ces filtres."
-            action={<Button variant="outline" onClick={reinitialiser}>Réinitialiser les filtres</Button>} />
+          <EmptyState icon={Store} title="Aucun résultat" message="Aucune demande ne correspond à cet onglet et à ces filtres."
+            action={<Button variant="tonal" size="sm" onClick={reinitialiser}>Tout effacer</Button>} />
         ) : (
           <EmptyState icon={Store} title="Aucune réservation" message="Le formulaire du site n'a pas encore reçu de demande de stand." />
         )}
         renderCard={(r) => (
-          <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm">
+          <div className="rounded-[18px] bg-tint p-4 text-sm">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="break-words font-medium">{r.entreprise}</p>
-                <p className="break-words text-muted-foreground">{r.nom_prenoms}</p>
-              </div>
-              <StatusBadge tone={STATUTS_STAND[r.statut].ton}>{STATUTS_STAND[r.statut].libelle}</StatusBadge>
+              <button type="button" onClick={() => setOuverte(r.id)} className="min-w-0 text-left focus-visible:shadow-(--focus) focus-visible:outline-none">
+                <b className="block break-words font-semibold">{r.entreprise}</b>
+                <span className="block break-words text-muted-foreground">{libelleOffre(r.offre)} · {r.domaine}</span>
+              </button>
+              <Money value={r.prix} className="font-bold" />
             </div>
-            <p>{libelleOffre(r.offre)} · <span className="tabular-nums">{formaterPrix(r.prix)}</span></p>
-            <p className="text-muted-foreground">
-              Stand : {r.stands_attribues.length ? r.stands_attribues.join(", ") : "à attribuer"} · reçue le {formatDate(r.created_at)}
-              <span className="block font-mono text-xs">{r.reference}</span>
-            </p>
-            <div className="flex items-center justify-between gap-2">
-              <StatusBadge tone={paiementStand(r.statut_paiement).tone}>{paiementStand(r.statut_paiement).label}</StatusBadge>
-              <Button variant="outline" size="sm" onClick={() => setOuverte(r.id)}>Voir<span className="sr-only"> la demande de {r.entreprise}</span></Button>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {statutPill(r)}
+              {paiementPill(r)}
+              {standTag(r)}
+              <span className="ml-auto">
+                <Button variant="ghost" size="sm" onClick={() => setOuverte(r.id)}>Voir<span className="sr-only"> la demande de {r.entreprise}</span></Button>
+              </span>
             </div>
           </div>
         )}
@@ -389,7 +463,7 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
         </dl>
 
         {lienPaiementPossible(r.statut, r.statut_paiement) && (
-          <div className="space-y-2 rounded-md border border-border p-3">
+          <div className="space-y-2 rounded-xl bg-tint p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm">
                 Paiement non abouti à l&apos;envoi : lien personnel de paiement Wave (valable 30 jours) à renvoyer à
@@ -409,11 +483,11 @@ function FicheReservation({ reservation: r, superAdmin, onFermer, onMiseAJour }:
                 </Button>
               </div>
             )}
-            {erreurs.lien && <p className="text-sm text-destructive" role="alert">{erreurs.lien}</p>}
+            {erreurs.lien && <p className="text-sm text-destructive-strong" role="alert">{erreurs.lien}</p>}
           </div>
         )}
 
-        <div className="space-y-4 border-t border-border pt-4">
+        <div className="space-y-4 pt-2">
           <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field id="stand-numeros" label="Numéro de stand" error={erreurs.valider}
               hint={validable ? "Une offre = un stand, ex. A12" : "Validation possible une fois le paiement Wave confirmé."}>

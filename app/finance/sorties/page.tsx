@@ -1,154 +1,41 @@
 "use client"
 
-import type React from "react"
 import { useCallback, useEffect, useState } from "react"
 import { History, Inbox, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { PeriodeField } from "@/components/common/date-fields"
 import { DataTable, type Column } from "@/components/common/data-table"
-import { FilterBar } from "@/components/common/filter-bar"
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
+import { Money } from "@/components/common/money"
 import { PageHeader } from "@/components/common/page-header"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
-import Field from "@/components/common/field"
+import { Cell2, RefCode, RowMenu, Tag } from "@/components/common/table-cells"
+import { OperationDialog } from "@/components/finance/operation-dialog"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useFiltresUrl } from "@/hooks/use-filtres-url"
 import { canWriteFinance } from "@/lib/roles"
-import { ApiError, financeApi, type AuditLogResponse, type TransactionResponse } from "@/lib/api"
-import {
-  CATEGORIES_SORTIE, DELETE_REASON_MIN, MODES_PAIEMENT, buildSortie, diffSortie, validateDeleteReason, validateSortie,
-  type Errors, type SortieForm,
-} from "@/lib/finance-forms"
-import { dayEndIso, dayStartIso, formatDate, formatMontant, isoToLocalInput } from "@/lib/format"
-import { countLabel } from "@/lib/table"
+import { financeApi, type AuditLogResponse, type TransactionResponse } from "@/lib/api"
+import { CATEGORIES_SORTIE, DELETE_REASON_MIN, validateDeleteReason } from "@/lib/finance-forms"
+import { lirePage } from "@/lib/filtres-url"
+import { dayEndIso, dayStartIso, formatDate, formatMontant } from "@/lib/format"
 
 const LIMIT = 20
-
-const emptySortie: SortieForm = { categorie: "", montant: "", libelle: "", beneficiaire: "", mode_paiement: "Espèces", date_transaction: "" }
-
-const fromTransaction = (t: TransactionResponse): SortieForm => ({
-  categorie: t.categorie,
-  montant: String(t.montant),
-  libelle: t.libelle,
-  beneficiaire: t.beneficiaire ?? "",
-  mode_paiement: t.mode_paiement,
-  date_transaction: isoToLocalInput(t.date_transaction),
-})
-
-const mapFieldErrors = (err: unknown): Errors => {
-  if (err instanceof ApiError && Object.keys(err.fieldErrors).length) {
-    const mapped: Errors = {}
-    for (const [path, msg] of Object.entries(err.fieldErrors)) mapped[path.split(".").pop() || "_form"] = msg
-    return mapped
-  }
-  return { _form: errorText(err, "Enregistrement impossible") }
-}
-
-function SortieDialog({ open, editing, onClose, onSaved }: {
-  open: boolean
-  editing: TransactionResponse | null
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const [form, setForm] = useState<SortieForm>(emptySortie)
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (open) {
-      setForm(editing ? fromTransaction(editing) : emptySortie)
-      setErrors({})
-    }
-  }, [open, editing])
-
-  const set = (field: keyof SortieForm, value: string) => setForm((f) => ({ ...f, [field]: value }))
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const local = validateSortie(form)
-    setErrors(local)
-    if (Object.keys(local).length) return
-    setSaving(true)
-    try {
-      if (editing) {
-        const update = diffSortie(editing, form)
-        if (Object.keys(update).length === 0) {
-          toast("Aucune modification")
-          onClose()
-          return
-        }
-        await financeApi.updateSortie(editing.reference, update)
-        toast.success("Sortie modifiée")
-      } else {
-        const created = await financeApi.createSortie(buildSortie(form))
-        toast.success(`Sortie enregistrée — ${created.reference}`)
-      }
-      onSaved()
-      onClose()
-    } catch (err) {
-      setErrors(mapFieldErrors(err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && !saving && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editing ? `Modifier la sortie ${editing.reference}` : "Nouvelle sortie"}</DialogTitle>
-          <DialogDescription>Les champs marqués * sont obligatoires.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <Field id="sortie-categorie" label="Catégorie *" error={errors.categorie} hint="Choisir dans la liste ou saisir une catégorie">
-            {(p) => (
-              <>
-                <Input {...p} list="categories-sortie" value={form.categorie} maxLength={100} onChange={(e) => set("categorie", e.target.value)} />
-                <datalist id="categories-sortie">{CATEGORIES_SORTIE.map((c) => <option key={c} value={c} />)}</datalist>
-              </>
-            )}
-          </Field>
-          <Field id="sortie-montant" label="Montant (F) *" error={errors.montant}>
-            {(p) => <Input {...p} inputMode="decimal" value={form.montant} onChange={(e) => set("montant", e.target.value)} />}
-          </Field>
-          <Field id="sortie-libelle" label="Libellé *" error={errors.libelle}>
-            {(p) => <Input {...p} value={form.libelle} maxLength={200} onChange={(e) => set("libelle", e.target.value)} />}
-          </Field>
-          <Field id="sortie-beneficiaire" label="Bénéficiaire" error={errors.beneficiaire}>
-            {(p) => <Input {...p} value={form.beneficiaire} maxLength={200} onChange={(e) => set("beneficiaire", e.target.value)} />}
-          </Field>
-          <Field id="sortie-mode" label="Mode de paiement" error={errors.mode_paiement}>
-            {(p) => (
-              <Select value={form.mode_paiement} onValueChange={(v) => set("mode_paiement", v)}>
-                <SelectTrigger {...p}><SelectValue /></SelectTrigger>
-                <SelectContent>{MODES_PAIEMENT.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-              </Select>
-            )}
-          </Field>
-          <Field id="sortie-date" label="Date" error={errors.date_transaction} hint={editing ? undefined : "Laisser vide pour maintenant"}>
-            {(p) => <Input {...p} type="datetime-local" value={form.date_transaction} onChange={(e) => set("date_transaction", e.target.value)} />}
-          </Field>
-          {errors._form && <p className="text-sm text-destructive-strong whitespace-pre-line" role="alert">{errors._form}</p>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Annuler</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />}Enregistrer</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
+const JOUR = /^\d{4}-\d{2}-\d{2}$/
+// Catégorie, période et page dans l'adresse ; la recherche jamais (décision D1)
+const DEFAUTS = { categorie: "", debut: "", fin: "", page: "1" }
 
 function DeleteDialog({ target, onClose, onDeleted }: { target: TransactionResponse | null; onClose: () => void; onDeleted: () => void }) {
   const [reason, setReason] = useState("")
@@ -234,7 +121,7 @@ function AuditDialog({ reference, onClose }: { reference: string | null; onClose
         ) : (
           <ul className="space-y-2">
             {logs.map((log) => (
-              <li key={log.id} className="rounded-md border border-border p-3 text-sm">
+              <li key={log.id} className="rounded-xl bg-tint p-3 text-sm">
                 <p className="font-medium">
                   {ACTION_LABELS[log.action] ?? log.action} — {formatDate(log.modified_at, true)} — {log.modified_by}
                 </p>
@@ -252,20 +139,6 @@ function AuditDialog({ reference, onClose }: { reference: string | null; onClose
   )
 }
 
-/** Totaux renvoyés par l'API pour la liste affichée (montants alignés en chiffres tabulaires). */
-function Totaux({ items }: { items: { label: string; montant: number }[] }) {
-  return (
-    <dl className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-sm" aria-live="polite">
-      {items.map((item) => (
-        <div key={item.label} className="flex gap-1">
-          <dt className="text-muted-foreground">{item.label} :</dt>
-          <dd className="font-semibold tabular-nums text-foreground">{formatMontant(item.montant)}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
 function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
   canWrite: boolean
   onEdit: (t: TransactionResponse) => void
@@ -273,9 +146,13 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
   onAudit: (reference: string) => void
   refreshKey: number
 }) {
-  const [filters, setFilters] = useState({ categorie: "", date_debut: "", date_fin: "", search: "" })
-  const [applied, setApplied] = useState(filters)
-  const [page, setPage] = useState(1)
+  const { valeurs: f, modifier, reinitialiser } = useFiltresUrl(DEFAUTS)
+  const debut = JOUR.test(f.debut) ? f.debut : ""
+  const fin = JOUR.test(f.fin) ? f.fin : ""
+  const page = lirePage(f.page)
+  // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe
+  const [recherche, setRecherche] = useState("")
+  const requete = useDebouncedValue(recherche.trim(), 300)
   const [items, setItems] = useState<TransactionResponse[]>([])
   const [totals, setTotals] = useState({ total: 0, total_sorties: 0, solde_periode: 0 })
   const [loading, setLoading] = useState(true)
@@ -287,10 +164,10 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
     try {
       const res = await financeApi.getSorties({
         page, limit: LIMIT,
-        categorie: applied.categorie || undefined,
-        search: applied.search || undefined,
-        date_debut: applied.date_debut ? dayStartIso(applied.date_debut) : undefined,
-        date_fin: applied.date_fin ? dayEndIso(applied.date_fin) : undefined,
+        categorie: f.categorie || undefined,
+        search: requete || undefined,
+        date_debut: debut ? dayStartIso(debut) : undefined,
+        date_fin: fin ? dayEndIso(fin) : undefined,
       })
       setItems(res.data)
       setTotals({ total: res.total, total_sorties: res.total_sorties, solde_periode: res.solde_periode })
@@ -299,111 +176,99 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
     } finally {
       setLoading(false)
     }
-  }, [page, applied])
+  }, [page, f.categorie, requete, debut, fin])
 
   useEffect(() => {
     load()
   }, [load, refreshKey])
 
-  const filtered = Object.values(applied).some(Boolean)
+  const filtered = !!f.categorie || !!debut || !!fin || !!requete
+  const effacer = () => { setRecherche(""); reinitialiser() }
+  const categories = [...CATEGORIES_SORTIE, ...(f.categorie && !CATEGORIES_SORTIE.includes(f.categorie) ? [f.categorie] : [])]
+  const activeFilters = [
+    ...(f.categorie ? [{ label: `Catégorie : ${f.categorie}`, onRemove: () => modifier({ categorie: "" }) }] : []),
+    ...(debut || fin ? [{ label: `Période : ${debut ? formatDate(debut) : "…"} → ${fin ? formatDate(fin) : "…"}`, onRemove: () => modifier({ debut: "", fin: "" }) }] : []),
+  ]
 
-  const actions = (t: TransactionResponse) => (
-    <div className="flex justify-end gap-1">
-      {canWrite && (
-        <Button size="icon" variant="ghost" aria-label={`Modifier ${t.reference}`} onClick={() => onEdit(t)}>
-          <Pencil className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      )}
-      <Button size="icon" variant="ghost" aria-label={`Historique de ${t.reference}`} onClick={() => onAudit(t.reference)}>
-        <History className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      {canWrite && (
-        <Button size="icon" variant="ghost" className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-          aria-label={`Supprimer ${t.reference}`} onClick={() => onDelete(t)}>
-          <Trash2 className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      )}
-    </div>
+  const menu = (t: TransactionResponse) => (
+    <RowMenu
+      label={`${t.libelle} (${t.reference})`}
+      actions={[
+        { label: "Modifier", icon: Pencil, onSelect: () => onEdit(t), hidden: !canWrite },
+        { label: "Historique", icon: History, onSelect: () => onAudit(t.reference) },
+        { label: "Supprimer", icon: Trash2, onSelect: () => onDelete(t), destructive: true, hidden: !canWrite },
+      ]}
+    />
   )
 
   const columns: Column<TransactionResponse>[] = [
     { id: "date", header: "Date", cell: (t) => <span className="whitespace-nowrap">{formatDate(t.date_transaction)}</span> },
-    { id: "reference", header: "Référence", cell: (t) => <span className="font-mono text-xs">{t.reference}</span> },
-    { id: "categorie", header: "Catégorie", cell: (t) => t.categorie },
-    { id: "libelle", header: "Libellé", cell: (t) => t.libelle },
-    { id: "beneficiaire", header: "Bénéficiaire", cell: (t) => t.beneficiaire ?? "—", hideBelow: "lg" },
-    { id: "montant", header: "Montant", align: "right", cell: (t) => <span className="whitespace-nowrap">{formatMontant(t.montant)}</span> },
-    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", cell: actions },
+    { id: "libelle", header: "Libellé", cell: (t) => <Cell2 nowrap={false} title={t.libelle} subtitle={t.beneficiaire ?? undefined} className="max-w-[22rem]" /> },
+    { id: "categorie", header: "Catégorie", cell: (t) => <Tag>{t.categorie}</Tag> },
+    { id: "reference", header: "Référence", hideBelow: "xl", cell: (t) => <RefCode value={t.reference} /> },
+    { id: "mode", header: "Mode", hideBelow: "lg", cell: (t) => t.mode_paiement },
+    { id: "montant", header: "Montant", align: "right", cell: (t) => <Money value={-t.montant} className="font-semibold" /> },
+    { id: "actions", header: <span className="sr-only">Actions</span>, align: "right", headerClassName: "w-11", cell: menu },
   ]
 
   return (
     <div className="pt-2">
-      <form role="search" aria-label="Filtrer les sorties"
-        onSubmit={(e) => { e.preventDefault(); setPage(1); setApplied(filters) }}>
-        <FilterBar
-          search={filters.search}
-          onSearchChange={(value) => setFilters({ ...filters, search: value })}
-          searchLabel="Recherche (libellé, bénéficiaire)"
-          searchPlaceholder="Libellé, bénéficiaire…"
-          filters={
-            <>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="sorties-categorie" className="text-muted-foreground">Catégorie</Label>
-                <Input id="sorties-categorie" className="w-40 bg-card" list="categories-sortie-filtre" value={filters.categorie}
-                  onChange={(e) => setFilters({ ...filters, categorie: e.target.value })} />
-                <datalist id="categories-sortie-filtre">{CATEGORIES_SORTIE.map((c) => <option key={c} value={c} />)}</datalist>
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="sorties-debut" className="text-muted-foreground">Du</Label>
-                <Input id="sorties-debut" type="date" className="w-40 bg-card" value={filters.date_debut}
-                  onChange={(e) => setFilters({ ...filters, date_debut: e.target.value })} />
-              </div>
-              <div className="flex items-center gap-2">
-                <Label htmlFor="sorties-fin" className="text-muted-foreground">Au</Label>
-                <Input id="sorties-fin" type="date" className="w-40 bg-card" value={filters.date_fin}
-                  onChange={(e) => setFilters({ ...filters, date_fin: e.target.value })} />
-              </div>
-            </>
-          }
-          actions={<Button type="submit" variant="outline">Filtrer</Button>}
-          count={!loading && !error ? countLabel(totals.total, totals.total, "sortie", "sorties") : undefined}
-        />
-      </form>
-
-      {!error && (
-        <Totaux items={[
-          { label: "Total des sorties", montant: totals.total_sorties },
-          { label: "Solde de la période", montant: totals.solde_periode },
-        ]} />
-      )}
-
       <DataTable
         caption="Sorties financières"
+        toolbar={
+          <FilterBar
+            surface="carte"
+            search={recherche}
+            onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
+            searchLabel="Recherche (libellé, bénéficiaire)"
+            searchPlaceholder="Libellé, bénéficiaire…"
+            filters={
+              <>
+                <FilterSelect label="Catégorie" value={f.categorie || "toutes"} defaultValue="toutes"
+                  onChange={(v) => modifier({ categorie: v === "toutes" ? "" : v })}
+                  options={[{ value: "toutes", label: "Toutes" }, ...categories.map((c) => ({ value: c, label: c }))]} />
+                <PeriodeField facultatif label="Période des sorties" className="w-full sm:w-[300px]"
+                  value={{ debut, fin }} onChange={(p) => modifier({ debut: p.debut, fin: p.fin })} />
+              </>
+            }
+            activeFilters={activeFilters}
+            onReset={effacer}
+            count={!loading && !error ? (
+              <>
+                Total des sorties : <b className="font-semibold text-foreground"><Money value={totals.total_sorties} /></b>
+                <span className="mx-2" aria-hidden="true">·</span>
+                Solde de la période : <b className="font-semibold text-foreground"><Money value={totals.solde_periode} tone="auto" /></b>
+              </>
+            ) : undefined}
+          />
+        }
         columns={columns}
         rows={items}
         getRowKey={(t) => t.reference}
         loading={loading}
         error={error}
         onRetry={load}
+        footer={totals.total > 0 ? <Pager page={page} limit={LIMIT} total={totals.total} onPageChange={(n) => modifier({ page: String(n) })} disabled={loading} noun={["sortie", "sorties"]} /> : null}
         empty={
-          <EmptyState icon={Inbox} title={filtered ? "Aucun résultat" : "Aucune sortie"} message="Aucune sortie pour ces filtres." />
+          <EmptyState icon={Inbox} title={filtered ? "Aucun résultat" : "Aucune sortie"}
+            message={filtered ? "Aucune sortie pour ces filtres." : "Les dépenses enregistrées apparaîtront ici."}
+            action={filtered ? <Button variant="tonal" size="sm" onClick={effacer}>Tout effacer</Button> : undefined} />
         }
         renderCard={(t) => (
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="rounded-[18px] bg-tint p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium">{t.libelle}</p>
-                <p className="text-xs text-muted-foreground">{formatDate(t.date_transaction)} · {t.categorie}</p>
-                <p className="text-xs text-muted-foreground">Bénéficiaire : {t.beneficiaire ?? "—"}</p>
-                <p className="font-mono text-xs text-muted-foreground">{t.reference}</p>
+                <p className="text-sm font-semibold">{t.libelle}</p>
+                <p className="text-xs text-muted-foreground">{formatDate(t.date_transaction)} · {t.categorie}{t.beneficiaire ? ` · ${t.beneficiaire}` : ""}</p>
               </div>
-              <p className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">{formatMontant(t.montant)}</p>
+              <div className="flex shrink-0 items-center gap-1">
+                <Money value={-t.montant} className="text-sm font-bold" />
+                {menu(t)}
+              </div>
             </div>
-            <div className="mt-2">{actions(t)}</div>
           </div>
         )}
       />
-      {!error && totals.total > 0 && <Pager page={page} limit={LIMIT} total={totals.total} onPageChange={setPage} disabled={loading} />}
     </div>
   )
 }
@@ -486,7 +351,7 @@ function Corbeille({ onAudit, onRestored, refreshKey, canWrite }: {
         onRetry={load}
         empty={<EmptyState icon={Trash2} title="Corbeille vide" message="La corbeille est vide." />}
         renderCard={(t) => (
-          <div className="rounded-lg border border-border bg-card p-3">
+          <div className="rounded-[18px] bg-card shadow-soft p-3">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{t.libelle}</p>
@@ -521,7 +386,7 @@ export default function SortiesPage() {
         title="Sorties"
         description="Dépenses du séminaire. Une suppression passe par la corbeille."
         actions={canWrite && (
-          <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus className="h-4 w-4" aria-hidden="true" />Nouvelle sortie</Button>
+          <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus aria-hidden="true" />Nouvelle sortie</Button>
         )}
       />
       <Tabs defaultValue="sorties">
@@ -536,7 +401,7 @@ export default function SortiesPage() {
           <Corbeille canWrite={canWrite} refreshKey={refreshKey} onAudit={setAudit} onRestored={refresh} />
         </TabsContent>
       </Tabs>
-      <SortieDialog open={formOpen} editing={editing} onClose={() => setFormOpen(false)} onSaved={refresh} />
+      {formOpen && <OperationDialog type="sortie" open editing={editing} onClose={() => setFormOpen(false)} onSaved={refresh} />}
       <DeleteDialog target={deleting} onClose={() => setDeleting(null)} onDeleted={refresh} />
       <AuditDialog reference={audit} onClose={() => setAudit(null)} />
     </DashboardLayout>

@@ -51,13 +51,15 @@ export default function CommandMenu() {
         onClick={() => setOpen(true)}
         aria-label="Aller à une page (Ctrl+K)"
         aria-keyshortcuts="Control+K Meta+K"
-        className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:w-60 md:px-3"
+        className="flex h-[42px] w-full items-center gap-2.5 rounded-full bg-card pr-2 pl-4 text-[13.5px] text-muted-foreground shadow-soft transition-shadow hover:shadow-[0_0_0_3px_rgb(0_69_118/0.06),var(--elevation-1)]"
       >
-        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden md:inline">Aller à…</span>
-        <kbd className="ml-auto hidden rounded border border-border bg-muted px-1.5 font-mono text-[11px] text-muted-foreground md:inline">
-          Ctrl K
-        </kbd>
+        <Search className="h-[17px] w-[17px] shrink-0" aria-hidden="true" />
+        {/* Navigation seulement (décision D12) : le libellé ne promet pas de recherche dans les données */}
+        <span className="min-w-0 flex-1 truncate text-left">Rechercher une page…</span>
+        <span className="hidden gap-1 md:flex" aria-hidden="true">
+          <kbd className="rounded-md bg-muted px-[7px] py-[3px] font-sans text-[11px] leading-none font-medium text-muted-foreground">Ctrl</kbd>
+          <kbd className="rounded-md bg-muted px-[7px] py-[3px] font-sans text-[11px] leading-none font-medium text-muted-foreground">K</kbd>
+        </span>
       </button>
 
       <CommandDialog
