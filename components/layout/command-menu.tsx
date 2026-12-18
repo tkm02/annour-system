@@ -29,7 +29,8 @@ export default function CommandMenu() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+      // `key` peut être absent : l'autoremplissage du navigateur émet des keydown sans touche.
+      if ((event.metaKey || event.ctrlKey) && event.key?.toLowerCase() === "k") {
         event.preventDefault()
         setOpen((value) => !value)
       }
