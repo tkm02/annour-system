@@ -12,8 +12,17 @@ test("matrice : préfixe le plus précis, pages publiques hors matrice", () => {
   assert.deepEqual(allowedRolesFor("/sante/consultations"), ["super_admin", "admin", "sante"]);
   assert.equal(allowedRolesFor("/inscription"), null);
   assert.equal(allowedRolesFor("/"), null);
-  // « /notes-x » ne doit pas hériter de « /notes »
+  // « /notes-x » ne doit pas hériter d'un préfixe voisin
   assert.equal(allowedRolesFor("/notesx"), null);
+});
+
+test("onglet Notes retiré (2026-12-18) : plus de page ni d'entrée de menu, Évaluations reste au menu", () => {
+  assert.equal(allowedRolesFor("/notes"), null);
+  for (const role of ROLES) {
+    const hrefs = navigationFor(role).map((i) => i.href);
+    assert.ok(!hrefs.includes("/notes"), role);
+    if (["super_admin", "admin", "scientifique"].includes(role)) assert.ok(hrefs.includes("/attributions"), role);
+  }
 });
 
 test("accès refusé aux rôles non prévus (ex. finances sur la liste des séminaristes, santé sur les finances)", () => {

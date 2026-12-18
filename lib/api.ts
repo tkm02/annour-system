@@ -120,20 +120,6 @@ export interface Note {
   created_by: string;
 }
 
-export interface UpdateNote {
-  note: number;
-  /** Absente : l'observation enregistrée est conservée. */
-  observation?: string;
-}
-
-export interface CreateNote {
-  matricule: string;
-  note: number;
-  type_evaluation: string;
-  libelle: string;
-  observation?: string;
-}
-
 // ✅ BULLETINS
 /** Note retenue par le serveur pour la moyenne (null : note manquante). */
 export interface NoteBulletin {
@@ -995,48 +981,10 @@ export const scientificApi = {
     });
   },
 
-  // 📝 NOTES
+  // 📝 NOTES (ancien modèle) : lecture seule. L'onglet Notes est retiré (2026-12-18) : les notes de l'édition 8.0 se
+  // saisissent dans Évaluations, l'API refuse (409) toute écriture de l'ancien modèle pour cette édition.
   // F-A6 : le serveur borne la liste (1 000 max) et renvoie le total dans X-Total-Count
   getNotes: async (matricule?: string) => fetchAllPages<Note>('/scientific/notes', { matricule }),
-  
-  getNotesByLibelle: async (libelle: string) => {
-    // Toutes les pages : une lecture simple s'arrête au plafond du serveur
-    const allNotes = await scientificApi.getNotes();
-    return allNotes.filter(n => n.libelle === libelle);
-  },
-  
-  createNote: async (data: CreateNote) => {
-    // ✅ FastAPI expects query params, not JSON body
-    const params = new URLSearchParams({
-      matricule: data.matricule,
-      note: data.note.toString(),
-      libelle: data.libelle || 'note1',
-    });
-    
-    return apiRequest<Note>(`/scientific/notes?${params.toString()}`, {
-      method: 'POST',
-    });
-  },
-  
-  updateNote: async (id: string, data: UpdateNote) => {
-    return apiRequest<Note>(`/scientific/notes/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-  },
-  
-  deleteNote: async (id: string) => {
-    return apiRequest(`/scientific/notes/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-  },
-  
-  deleteNotesByLibelle: async (libelle: string) => {
-    const notesToDelete = await scientificApi.getNotesByLibelle(libelle);
-    const deletePromises = notesToDelete.map(note => scientificApi.deleteNote(note.id));
-    await Promise.all(deletePromises);
-    return notesToDelete.length;
-  },
 
   // 📈 STATS
   getScientificStats: () => apiRequest('/scientific/stats/scientifiques'),

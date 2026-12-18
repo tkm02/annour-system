@@ -53,7 +53,7 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
   const motifRequis = saisie === "conduite" || existante !== null
   const note = saisie === "conduite"
     ? lireNote(valeur)
-    : saisie ? lireNote(valeur, { entiere: saisie === "test_entree" }) : null
+    : saisie ? lireNote(valeur, { demiPoint: saisie === "test_entree" }) : null
   const valide = note !== null && (saisie !== "conduite" || note > 0) && (!motifRequis || motif.trim().length >= MOTIF_MIN)
 
   const enregistrer = async () => {
@@ -82,6 +82,7 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
   }
 
   const c = ligne.conduite
+  if (!c) return null   // édition passée (ancien modèle) : pas de détail ni de saisie
   const ligneInfo = (libelle: string, contenu: React.ReactNode) => (
     <div className="flex items-start justify-between gap-3 border-b border-border py-2 text-sm">
       <dt className="text-muted-foreground">{libelle}</dt>
@@ -158,7 +159,7 @@ export default function EvaluationDetailDialog({ ligne, peutSaisir, onClose, onS
                   </div>
                 )}
                 <Field id="saisie-note" label={saisie === "conduite" ? "Points" : "Note sur 20"}
-                  hint={saisie === "test_entree" ? "Nombre entier : le serveur attribue le niveau (barème, âge, équilibre A/B)."
+                  hint={saisie === "test_entree" ? "Par demi-point (ex. 12,5) : le serveur attribue le niveau (barème, âge, équilibre A/B)."
                     : saisie === "test_sortie" ? "Deux décimales au plus (ex. 13,5)." : "Ex. 1 ou 0,5"}>
                   {(p) => <Input {...p} inputMode="decimal" value={valeur} onChange={(e) => setValeur(e.target.value)}
                     className="w-32 text-center font-semibold tabular-nums" />}

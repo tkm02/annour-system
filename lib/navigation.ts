@@ -42,7 +42,6 @@ export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ["/scientifique", [SUPER, ADMIN, SCI]],
   ["/attributions", [SUPER, ADMIN, SCI]],
   ["/presences", [SUPER, ADMIN, SCI]],
-  ["/notes", [SUPER, ADMIN, SCI]],
   ["/bulletins", [SUPER, ADMIN, SCI]],
   ["/formateurs", [SUPER, ADMIN, SCI]],
   ["/sante", [SUPER, ADMIN, SANTE]],
@@ -92,7 +91,6 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
   { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
   { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
-  { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
   { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
   { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
   // F-46 (2026-12-02) : toutes les pages Finances et Santé déjà autorisées à l'administration (ROUTE_ROLES) sont au menu
@@ -130,7 +128,6 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Scientifique", href: "/scientifique", icon: "science", section: "Pédagogie" },
     { name: "Évaluations", href: "/attributions", icon: "assign", section: "Pédagogie" },
     { name: "Présences", href: "/presences", icon: "attendance", section: "Pédagogie" },
-    { name: "Notes", href: "/notes", icon: "file", section: "Pédagogie" },
     { name: "Bulletins", href: "/bulletins", icon: "file", section: "Pédagogie" },
     { name: "Formateurs", href: "/formateurs", icon: "teacher", section: "Pédagogie" },
   ],
