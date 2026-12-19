@@ -184,7 +184,7 @@ export default function EvaluationsPage() {
 
       <div className="space-y-6">
         {!e && effectifs.loading ? <StatGridSkeleton count={4} /> : e ? (
-          <StatGrid label="Indicateurs des évaluations" className="xl:grid-cols-4">
+          <StatGrid label="Indicateurs des évaluations">
             <StatCard label="Séminaristes" value={e.total} icon={Users} tone="brand"
               hint={`${e.classes} classé(s), ${e.non_classes} non classé(s)${e.pepiniere ? ` · Pépinière : ${e.pepiniere}, sans test` : ""}`} />
             <StatCard label="Tests d'entrée" value={e.tests_entree} icon={ClipboardList} tone="success"
