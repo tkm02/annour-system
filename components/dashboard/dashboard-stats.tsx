@@ -6,7 +6,7 @@ import { StatCard, StatGrid } from "@/components/common/stat-card"
 import type { EvolutionIndicateurs } from "@/lib/api"
 import { formatPercent, type DashboardStats as Stats } from "@/lib/dashboard-stats"
 import { ligneEvolution } from "@/lib/evolution"
-import { formatNombre } from "@/lib/format"
+import { formatNombre, pluriel } from "@/lib/format"
 
 /** 4 indicateurs clés, chacun ouvrant la liste filtrée ; le détail (Pépinière, parts) figure dans le complément.
  *  Évolution par rapport à l'édition précédente au même écart de son ouverture (API, partie 6), si disponible. */
@@ -14,7 +14,7 @@ export default function DashboardStats({ stats, evolution }: { stats: Stats; evo
   const n = (value: number) => formatNombre(value)
   return (
     <StatGrid label="Indicateurs clés">
-      <StatCard label="Séminaristes inscrits" value={n(stats.total)} icon={Users} hint="Pépinière comprise" href="/seminaristes"
+      <StatCard label="Inscrits" value={n(stats.total)} icon={Users} hint="Pépinière comprise" href="/seminaristes"
         evolution={ligneEvolution(evolution, "total")} />
       <StatCard
         label="Garçons"
@@ -22,7 +22,7 @@ export default function DashboardStats({ stats, evolution }: { stats: Stats; evo
         href="/seminaristes?genre=M"
         evolution={ligneEvolution(evolution, "garcons")}
         icon={User}
-        hint={`${formatPercent(stats.partGarcons)} · dont ${n(stats.pepiniereGarcons)} en Pépinière`}
+        hint={`${formatPercent(stats.partGarcons)} · ${n(stats.pepiniereGarcons)} en Pépinière`}
       />
       <StatCard
         label="Filles"
@@ -30,7 +30,7 @@ export default function DashboardStats({ stats, evolution }: { stats: Stats; evo
         href="/seminaristes?genre=F"
         evolution={ligneEvolution(evolution, "filles")}
         icon={UserRound}
-        hint={`${formatPercent(stats.partFilles)} · dont ${n(stats.pepiniereFilles)} en Pépinière`}
+        hint={`${formatPercent(stats.partFilles)} · ${n(stats.pepiniereFilles)} en Pépinière`}
       />
       <StatCard
         label="Pépinière"
@@ -39,7 +39,7 @@ export default function DashboardStats({ stats, evolution }: { stats: Stats; evo
         evolution={ligneEvolution(evolution, "pepiniere")}
         icon={Sprout}
         tone="brand"
-        hint={`${n(stats.pepiniereGarcons)} garçons · ${n(stats.pepiniereFilles)} filles`}
+        hint={`${pluriel(stats.pepiniereGarcons, "garçon", "garçons")} · ${pluriel(stats.pepiniereFilles, "fille", "filles")}`}
       />
     </StatGrid>
   )

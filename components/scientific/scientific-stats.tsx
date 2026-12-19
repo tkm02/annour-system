@@ -27,7 +27,7 @@ export default function ScientificStats() {
   const moyenne = e.moyenne_generale ?? null;
   return (
     <div className="space-y-6">
-      <StatGrid label="Indicateurs scientifiques" className="xl:grid-cols-4">
+      <StatGrid label="Indicateurs scientifiques">
         <StatCard label="Séminaristes évalués" value={n(e.total)} icon={Users} href="/attributions"
           hint={`${n(e.classes)} classé(s)${e.pepiniere ? ` · Pépinière : ${n(e.pepiniere)}, sans test` : ""}`} />
         <StatCard label="Tests d'entrée" value={n(e.tests_entree)} icon={ClipboardList} tone="success"

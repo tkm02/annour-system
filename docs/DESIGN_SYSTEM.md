@@ -97,7 +97,11 @@ Source : `docs/Guide implementation refonte An-Nour.md` du dossier de travail (d
   800, `text-heading`) sur le fond ; chaque bloc est une carte blanche (`rounded-[18px]`, `shadow-soft`, sans
   bordure). Ne plus écrire `rounded-lg border border-border bg-card`.
 - **Texte sur `--shell`** : `text-muted-foreground` (6,85:1). `text-subtle-foreground` n'y fait que 4,38:1 : interdit.
-- **Indicateurs** (`StatCard`) : rond d'icône de 48 px, valeur de 32 px en 800 ; `href` rend toute la carte cliquable
+- **Indicateurs** (`StatCard`, tuile compacte depuis le 2026-12-18) : rond d'icône de 28 px et libellé de 13 px sur une
+  ligne (2 au plus en téléphone, libellé court : « Inscrits »), valeur de 28 px en 800 avec le complément à côté (dessous
+  s'il manque de place), coins de 14 px. `StatGrid` choisit les colonnes selon le nombre de tuiles et la largeur du
+  **contenu** (requête de conteneur, pas l'écran) : 2 dès 340 px ; 4 tuiles → 4 dès 880 px ; 6 → 3 dès 600 px puis 6 dès
+  1440 px ; 7 → 4 puis 7 dès 1560 px. `StatGridSkeleton` suit la même grille (passer `count`). `href` rend toute la tuile cliquable
   (chevron). Les cartes du tableau de bord ouvrent `/seminaristes` filtré (`?genre=M|F`, `?dortoir=…`, `?q=…`,
   lus par `filtresDepuisAdresse`). L'évolution par rapport à l'édition précédente attend l'API.
 - **Boutons** : coins de 12 px. `outline` n'a plus de bordure : blanc avec ombre sur le fond, tonal dans une carte
@@ -125,7 +129,7 @@ Source : `docs/Guide implementation ecrans metier An-Nour.md` du dossier de trav
   `footer` (pagination serveur), tri et page contrôlés ; `FilterSelect` (pilule bleue quand le filtre est actif) ;
   `useFiltresUrl` (`hooks/`) garde onglet, filtres, tri et page dans l'adresse, jamais la recherche. Cellules : `Cell2`,
   `RefCode`, `Tag`, `RowMenu` (actions destructives séparées). Barre de sélection collée en bas.
-- **Tuiles et synthèses** : `StatCard compact`, `SummaryCard`, `RatioBar` (`components/common/stat-card.tsx`).
+- **Tuiles et synthèses** : `StatCard` (le mode `compact` est retiré : toutes les tuiles sont compactes), `SummaryCard`, `RatioBar` (`components/common/stat-card.tsx`).
 - **Messages** : `Note` (info, avertissement, succès) ; une seule icône, à gauche, jamais dans la phrase.
 - **Fenêtres** : `FormDialog` (formulaire, Entrée pour enregistrer, confirmation d'abandon) ; Dialog Radix conservé
   (D2), feuille montante sous 640 px.

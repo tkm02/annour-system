@@ -21,7 +21,7 @@ import Field from "@/components/common/field"
 import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
 import { Money } from "@/components/common/money"
 import { PageHeader } from "@/components/common/page-header"
-import { StatCard } from "@/components/common/stat-card"
+import { StatCard, StatGrid } from "@/components/common/stat-card"
 import { EmptyState, errorText } from "@/components/common/states"
 import { StatusBadge } from "@/components/common/status-badge"
 import { StatusTabs } from "@/components/common/status-tabs"
@@ -260,19 +260,19 @@ export default function StandsPage() {
           </Button>
         }
       />
-      <section aria-label="Indicateurs des stands" className="mb-[18px] grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-[18px] xl:grid-cols-4">
-        <StatCard compact icon={BadgeCheck} tone="info" label="Montant validé" value={<Money value={synthese.montantValide} />}
+      <StatGrid label="Indicateurs des stands" className="mb-[18px]">
+        <StatCard icon={BadgeCheck} tone="info" label="Montant validé" value={formatMontant(synthese.montantValide)}
           hint={pluriel(synthese.nbValidees, "stand validé", "stands validés")} />
-        <StatCard compact icon={Wallet} tone="success" label="Montant encaissé" value={<Money value={synthese.montantEncaisse} />}
+        <StatCard icon={Wallet} tone="success" label="Montant encaissé" value={formatMontant(synthese.montantEncaisse)}
           hint={pluriel(synthese.nbPaiements, "paiement Wave", "paiements Wave")} />
-        <StatCard compact icon={Store} tone="warning" label="Payées, à valider" value={synthese.nbAValider}
+        <StatCard icon={Store} tone="warning" label="Payées, à valider" value={synthese.nbAValider}
           hint={synthese.nbAValider ? `${formatMontant(synthese.montantEnSuspens)} en suspens` : "Aucune demande en suspens"} />
-        <StatCard compact icon={synthese.nbARembourser ? AlertTriangle : Undo2} tone={synthese.nbARembourser ? "danger" : "info"}
+        <StatCard icon={synthese.nbARembourser ? AlertTriangle : Undo2} tone={synthese.nbARembourser ? "danger" : "info"}
           label="À rembourser" value={synthese.nbARembourser}
           hint={synthese.nbARembourser
             ? <>{formatMontant(synthese.montantARembourser)} dû{superAdmin ? <> · <Link href="/finance/wave" className="font-semibold text-primary underline-offset-2 hover:underline">Compte Wave</Link></> : null}</>
             : "Aucun remboursement dû"} />
-      </section>
+      </StatGrid>
       <DataTable
         id="table-stands"
         caption="Réservations de stand"

@@ -1,4 +1,4 @@
-import { isValidElement } from "react"
+import { Children, isValidElement } from "react"
 import type React from "react"
 import Link from "next/link"
 import { ChevronRight, type LucideIcon } from "lucide-react"
@@ -19,23 +19,22 @@ const ICON_TONES: Record<Tone, string> = {
   info: "bg-info-soft text-info-strong",
 }
 
-/** Taille de la valeur : 32 px (guide § 7) ; les montants (« 140 160 000 FCFA ») sont réduits pour tenir sur une ligne. */
+/** Taille de la valeur : 28 px ; les montants (« 140 160 000 FCFA ») sont réduits pour tenir sur une ligne de tuile. */
 function tailleValeur(value: React.ReactNode): string {
   const texte = isValidElement<{ children?: React.ReactNode }>(value) ? value.props.children : value
-  if (typeof texte !== "string" || !texte.endsWith("FCFA")) return "text-[28px] md:text-[32px]"
-  if (texte.length > 12) return "text-xl xl:text-lg 2xl:text-xl"
-  return "text-2xl"
+  if (typeof texte !== "string" || !texte.endsWith("FCFA")) return "text-[28px]"
+  return texte.length > 12 ? "text-lg" : "text-[22px]"
 }
 
 /**
- * Indicateur clé (guide § 7) : rond d'icône, libellé, valeur, complément facultatif.
- * - `href` : toute la carte est un lien (chevron en haut à droite), par ex. vers la liste filtrée ;
- * - `action` : bouton étiré à l'intérieur de la carte (jamais l'inverse) ;
- * - `evolution` : ligne « ↑ +12 % par rapport à l'édition 7.0 » (§ 7.3), règle de comparaison en infobulle ;
- * - `compact` : tuile dense des écrans métier (guide des écrans métier, § 7.1) : rond de 44 px, valeur de 26 px,
- *   libellé court, `hint` = ligne de contexte (« 3 stands validés »).
+ * Indicateur clé, en tuile compacte (maquette « variante A », 2026-12-18) : ligne rond d'icône de 28 px + libellé
+ * (2 lignes au plus en téléphone) + chevron, puis la valeur de 28 px avec son complément à côté (dessous s'il manque
+ * de place).
+ * - `href` : toute la tuile est un lien (chevron), par ex. vers la liste filtrée ;
+ * - `action` : bouton étiré à l'intérieur de la tuile (jamais l'inverse) ;
+ * - `evolution` : ligne « ↑ +12 % par rapport à l'édition 7.0 » (§ 7.3), règle de comparaison en infobulle.
  */
-export function StatCard({ label, value, hint, evolution, icon: Icon, tone = "default", href, action, compact, className }: {
+export function StatCard({ label, value, hint, evolution, icon: Icon, tone = "default", href, action, className }: {
   label: string
   value: React.ReactNode
   hint?: React.ReactNode
@@ -44,44 +43,44 @@ export function StatCard({ label, value, hint, evolution, icon: Icon, tone = "de
   tone?: Tone
   href?: string
   action?: { label: string; onClick: () => void }
-  compact?: boolean
   className?: string
 }) {
   const corps = (
     <>
-      {Icon && (
-        <span className={cn("flex shrink-0 items-center justify-center rounded-full", compact ? "size-11" : "size-12", ICON_TONES[tone])} aria-hidden="true">
-          <Icon className={compact ? "size-5" : "size-6"} />
-        </span>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <p className={cn(compact ? "truncate text-[13px] font-semibold text-muted-foreground" : "text-sm font-semibold text-foreground", href && "pr-5")}>{label}</p>
-        <p className={cn("leading-[1.15] font-extrabold tracking-[-0.02em] tabular-nums text-heading", compact ? "text-[26px]" : cn("mt-1", tailleValeur(value)))}>{value}</p>
-        {evolution && (
-          <p className="mt-2 text-[11px] text-muted-foreground" title={evolution.infobulle}>
-            <b className={cn("font-bold", { hausse: "text-success-strong", baisse: "text-destructive-strong", stable: "text-muted-foreground" }[evolution.sens])}>
-              {evolution.valeur}
-            </b>{" "}
-            {evolution.reference}
-          </p>
+      <div className="flex items-start gap-2">
+        {Icon && (
+          <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", ICON_TONES[tone])} aria-hidden="true">
+            <Icon className="size-[15px]" />
+          </span>
         )}
-        {hint && <p className={cn("text-xs text-muted-foreground", compact ? "mt-0.5" : evolution ? "mt-1.5" : "mt-2.5")}>{hint}</p>}
-        {action && (
-          <button
-            type="button"
-            onClick={action.onClick}
-            className="mt-2 self-start text-xs font-semibold text-primary underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
-          >
-            {action.label}
-          </button>
-        )}
+        <p className="line-clamp-2 min-w-0 flex-1 pt-[5px] text-[13px] leading-[18px] font-semibold break-words text-muted-foreground">{label}</p>
+        {href && <ChevronRight className="mt-[7px] size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
       </div>
-      {href && <ChevronRight className="absolute top-[18px] right-[18px] size-4 text-muted-foreground" aria-hidden="true" />}
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <p className={cn("leading-[1.1] font-extrabold tracking-[-0.02em] whitespace-nowrap tabular-nums text-heading", tailleValeur(value))}>{value}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {evolution && (
+        <p className="-mt-1 text-[11px] text-muted-foreground" title={evolution.infobulle}>
+          <b className={cn("font-bold", { hausse: "text-success-strong", baisse: "text-destructive-strong", stable: "text-muted-foreground" }[evolution.sens])}>
+            {evolution.valeur}
+          </b>{" "}
+          {evolution.reference}
+        </p>
+      )}
+      {action && (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="-mt-1 self-start text-xs font-semibold text-primary underline-offset-2 after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+        >
+          {action.label}
+        </button>
+      )}
     </>
   )
   const classes = cn(
-    "relative flex gap-3.5 rounded-[18px] bg-card px-5 shadow-soft transition-shadow",
-    compact ? "items-center py-[18px]" : "pt-[18px] pb-4",
+    "relative flex flex-col gap-2 rounded-[14px] bg-card px-4 py-3.5 shadow-soft transition-shadow",
     (href || action) && "hover:shadow-[0_4px_16px_rgb(16_24_40/0.08)]",
     action && "has-[button:focus-visible]:shadow-(--focus)",
     className
@@ -100,28 +99,43 @@ export function StatCard({ label, value, hint, evolution, icon: Icon, tone = "de
   return <div className={classes}>{corps}</div>
 }
 
-/** Grille d'indicateurs : 1 colonne en mobile, 2 en tablette, 4 au maximum sur ordinateur. */
+/**
+ * Colonnes selon le nombre de tuiles et la largeur RÉELLE du contenu (requête de conteneur, pas l'écran : la barre
+ * latérale est déduite). 2 colonnes dès 340 px (téléphone), puis une rangée complète quand les libellés tiennent.
+ */
+function colonnes(nombre: number): string {
+  if (nombre === 3) return "@min-[340px]:grid-cols-2 @min-[600px]:grid-cols-3"
+  if (nombre === 6) return "@min-[340px]:grid-cols-2 @min-[600px]:grid-cols-3 @min-[1440px]:grid-cols-6"
+  if (nombre >= 7) return "@min-[340px]:grid-cols-2 @min-[880px]:grid-cols-4 @min-[1560px]:grid-cols-7"
+  return "@min-[340px]:grid-cols-2 @min-[880px]:grid-cols-4"
+}
+
+/** Grille d'indicateurs : colonnes déduites du nombre de tuiles (voir `colonnes`). */
 export function StatGrid({ children, label, className }: { children: React.ReactNode; label?: string; className?: string }) {
   return (
-    <section aria-label={label} className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 md:gap-4", className)}>
-      {children}
-    </section>
+    <div className="@container">
+      <section aria-label={label} className={cn("grid grid-cols-1 gap-3", colonnes(Children.toArray(children).length), className)}>
+        {children}
+      </section>
+    </div>
   )
 }
 
-/** Squelettes de cartes pendant le chargement. */
+/** Squelettes de tuiles pendant le chargement, sur la même grille. */
 export function StatGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 md:gap-4" role="status" aria-label="Chargement des indicateurs">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex gap-3.5 rounded-[18px] bg-card px-5 pt-[18px] pb-4 shadow-soft">
-          <Skeleton className="size-12 shrink-0 rounded-full" />
-          <div className="flex-1">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="mt-3 h-8 w-20" />
+    <div className="@container">
+      <div className={cn("grid grid-cols-1 gap-3", colonnes(count))} role="status" aria-label="Chargement des indicateurs">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="flex flex-col gap-2 rounded-[14px] bg-card px-4 py-3.5 shadow-soft">
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-7 shrink-0 rounded-full" />
+              <Skeleton className="h-3.5 w-24" />
+            </div>
+            <Skeleton className="h-7 w-16" />
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   )
 }
