@@ -60,11 +60,10 @@ const LIBELLES_MANQUES: Record<string, string> = {
 }
 
 export function ImpressionDocuments<D extends DonneesDocument>({
-  type, titre, description, nomProfil, lignes, chargement, erreur, onRecharger, criteres, generer, blocage, notes, options,
+  type, titre, nomProfil, lignes, chargement, erreur, onRecharger, criteres, generer, blocage, notes, options,
 }: {
   type: "badges" | "diplomes"
   titre: string
-  description: string
   /** Fragment du nom de fichier, ex. « seminaristes » */
   nomProfil: string
   lignes: LigneDocument<D>[]
@@ -184,10 +183,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.62fr_1fr]">
       <section aria-labelledby={`${tableId}-titre`} className="min-w-0 space-y-3">
-        <div>
-          <h2 id={`${tableId}-titre`} className="text-lg font-bold text-heading">{titre}</h2>
-          <p className="text-sm text-muted-foreground">{description}</p>
-        </div>
+        <h2 id={`${tableId}-titre`} className="text-lg font-bold text-heading">{titre}</h2>
         <DataTable
           id={tableId}
           caption={`${titre} : sélection pour l'impression`}

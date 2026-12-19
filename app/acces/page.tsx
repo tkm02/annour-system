@@ -297,7 +297,6 @@ export default function AccessManagementPage() {
     <DashboardLayout>
       <PageHeader
         title="Gestion des accès"
-        description="Comptes du back-office, génération des comptes des membres du CO, journal des connexions et des accès aux données de santé."
         actions={(
           <Button className="gap-2" onClick={() => setCreation(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />Créer un accès

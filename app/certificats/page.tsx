@@ -136,7 +136,6 @@ export default function DiplomesPage() {
     <DashboardLayout>
       <PageHeader
         title="Diplômes et certificats"
-        description={`Édition ${EDITION.annee} : diplôme de fin de séminaire, diplôme de la Pépinière, certificats de reconnaissance (comité), d'honneur (formateurs) et de participation (exposants).`}
         actions={<Button variant="outline" asChild><Link href="/certificats/anciens">Anciens modèles</Link></Button>}
       />
       <Tabs defaultValue="seminaristes" className="space-y-6">
@@ -149,30 +148,25 @@ export default function DiplomesPage() {
         </TabsList>
         <TabsContent value="seminaristes">
           <ImpressionDocuments {...commun} titre="Séminaristes" nomProfil="seminaristes"
-            description="Diplôme de fin de séminaire, avec le niveau attribué au test d'entrée (sans mention)."
             lignes={lignesSem} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_SEM} />
         </TabsContent>
         <TabsContent value="pepiniere">
           <ImpressionDocuments {...commun} titre="Pépinière" nomProfil="pepiniere"
-            description="Diplôme de la Pépinière, sans niveau ni mention."
             lignes={lignesPep} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_PEP} />
         </TabsContent>
         <TabsContent value="co">
           <ImpressionDocuments {...commun} titre="Comité d'organisation" nomProfil="comite"
-            description="Certificat de reconnaissance des membres dont la fiche CO est validée : qualité et commission."
             lignes={lignesCO} chargement={co.chargement} erreur={co.erreur} onRecharger={co.recharger} criteres={CRITERES_CO} />
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
-            description="Certificat d'honneur des formateurs de l'édition, avec le module enseigné s'il est renseigné."
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
             criteres={CRITERES_FORMATEURS} />
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
-            description="Certificat de participation de chaque exposant des réservations de stand validées (second exposant compris)."
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
             criteres={CRITERES_EXPOSANTS} />
         </TabsContent>

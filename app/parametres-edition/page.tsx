@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useRemoteData } from "@/hooks/use-remote-data"
-import { ApiError, anneeEdition, editionsApi, type ModificationParametre } from "@/lib/api"
+import { ApiError, editionsApi, type ModificationParametre } from "@/lib/api"
 import type { ParametresEdition } from "@/lib/edition"
 import { formatDate } from "@/lib/format"
 import { retenirParametres } from "@/lib/parametres-edition"
@@ -413,13 +413,9 @@ function Contenu() {
 }
 
 function Titre() {
-  const archive = useEditionArchive()
   return (
     <PageHeader
       title="Paramètres de l'édition"
-      description={archive
-        ? `Archive ${anneeEdition(archive)} : valeurs propres à cette édition passée.`
-        : "Nom, dates, signataire et contacts utilisés par les documents, le site et les emails."}
     />
   )
 }

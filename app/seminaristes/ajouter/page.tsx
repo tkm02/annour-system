@@ -12,7 +12,6 @@ export default function AjouterSeminaristePage() {
     <DashboardLayout>
       <PageHeader
         title="Ajouter un séminariste"
-        description="Inscription d'un nouveau séminariste par l'administration, avec le reçu de paiement Wave."
       />
       <div className="max-w-4xl">
         <AddSeminaristForm mode="admin" />

@@ -384,7 +384,6 @@ export default function SortiesPage() {
     <DashboardLayout>
       <PageHeader
         title="Sorties"
-        description="Dépenses du séminaire. Une suppression passe par la corbeille."
         actions={canWrite && (
           <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus aria-hidden="true" />Nouvelle sortie</Button>
         )}

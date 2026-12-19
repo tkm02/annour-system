@@ -244,7 +244,6 @@ export default function BulletinGenerationPage() {
     <DashboardLayout>
       <PageHeader
         title="Bulletins"
-        description={`Bulletins de fin de séminaire : notes, moyenne, mention et rang (${edition.libelle}).`}
         actions={
           <Button variant="outline" onClick={recalculer} disabled={recalculating || !!blocage}>
             <RefreshCw className={recalculating ? "animate-spin" : undefined} aria-hidden="true" />

@@ -30,7 +30,7 @@ export default function SantePage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Santé" description="Vue d'ensemble des consultations médicales" />
+      <PageHeader title="Santé" />
       {error ? <ErrorState message={error} onRetry={load} /> : !stats ? (
         <div className="space-y-6">
           <StatGridSkeleton count={6} />

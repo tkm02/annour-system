@@ -184,7 +184,7 @@ export default function FormateursPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Formateurs" description="Intervenants du séminaire : saisie, import d'une liste (Excel ou CSV), titre et module enseigné."
+      <PageHeader title="Formateurs"
         actions={<>
           <BoutonModeleFormateurs />
           <ImportFormateurs onImporte={load} />
