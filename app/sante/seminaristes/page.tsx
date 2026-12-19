@@ -7,7 +7,7 @@ export default async function SanteSeminaristesPage({ searchParams }: { searchPa
   const { sante } = await searchParams
   return (
     <DashboardLayout>
-      <PageHeader title="Séminaristes" description="Gestion médicale des séminaristes : ouvrez une fiche pour consulter ou compléter le dossier." />
+      <PageHeader title="Séminaristes" />
       <HealthSeminaristesTable santeInitiale={typeof sante === "string" ? sante : undefined} />
     </DashboardLayout>
   )

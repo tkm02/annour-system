@@ -217,7 +217,6 @@ export default function RapportsPage() {
     <DashboardLayout>
       <PageHeader
         title="Rapports financiers"
-        description="Rapports figés par période, exportables en PDF."
         actions={canWrite && (
           <Button onClick={() => setGenerating(true)}><FilePlus2 className="h-4 w-4" aria-hidden="true" />Générer un rapport</Button>
         )}

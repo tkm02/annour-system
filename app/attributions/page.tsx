@@ -173,7 +173,6 @@ export default function EvaluationsPage() {
     <DashboardLayout>
       <PageHeader
         title="Évaluations et attributions"
-        description="Test d'entrée 8.0, test de Coran, conduite et test de sortie. Le niveau est attribué à l'enregistrement du test d'entrée."
         actions={
           <Button variant="outline" onClick={actualiser} disabled={lignes.loading}>
             <RefreshCw className={lignes.loading ? "animate-spin" : undefined} aria-hidden="true" />

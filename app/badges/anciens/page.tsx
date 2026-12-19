@@ -1815,7 +1815,6 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
     <DashboardLayout>
       <PageHeader
         title="Badges — anciens modèles"
-        description={`Anciens gabarits (A4 paysage, un badge par page), conservés pendant la recette des nouveaux badges.${superAdmin ? " Les membres du CO viennent ici de l'archive 2025." : ""}`}
       />
 
       <Tabs defaultValue="seminaristes" className="gap-4">
@@ -1835,7 +1834,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
         <TabsContent value="seminaristes">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <ListPanel title="Séminaristes" description="Cochez les séminaristes dont vous voulez imprimer le badge.">
+              <ListPanel title="Séminaristes">
                 <FilterBar
                   search={searchTerm}
                   onSearchChange={setSearchTerm}
@@ -1911,7 +1910,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
         <TabsContent value="staff">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 space-y-6 lg:col-span-2">
-              <ListPanel title="Ajouter un membre" description="Comité ou formateur. La liste reste dans cette page : elle n'est pas enregistrée.">
+              <ListPanel title="Ajouter un membre">
                 <form
                   className="space-y-4"
                   onSubmit={(e) => {
@@ -2005,7 +2004,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
         <TabsContent value="membres-co">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <ListPanel title="Membres du comité d'organisation 2025" description="Fiches de l'édition précédente (page Membres CO 2025).">
+              <ListPanel title="Membres du comité d'organisation 2025">
                 <FilterBar
                   search={searchTermCO}
                   onSearchChange={setSearchTermCO}
@@ -2093,7 +2092,7 @@ const BadgeCOVerso = ({ membre, qrCode }: { membre: MembreCO; qrCode?: string })
         <TabsContent value="personnalise">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 space-y-6 lg:col-span-2">
-              <ListPanel title="Créer un badge personnalisé" description="Nom et prénom obligatoires, sauf pour un visiteur. La liste n'est pas enregistrée.">
+              <ListPanel title="Créer un badge personnalisé">
                 <form
                   className="space-y-4"
                   onSubmit={(e) => {

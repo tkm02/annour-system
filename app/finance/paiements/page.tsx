@@ -9,7 +9,6 @@ export default function PaiementsPage() {
     <DashboardLayout>
       <PageHeader
         title="Paiements"
-        description="Paiements des inscriptions : en ligne avec Wave (confirmés automatiquement) ; validation manuelle pour les cas exceptionnels (espèces, paiement contrôlé sur le relevé)."
       />
       <PaymentsManager />
     </DashboardLayout>

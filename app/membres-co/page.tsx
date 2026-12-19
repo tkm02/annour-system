@@ -179,7 +179,6 @@ export default function MembresCOPage() {
     <DashboardLayout>
       <PageHeader
         title="Membres CO 2025 (archives)"
-        description="Modification et suppression des membres de l'édition précédente. Les badges se génèrent depuis la page Badges."
       />
 
       <FilterBar

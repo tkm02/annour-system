@@ -85,7 +85,7 @@ export default function VisiteursPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Visiteurs" description="Personnes enregistrées à l'accueil, des plus récentes aux plus anciennes." />
+      <PageHeader title="Visiteurs" />
 
       <FilterBar
         search={search}

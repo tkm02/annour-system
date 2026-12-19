@@ -12,9 +12,8 @@ import { PageHeader } from "@/components/common/page-header"
 import { StatGridSkeleton } from "@/components/common/stat-card"
 import { ErrorState, ListSkeleton, errorText } from "@/components/common/states"
 import { Button } from "@/components/ui/button"
-import { anneeEdition, dashboardApi, tableauDeBordApi } from "@/lib/api"
+import { dashboardApi, tableauDeBordApi } from "@/lib/api"
 import { computeDashboardStats, recentRegistrations, type SeminaristeResume } from "@/lib/dashboard-stats"
-import { useEdition } from "@/hooks/use-edition"
 import { useRemoteData } from "@/hooks/use-remote-data"
 
 type Row = SeminaristeResume & RecentRegistration
@@ -34,15 +33,11 @@ export default function DashboardPage() {
 
   const stats = useMemo(() => computeDashboardStats(rows, total), [rows, total])
   const recent = useMemo(() => recentRegistrations(rows, 8), [rows])
-  const edition = useEdition()
 
   return (
     <DashboardLayout>
       <PageHeader
         title="Tableau de bord"
-        description={archive
-          ? `Archive ${anneeEdition(archive)} : vue d'ensemble de l'édition passée du séminaire An-Nour`
-          : `Vue d'ensemble de la ${edition.libelle} du séminaire An-Nour`}
         actions={
           <Button variant="outline" onClick={actualiser} disabled={loading}>
             <RefreshCw className={loading ? "animate-spin" : undefined} aria-hidden="true" />

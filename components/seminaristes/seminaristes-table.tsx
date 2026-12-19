@@ -442,7 +442,6 @@ export default function SeminaristesTable({
     <>
       <PageHeader
         title="Séminaristes"
-        description="Gestion des séminaristes du séminaire An-Nour."
         actions={
           <>
             <Button variant="outline" onClick={onRefresh} disabled={loading} className="gap-2">

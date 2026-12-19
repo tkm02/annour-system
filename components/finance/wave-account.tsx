@@ -760,7 +760,6 @@ export default function WaveAccount() {
     <>
       <PageHeader
         title="Compte Wave"
-        description="Solde du compte Wave Business, rapprochement avec la comptabilité et paiements en ligne."
         actions={
           <Button variant="outline" onClick={() => setHistorique(true)} disabled={lectures === 0}>
             <History aria-hidden="true" /> Historique des soldes{lectures > 0 ? ` (${formatNombre(lectures)})` : ""}
