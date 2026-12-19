@@ -36,9 +36,18 @@ test("rang avec effectif : 1er, 1re au féminin, 2e ; tiret si non classé", () 
   assert.equal(B.noteTexte(null), "–");
 });
 
-test("bulletins : une page par séminariste, moins de 1 Mo, sans année scolaire dans le code source", () => {
-  const doc = B.bulletinsPDF([{ bulletin, identite }, { bulletin, identite }], { polices, logo: null, logoAeemci: null }, EDITION);
-  assert.equal(doc.getNumberOfPages(), 2);
+test("bulletins : A5, deux par feuille A4 paysage, moins de 1 Mo, sans année scolaire dans le code source", () => {
+  const res = { polices, logo: null, logoAeemci: null };
+  const doc = B.bulletinsPDF([{ bulletin, identite }, { bulletin, identite }], res, EDITION);
+  assert.equal(doc.getNumberOfPages(), 1);
+  const [largeur, hauteur] = [doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight()];
+  assert.ok(Math.abs(largeur - 297) < 0.5 && Math.abs(hauteur - 210) < 0.5, `${largeur} × ${hauteur}`);
+  for (const n of [1, 3, 4, 5]) {
+    const pages = Array.from({ length: n }, () => ({ bulletin, identite }));
+    assert.equal(B.bulletinsPDF(pages, res, EDITION).getNumberOfPages(), B.feuillesBulletins(n), `${n} bulletins`);
+  }
+  assert.equal(B.feuillesBulletins(5), 3);
+  assert.deepEqual([B.FORMAT_BULLETIN.largeur * 2, B.FORMAT_BULLETIN.hauteur], [297, 210]);
   assert.ok(doc.output("arraybuffer").byteLength < 1024 * 1024);
   for (const f of ["../lib/documents/bulletin.ts", "../app/bulletins/page.tsx", "../components/documents/apercu-bulletin.tsx"]) {
     const source = fs.readFileSync(new URL(f, import.meta.url), "utf8");

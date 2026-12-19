@@ -70,7 +70,7 @@ export default function RecensementCOPage() {
               <ErrorState message={apiErrorMessage(stats.error, "Synthèse du recensement indisponible")} onRetry={stats.reload} />
             </CardContent></Card>
           ) : !stats.data ? (
-            <StatGridSkeleton />
+            <StatGridSkeleton count={7} />
           ) : (
             <CoStatsCards stats={stats.data} onShowCas={() => showCas()} />
           )}
