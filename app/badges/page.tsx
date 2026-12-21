@@ -130,7 +130,6 @@ export default function BadgesPage() {
     <DashboardLayout>
       <PageHeader
         title="Badges"
-        description={`Édition ${EDITION.annee} : badges par profil, imprimés par planches A4 de 4 badges recto / verso.`}
         actions={<Button variant="outline" asChild><Link href="/badges/anciens">Anciens modèles</Link></Button>}
       />
       <Tabs value={f.profil} onValueChange={(profil) => modifier({ profil })} className="space-y-6">
@@ -145,36 +144,30 @@ export default function BadgesPage() {
 
         <TabsContent value="seminaristes">
           <ImpressionDocuments {...commun} titre="Séminaristes" nomProfil="seminaristes"
-            description="Inscrits de l'édition, hors Pépinière. Niveau (pastille de couleur) et dortoir ; QR code = matricule."
             lignes={lignesSem} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_SEM} />
         </TabsContent>
         <TabsContent value="pepiniere">
           <ImpressionDocuments {...commun} titre="Pépinière" nomProfil="pepiniere"
-            description="Enfants des dortoirs Pépinière (garçons et filles) : dortoir seul, consignes adaptées au verso ; QR code = matricule."
             lignes={lignesPep} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_PEP} />
         </TabsContent>
         <TabsContent value="co">
           <ImpressionDocuments {...commun} titre="Comité d'organisation" nomProfil="comite"
-            description="Fiches du recensement CO validées pour l'édition : commission et qualité."
             lignes={lignesCO} chargement={co.chargement} erreur={co.erreur} onRecharger={co.recharger} criteres={CRITERES_CO} />
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
-            description="Formateurs de l'édition : titre, module enseigné (tuile) et photo si elle est enregistrée."
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
             criteres={CRITERES_FORMATEURS} />
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
-            description="Réservations de stand validées : un badge au nom de chaque exposant de l'offre (titulaire, puis second exposant du grand stand, avec le logo) et un badge « Exposant » par badge supplémentaire."
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
             criteres={CRITERES_EXPOSANTS} />
         </TabsContent>
         <TabsContent value="visiteurs" className="space-y-6">
           <ImpressionDocuments {...commun} titre="Visiteurs inscrits" nomProfil="visiteurs"
-            description="Visiteurs du formulaire en ligne, numérotés par ordre d'inscription : numéro, nom et prénoms."
             lignes={lignesVisiteurs} chargement={visiteurs.chargement} erreur={visiteurs.erreur} onRecharger={visiteurs.recharger}
             criteres={[]} />
           <BadgesVierges edition={edition} premierLibre={lignesVisiteurs.length + 1} blocage={!!blocage} />

@@ -126,7 +126,6 @@ export default function FinanceDashboardPage() {
     <DashboardLayout>
       <PageHeader
         title="Finances"
-        description="Vue d'ensemble des entrées, des sorties et du solde de l'édition."
         actions={
           <>
             {canViewWave(user?.role) && (

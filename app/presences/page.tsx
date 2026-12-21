@@ -352,7 +352,6 @@ export default function PresencesPage() {
     <DashboardLayout>
       <PageHeader
         title="Présences"
-        description="L'appel se fait par scan sur la PWA. À la clôture, chaque absence non justifiée retire 2 points de conduite."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={actualiser} disabled={seances.loading}>

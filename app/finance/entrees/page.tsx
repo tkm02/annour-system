@@ -142,7 +142,6 @@ export default function EntreesPage() {
     <DashboardLayout>
       <PageHeader
         title="Entrées"
-        description="Inscriptions, dons, ventes et stands (plus récentes d'abord)."
         actions={
           // TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403)
           canWrite && (

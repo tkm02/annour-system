@@ -1118,7 +1118,6 @@ export default function CertificatePage() {
     <DashboardLayout>
       <PageHeader
         title="Attestations — anciens modèles"
-        description="Anciens gabarits, conservés pendant la recette des nouveaux diplômes (dont les attestations de remerciement des donateurs, absentes des nouveaux modèles)."
       />
 
       <Tabs defaultValue="seminaristes" className="gap-4">
@@ -1130,7 +1129,7 @@ export default function CertificatePage() {
         <TabsContent value="seminaristes">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 lg:col-span-2">
-              <ListPanel title="Séminaristes" description="Cochez les séminaristes qui recevront une attestation de participation.">
+              <ListPanel title="Séminaristes">
                 <FilterBar
                   search={searchTerm}
                   onSearchChange={setSearchTerm}
@@ -1199,7 +1198,7 @@ export default function CertificatePage() {
         <TabsContent value="staff">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div className="min-w-0 space-y-6 lg:col-span-2">
-              <ListPanel title="Ajouter un bénéficiaire" description="La liste reste dans cette page : elle n'est pas enregistrée.">
+              <ListPanel title="Ajouter un bénéficiaire">
                 <form
                   className="space-y-4"
                   onSubmit={(e) => {

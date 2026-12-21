@@ -252,7 +252,6 @@ export default function StandsPage() {
     <DashboardLayout>
       <PageHeader
         title="Réservations de stands"
-        description="Demandes reçues par le formulaire du site. L'exposant paie avec Wave à l'envoi : seule une demande payée peut être validée avec un numéro de stand ; refuser une demande payée la passe « à rembourser »."
         actions={
           <Button variant="outline" onClick={exporter} disabled={exportEnCours}>
             {exportEnCours ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}

@@ -186,7 +186,7 @@ export default function FeedbackPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader title="Avis des séminaristes" description="Consultez les retours des séminaristes." />
+      <PageHeader title="Avis des séminaristes" />
 
       {/* Indicateurs */}
       {loading ? (

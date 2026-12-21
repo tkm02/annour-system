@@ -55,7 +55,6 @@ export default function RecensementCOPage() {
     <DashboardLayout>
       <PageHeader
         title={`Recensement CO${editionLibelle ? ` — ${editionLibelle}` : ""}`}
-        description="Fiches transmises par le formulaire public : vérification, correction, validation et cas à vérifier."
         actions={
           <Button variant="outline" onClick={refresh} disabled={stats.loading}>
             <RefreshCw className={stats.loading ? "animate-spin" : undefined} aria-hidden="true" /> Actualiser
