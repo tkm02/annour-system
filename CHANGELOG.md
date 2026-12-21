@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Retiré — anciens modèles de badges et de certificats (2026-12-20)
+- Pages `/badges/anciens` et `/certificats/anciens` supprimées, avec leurs boutons « Anciens modèles » et le fond
+  `public/cert-bg-donateur.png`. Ne sont plus disponibles : badges personnalisés ou saisis à la main, badges des
+  membres CO 2025, attestations de remerciement des donateurs.
+
 ### Modifié — écrans métier (2026-12-17, guide d'implémentation des écrans métier, décisions D1 à D9)
 - Composants communs : champs remplis sans contour, `Field` (facultatif, « où c'est utilisé », largeur), `Money`
   (« 65 000 FCFA », vrai signe moins), `Segmented`, `PeriodeField` (31 jours au plus pour l'import Wave),

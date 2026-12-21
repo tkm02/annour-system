@@ -232,7 +232,7 @@ export default function MembresCOPage() {
       <EditDialog membre={editing} onClose={() => setEditing(null)} onSaved={load} />
       <ConfirmDialog open={!!toDelete} busy={deleting} onCancel={() => setToDelete(null)} onConfirm={remove}
         title={`Supprimer ${toDelete?.nom ?? ""} ${toDelete?.prenoms ?? ""} ?`}
-        description="Le membre sera définitivement supprimé et n'apparaîtra plus dans la page Badges." />
+        description="Le membre sera définitivement supprimé." />
     </DashboardLayout>
   )
 }
