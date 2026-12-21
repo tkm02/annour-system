@@ -10,7 +10,6 @@ Plan et décisions : `docs/taf/05_BADGES_DIPLOMES_PLAN.md` (dossier de travail).
 | `/certificats` (« Diplômes et certificats ») | super_admin, admin | Séminaristes, Pépinière, Comité, Formateurs, Exposants | mêmes sources |
 | `/formateurs` | super_admin, admin, scientifique | ajout, **import CSV / Excel** (aperçu puis confirmation, modèle téléchargeable), modification (titre, module, email) | `/scientific/formateurs*` |
 | `/stands` | super_admin, admin | réservations de stand : offre et prix, exposants, règlement accepté, validation (un numéro), refus (motif), correction de l'offre, badges supplémentaires (**super_admin**), export | `/admin/stands*` |
-| `/badges/anciens`, `/certificats/anciens` | super_admin, admin | anciens gabarits (dont attestations des donateurs) | inchangés, conservés pendant la recette |
 
 Chaque onglet : recherche, filtres (niveau, dortoir, commission, qualité), sélection, regroupement, **aperçu du PDF
 réel** du premier élément sélectionné, téléchargement de la sélection ou d'une seule personne (bouton « PDF » de la

@@ -2,14 +2,11 @@
 
 // Diplômes et certificats An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil,
 // A4 paysage, un document par page. Textes de l'édition : lib/edition.ts.
-// Anciens gabarits (dont les attestations des donateurs) : /certificats/anciens.
-import Link from "next/link"
 import { useMemo } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { ImpressionDocuments, type Critere, type LigneDocument } from "@/components/documents/impression-documents"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -134,10 +131,7 @@ export default function DiplomesPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader
-        title="Diplômes et certificats"
-        actions={<Button variant="outline" asChild><Link href="/certificats/anciens">Anciens modèles</Link></Button>}
-      />
+      <PageHeader title="Diplômes et certificats" />
       <Tabs defaultValue="seminaristes" className="space-y-6">
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="seminaristes">Séminaristes ({lignesSem.length})</TabsTrigger>

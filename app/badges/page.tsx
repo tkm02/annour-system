@@ -1,8 +1,7 @@
 "use client"
 
 // Badges An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil, données réelles de
-// l'édition courante (CO = fiches validées), planches A4 de 4 badges recto / verso. Anciens gabarits : /badges/anciens.
-import Link from "next/link"
+// l'édition courante (CO = fiches validées), planches A4 de 4 badges recto / verso.
 import { useMemo, useState } from "react"
 import { Hash, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -128,10 +127,7 @@ export default function BadgesPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader
-        title="Badges"
-        actions={<Button variant="outline" asChild><Link href="/badges/anciens">Anciens modèles</Link></Button>}
-      />
+      <PageHeader title="Badges" />
       <Tabs value={f.profil} onValueChange={(profil) => modifier({ profil })} className="space-y-6">
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="seminaristes">Séminaristes ({lignesSem.length})</TabsTrigger>
