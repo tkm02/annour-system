@@ -20,7 +20,8 @@ export interface ActiveFilter {
  * Barre de filtres d'une liste (guide des écrans métier, § 5) : une seule ligne (onglets de statut à gauche,
  * recherche et filtres à droite), application immédiate (aucun bouton « Filtrer »), puces des filtres actifs avec
  * « Tout effacer ». Le texte recherché n'est jamais placé dans l'URL (il peut contenir un nom, décision D1).
- * `surface` : « carte » dans la carte du tableau (champs teintés), « fond » posée sur le fond de page (champs blancs).
+ * Toujours posée au-dessus de la carte du tableau (`filterBar` de DataTable), jamais dedans. `surface` : « fond » sur
+ * le fond de page (champs blancs, par défaut), « carte » sur une surface blanche, ex. une fenêtre (champs teintés).
  * Sous 640 px, les filtres passent dans une feuille montante ouverte par le bouton « Filtres » (guide § 12).
  */
 export function FilterBar({

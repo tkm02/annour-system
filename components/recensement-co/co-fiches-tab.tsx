@@ -2,21 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, ChevronDown, Download, Eye, FileSpreadsheet, FileText, Filter, Loader2,
-  RotateCcw, Search, SlidersHorizontal, X,
+  ArrowDown, ArrowUp, ArrowUpDown, Check, CheckCheck, Download, Eye, FileSpreadsheet, FileText, Loader2, RotateCcw, X,
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { FilterBar, FilterSelect } from "@/components/common/filter-bar"
 import Pager from "@/components/common/pager"
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -26,7 +21,7 @@ import { downloadBlob } from "@/lib/format"
 import {
   ALL, COLONNES_TRI, COLONNE_TRI_LABELS, FILTRES_VIDES, LOT_MAX, PAGE_SIZE, QUALITE_LABELS, SEXE_LABELS, STATUT_LABELS,
   TYPE_LABELS, ariaSort, buildExportParams, buildListParams, exportFilename, filtresActifsDetail, hasActiveFilters,
-  basculerFiche, basculerPage, bilanValidationLot, etatSelectionPage, nombreFiltresActifs, pageRecalee, qualiteLabel,
+  basculerFiche, basculerPage, bilanValidationLot, etatSelectionPage, pageRecalee, qualiteLabel,
   triEffectif, triSuivant, typeLabel, validableSansOuvrir,
   type ChampFiltre, type ColonneTri, type ExportFormat, type FiltresCO, type SensTri, type TriCO,
 } from "@/lib/recensement-co"
@@ -35,30 +30,10 @@ import CoExportPdfDialog from "./co-export-pdf-dialog"
 import { CoPhoto, StatutBadge, apiErrorMessage } from "./co-shared"
 
 const SEARCH_DELAY_MS = 350
+/** Longueur maximale de la recherche */
+const RECHERCHE_MAX = 100
 
 type Options = Array<[string, string]>
-
-function FilterSelect({ id, label, value, allLabel, options, onChange }: {
-  id: string
-  label: string
-  value: string
-  allLabel: string
-  options: Options
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{allLabel}</SelectItem>
-          {options.map(([code, text]) => <SelectItem key={code} value={code}>{text}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
 
 interface FiltreColonne {
   label: string
@@ -68,38 +43,12 @@ interface FiltreColonne {
   onChange: (value: string) => void
 }
 
-/** Menu « entonnoir » d'un en-tête : une valeur à la fois, comme l'API. */
-function FiltreEnTete({ label, value, allLabel, options, onChange }: FiltreColonne) {
-  const actif = value !== ALL
-  const valeurActive = options.find(([code]) => code === value)?.[1] ?? value
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className={cn("relative size-7", actif && "text-primary")}
-          aria-label={`Filtrer par ${label.toLowerCase()}${actif ? ` (filtre actif : ${valeurActive})` : ""}`}>
-          <Filter className={cn("h-3.5 w-3.5", actif && "fill-current")} aria-hidden="true" />
-          {actif && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" aria-hidden="true" />}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-        <DropdownMenuLabel>{label}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
-          <DropdownMenuRadioItem value={ALL}>{allLabel}</DropdownMenuRadioItem>
-          {options.map(([code, text]) => <DropdownMenuRadioItem key={code} value={code}>{text}</DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** En-tête de colonne : libellé cliquable pour trier (flèche) et, si prévu, menu de filtre. */
-function EnTeteColonne({ label, colonne, tri, onTri, filtre, className }: {
+/** En-tête de colonne : libellé cliquable pour trier (flèche). Les filtres sont dans la barre commune (FilterBar). */
+function EnTeteColonne({ label, colonne, tri, onTri, className }: {
   label: string
   colonne: ColonneTri
   tri: TriCO
   onTri: (colonne: ColonneTri) => void
-  filtre?: FiltreColonne
   className?: string
 }) {
   const sort = ariaSort(tri, colonne)
@@ -116,7 +65,6 @@ function EnTeteColonne({ label, colonne, tri, onTri, filtre, className }: {
             {sort === "ascending" ? " : trier en ordre décroissant" : sort === "descending" ? " : revenir à l'ordre par défaut" : " : trier"}
           </span>
         </button>
-        {filtre && <FiltreEnTete {...filtre} />}
       </div>
     </TableHead>
   )
@@ -155,7 +103,6 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [exporting, setExporting] = useState<ExportFormat | null>(null)
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const [selection, setSelection] = useState<Set<string>>(() => new Set())
   const [validant, setValidant] = useState<Set<string>>(() => new Set())
   const [confirmLot, setConfirmLot] = useState(false)
@@ -260,7 +207,6 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
   const lotTropGrand = nbSelection > LOT_MAX
   const total = data?.total ?? 0
   const filtresActifs = hasActiveFilters(filtres) || search.trim() !== ""
-  const nbFiltres = nombreFiltresActifs(filtres)
   const pastilles = filtresActifsDetail(filtres)
   const triCourant = triEffectif(tri)
   const commissionOptions = useMemo(() => {
@@ -269,7 +215,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
     return [...all].sort((a, b) => a.localeCompare(b, "fr")).map((c): [string, string] => [c, c])
   }, [commissions, filtres.commission])
 
-  // Mêmes filtres pour les menus des en-têtes (écran large) et les listes déroulantes (mobile)
+  // Une valeur à la fois par filtre, comme l'API
   const filtresColonnes: Record<ChampFiltre, FiltreColonne> = {
     commission: { label: "Commission", value: filtres.commission, allLabel: "Toutes", options: commissionOptions, onChange: setFilter("commission") },
     qualite: { label: "Qualité", value: filtres.qualite, allLabel: "Toutes", options: Object.entries(QUALITE_LABELS), onChange: setFilter("qualite") },
@@ -290,69 +236,40 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end">
-        <div className="space-y-1.5 md:w-72">
-          <Label htmlFor="co-recherche" className="text-xs text-muted-foreground">Recherche</Label>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="co-recherche" type="search" className="pl-9" placeholder="Nom ou prénoms" maxLength={100}
-              value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-        </div>
-        {/* Sous 1536 px : tri et filtres repliables (au-delà, toutes les colonnes sont affichées avec les leurs) */}
-        <div className="flex flex-wrap items-end gap-2 2xl:hidden">
-          <div className="min-w-40 flex-1 space-y-1.5 md:w-56 md:flex-none">
-            <Label htmlFor="co-tri" className="text-xs text-muted-foreground">Trier par</Label>
-            <Select value={triCourant.colonne} onValueChange={(c) => choisirTri(c as ColonneTri, triCourant.sens)}>
-              <SelectTrigger id="co-tri" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {COLONNES_TRI.map((c) => <SelectItem key={c} value={c}>{COLONNE_TRI_LABELS[c]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+      <FilterBar
+        search={search}
+        onSearchChange={(v) => setSearch(v.slice(0, RECHERCHE_MAX))}
+        searchLabel="Rechercher une fiche"
+        searchPlaceholder="Nom ou prénoms…"
+        filters={(Object.keys(filtresColonnes) as ChampFiltre[]).map((champ) => {
+          const { label, value, allLabel, options, onChange } = filtresColonnes[champ]
+          return (
+            <FilterSelect key={champ} label={label} value={value} defaultValue={ALL} onChange={onChange}
+              options={[{ value: ALL, label: allLabel }, ...options.map(([code, text]) => ({ value: code, label: text }))]} />
+          )
+        })}
+        activeFilters={pastilles.map(({ champ, label, valeur }) => ({ label: `${label} : ${valeur}`, onRemove: () => setFilter(champ)(ALL) }))}
+        onReset={reset}
+        count={loading && data ? "Actualisation…" : data ? `${total} fiche${total > 1 ? "s" : ""}` : undefined}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Sous 1536 px : tri par liste (au-delà, toutes les colonnes sont affichées et se trient par leur en-tête) */}
+        <div className="flex items-center gap-2 2xl:hidden">
+          <Label htmlFor="co-tri" className="shrink-0 text-xs text-muted-foreground">Trier par</Label>
+          <Select value={triCourant.colonne} onValueChange={(c) => choisirTri(c as ColonneTri, triCourant.sens)}>
+            <SelectTrigger id="co-tri" className="w-48 bg-card shadow-soft"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {COLONNES_TRI.map((c) => <SelectItem key={c} value={c}>{COLONNE_TRI_LABELS[c]}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button type="button" variant="outline" size="icon"
             aria-label={triCourant.sens === "asc" ? "Ordre croissant : passer en décroissant" : "Ordre décroissant : passer en croissant"}
             onClick={() => choisirTri(triCourant.colonne, triCourant.sens === "asc" ? "desc" : "asc")}>
             {triCourant.sens === "asc" ? <ArrowUp className="h-4 w-4" aria-hidden="true" /> : <ArrowDown className="h-4 w-4" aria-hidden="true" />}
           </Button>
-          <Button type="button" variant="outline" className="gap-2"
-            aria-expanded={filtersOpen} aria-controls="co-filtres" onClick={() => setFiltersOpen((o) => !o)}>
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filtres ({nbFiltres})
-            <ChevronDown className={cn("h-4 w-4 transition-transform", filtersOpen && "rotate-180")} aria-hidden="true" />
-          </Button>
         </div>
-      </div>
-      <div id="co-filtres" className={cn("grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 2xl:hidden", filtersOpen ? "grid" : "hidden")}>
-        {(Object.keys(filtresColonnes) as ChampFiltre[]).map((champ) => (
-          <FilterSelect key={champ} id={`co-f-${champ}`} {...filtresColonnes[champ]} />
-        ))}
-      </div>
-
-      {pastilles.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Filtres actifs">
-          {pastilles.map(({ champ, label, valeur }) => (
-            <li key={champ}>
-              <Button type="button" variant="outline" size="sm" className="h-7 gap-1 rounded-full px-3"
-                onClick={() => setFilter(champ)(ALL)}>
-                <span className="text-muted-foreground">{label} :</span> {valeur}
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="sr-only"> (retirer ce filtre)</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {loading && data ? "Actualisation…" : `${total} fiche${total > 1 ? "s" : ""}`}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {filtresActifs && (
-            <Button variant="ghost" size="sm" onClick={reset} className="gap-2">
-              <RotateCcw className="h-4 w-4" aria-hidden="true" /> Réinitialiser les filtres
-            </Button>
-          )}
+        <div className="flex flex-wrap gap-2 2xl:ml-auto">
           <Button variant="outline" size="sm" className="gap-2" disabled={!!exporting} onClick={() => exporter("csv")}>
             {exporting === "csv" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
             Exporter en CSV
@@ -376,7 +293,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
 
       {nbSelection > 0 && (
         <div role="region" aria-label="Validation en lot"
-          className="sticky top-[7.75rem] z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-background p-3 shadow-sm md:top-[4.75rem]">
+          className="sticky top-[7.75rem] z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-card p-3 shadow-soft md:top-[4.75rem]">
           <p className="text-sm" aria-live="polite">
             <span className="font-medium">{nbSelection} fiche{nbSelection > 1 ? "s" : ""} sélectionnée{nbSelection > 1 ? "s" : ""}</span>
             {lotTropGrand && <span className="block text-destructive">{LOT_MAX} fiches au plus par validation : retirez-en {nbSelection - LOT_MAX}.</span>}
@@ -405,7 +322,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                 {rows.map((p) => {
                   const validable = validableSansOuvrir(p.statut_fiche)
                   return (
-                    <li key={p.id} className={cn("rounded-lg border bg-background", selection.has(p.id) && "border-primary/60")}>
+                    <li key={p.id} className={cn("rounded-[18px] bg-card shadow-soft", selection.has(p.id) && "ring-2 ring-primary/60")}>
                       <div className="flex items-center gap-3 p-3">
                         {validable && (
                           <Checkbox checked={selection.has(p.id)} aria-label={`Sélectionner ${p.nom} ${p.prenoms}`}
@@ -438,7 +355,7 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
               (table-fixed) : les colonnes ne bougent plus d'une page, d'un tri ou d'un filtre à l'autre ; un texte
               long passe à la ligne dans sa colonne. Le nom garde au moins 14 rem : sous 1536 px la qualité passe sous la
               commission et le type sous le statut ; le téléphone n'apparaît que sur très grand écran. */}
-          <div className="hidden overflow-x-auto xl:block">
+          <div className="hidden overflow-x-auto rounded-[18px] bg-card p-3 shadow-soft xl:block">
             <Table className="min-w-[54rem] table-fixed">
               <TableHeader>
                 <TableRow>
@@ -449,15 +366,15 @@ export default function CoFichesTab({ version, commissions, edition, onOpen, onC
                     )}
                   </TableHead>
                   <TableHead className="w-[4.5rem]"><span className="sr-only">Photo</span></TableHead>
-                  <EnTeteColonne label="Nom et prénoms" colonne="nom" tri={tri} onTri={trierPar} filtre={filtresColonnes.sexe} />
-                  <EnTeteColonne label="Commission" colonne="commission" tri={tri} onTri={trierPar} filtre={filtresColonnes.commission}
+                  <EnTeteColonne label="Nom et prénoms" colonne="nom" tri={tri} onTri={trierPar} />
+                  <EnTeteColonne label="Commission" colonne="commission" tri={tri} onTri={trierPar}
                     className="w-[10.5rem]" />
-                  <EnTeteColonne label="Qualité" colonne="qualite" tri={tri} onTri={trierPar} filtre={filtresColonnes.qualite}
+                  <EnTeteColonne label="Qualité" colonne="qualite" tri={tri} onTri={trierPar}
                     className="hidden w-36 2xl:table-cell" />
                   <TableHead className="hidden w-36 min-[1800px]:table-cell">Téléphone</TableHead>
-                  <EnTeteColonne label="Ancien / nouveau" colonne="type" tri={tri} onTri={trierPar} filtre={filtresColonnes.type}
+                  <EnTeteColonne label="Ancien / nouveau" colonne="type" tri={tri} onTri={trierPar}
                     className="hidden w-40 2xl:table-cell" />
-                  <EnTeteColonne label="Statut" colonne="statut" tri={tri} onTri={trierPar} filtre={filtresColonnes.statut}
+                  <EnTeteColonne label="Statut" colonne="statut" tri={tri} onTri={trierPar}
                     className="w-[8.5rem]" />
                   <TableHead className="w-[12.5rem]"><span className="sr-only">Actions</span></TableHead>
                 </TableRow>

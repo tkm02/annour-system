@@ -271,9 +271,8 @@ export default function BulletinGenerationPage() {
           <DataTable
             id={ID_TABLE}
             caption="Séminaristes à sélectionner pour les bulletins"
-            toolbar={
+            filterBar={
               <FilterBar
-                surface="carte"
                 tabs={
                   <StatusTabs label="État des bulletins" controls={ID_TABLE} value={onglet}
                     onChange={(o) => modifier({ onglet: o })}

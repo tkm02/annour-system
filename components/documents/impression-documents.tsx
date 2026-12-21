@@ -187,9 +187,8 @@ export function ImpressionDocuments<D extends DonneesDocument>({
         <DataTable
           id={tableId}
           caption={`${titre} : sélection pour l'impression`}
-          toolbar={
+          filterBar={
             <FilterBar
-              surface="carte"
               search={recherche}
               onSearchChange={setRecherche}
               searchLabel={`Rechercher dans la liste : ${titre}`}

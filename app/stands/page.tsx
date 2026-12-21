@@ -48,7 +48,7 @@ import {
   LIBELLES_SEXE, libelleExposant, libelleOffre, NUMEROS_PAR_RESERVATION, ONGLETS_STAND, OFFRES_STAND, ongletStand,
   STATUTS_STAND, syntheseStands, type CodeOffre, type OngletStand, type Sexe,
 } from "@/lib/stands"
-import { matchesSearch } from "@/lib/table"
+import { countLabel, matchesSearch } from "@/lib/table"
 
 const TOUS = "tous"
 const PAR_PAGE = 20
@@ -217,9 +217,8 @@ export default function StandsPage() {
     ...(f.paiement !== TOUS ? [{ label: `Paiement : ${PAIEMENTS.find((p) => p.value === f.paiement)?.label.toLowerCase()}`, onRemove: () => modifier({ paiement: TOUS }) }] : []),
   ]
 
-  const toolbar = (
+  const barreFiltres = (
     <FilterBar
-      surface="carte"
       tabs={
         <StatusTabs
           label="Statut des réservations"
@@ -245,6 +244,7 @@ export default function StandsPage() {
       }
       activeFilters={filtresActifs}
       onReset={reinitialiser}
+      count={reservations.length > 0 ? countLabel(filtrees.length, reservations.length, "réservation", "réservations") : undefined}
     />
   )
 
@@ -275,7 +275,7 @@ export default function StandsPage() {
       <DataTable
         id="table-stands"
         caption="Réservations de stand"
-        toolbar={toolbar}
+        filterBar={barreFiltres}
         columns={colonnes}
         rows={filtrees}
         getRowKey={(r) => r.id}
@@ -296,7 +296,7 @@ export default function StandsPage() {
           <EmptyState icon={Store} title="Aucune réservation" message="Le formulaire du site n'a pas encore reçu de demande de stand." />
         )}
         renderCard={(r) => (
-          <div className="rounded-[18px] bg-tint p-4 text-sm">
+          <div className="rounded-[18px] bg-card p-4 text-sm shadow-soft">
             <div className="flex items-start justify-between gap-2">
               <button type="button" onClick={() => setOuverte(r.id)} className="min-w-0 text-left focus-visible:shadow-(--focus) focus-visible:outline-none">
                 <b className="block break-words font-semibold">{r.entreprise}</b>

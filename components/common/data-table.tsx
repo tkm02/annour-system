@@ -57,9 +57,11 @@ export interface DataTableProps<T> {
   /** Actions de la barre de sélection (collée en bas), affichée dès qu'une ligne est cochée */
   bulkActions?: (selectedKeys: string[]) => React.ReactNode
   /**
-   * Onglets et filtres posés dans la carte du tableau (guide des écrans métier, § 8.1) : la carte reste affichée
-   * pendant le chargement, en erreur et quand la liste est vide.
+   * Barre de filtres (FilterBar) posée sur le fond de page, au-dessus de la carte du tableau : même disposition sur
+   * toutes les listes. Elle reste affichée pendant le chargement, en erreur et quand la liste est vide.
    */
+  filterBar?: React.ReactNode
+  /** Titre ou synthèse posés dans la carte du tableau, qui reste affichée quand la liste est vide */
   toolbar?: React.ReactNode
   /** Pied de la carte (pagination côté serveur), affiché sous le tableau quand il y a des lignes */
   footer?: React.ReactNode
@@ -89,7 +91,7 @@ const alignClass = (align?: "left" | "right" | "center") =>
 
 export function DataTable<T>({
   columns, rows, getRowKey, caption, loading, error, onRetry, empty, renderCard,
-  pageSize, pageSizeOptions = [10, 25, 50, 100], initialSort, selection, bulkActions, toolbar, footer, id, noun,
+  pageSize, pageSizeOptions = [10, 25, 50, 100], initialSort, selection, bulkActions, filterBar, toolbar, footer, id, noun,
   sort: sortControle, onSortChange, page: pageControlee, onPageChange, className,
 }: DataTableProps<T>) {
   const [sortInterne, setSortInterne] = useState<{ id: string; direction: SortDirection } | null>(initialSort ?? null)
@@ -139,16 +141,18 @@ export function DataTable<T>({
     selection.onChange(next)
   }
 
-  // Sans barre d'outils : l'état seul (comportement historique). Avec : dans la carte, sous les onglets et filtres.
-  const carte = (contenu: React.ReactNode) =>
-    toolbar ? (
-      <section className={cn("rounded-[18px] bg-card p-3 shadow-soft sm:p-5", className)}>
-        {toolbar}
-        {contenu}
-      </section>
-    ) : (
-      <>{contenu}</>
-    )
+  // Sans `toolbar` : l'état seul. Avec : dans la carte, sous le titre. Les filtres restent toujours hors de la carte.
+  const carte = (contenu: React.ReactNode) => (
+    <>
+      {filterBar}
+      {toolbar ? (
+        <section className={cn("rounded-[18px] bg-card p-3 shadow-soft sm:p-5", className)}>
+          {toolbar}
+          {contenu}
+        </section>
+      ) : contenu}
+    </>
+  )
   if (error) return carte(<ErrorState message={error} onRetry={onRetry} />)
   if (loading) return carte(toolbar ? <ListSkeleton /> : <div className="rounded-[18px] bg-card shadow-soft px-4 py-1"><ListSkeleton /></div>)
   if (rows.length === 0) return carte(empty)

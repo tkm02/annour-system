@@ -1,12 +1,13 @@
 "use client"
 
 import { useCallback, useState } from "react"
-import { CalendarCheck, CalendarPlus, Download, Loader2, Lock, RefreshCw, Search, Unlock, UserCheck, UserX } from "lucide-react"
+import { CalendarCheck, CalendarPlus, Download, Loader2, Lock, RefreshCw, Unlock, UserCheck, UserX } from "lucide-react"
 import { toast } from "sonner"
 
 import ConfirmDialog from "@/components/common/confirm-dialog"
 import { DataTable, type Column } from "@/components/common/data-table"
 import Field from "@/components/common/field"
+import { FilterBar } from "@/components/common/filter-bar"
 import { PageHeader } from "@/components/common/page-header"
 import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, ErrorState, LoadingState, errorText } from "@/components/common/states"
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/auth-context"
+import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useRemoteData } from "@/hooks/use-remote-data"
 import { presencesApi } from "@/lib/api"
 import {
@@ -26,7 +28,7 @@ import {
 import { formatDate } from "@/lib/format"
 import { niveauSeminaire, NIVEAUX_SEMINAIRE } from "@/lib/niveaux"
 import { canWriteEvaluations } from "@/lib/roles"
-import { matchesSearch } from "@/lib/table"
+import { countLabel, matchesSearch } from "@/lib/table"
 
 const niveauxTexte = (niveaux: string[]) =>
   niveaux.length ? niveaux.map((n) => niveauSeminaire(n)?.libelle ?? n).join(", ") : "Tous les niveaux"
@@ -126,6 +128,8 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
   const [retrait, setRetrait] = useState<{ type: "present" | "justifie"; personne: PersonneSeance } | null>(null)
   const f = feuille.data
   const nomDe = (p: PersonneSeance) => `${p.nom} ${p.prenom}`
+  const correspond = (p: PersonneSeance) => matchesSearch(recherche, [p.nom, p.prenom, p.matricule])
+  const personnesFeuille = f ? [...f.liste_presents, ...f.liste_absents, ...f.liste_justifies] : []
 
   const action = async (fn: () => Promise<unknown>, message: string) => {
     setBusy(true)
@@ -154,7 +158,7 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
   }
 
   const liste = (toutes: PersonneSeance[], type: "present" | "justifie" | "absent") => {
-    const personnes = toutes.filter((p) => matchesSearch(recherche, [p.nom, p.prenom, p.matricule]))
+    const personnes = toutes.filter(correspond)
     if (personnes.length === 0) {
       return (
         <p className="py-6 text-center text-sm text-muted-foreground">
@@ -220,11 +224,15 @@ function FeuilleDialog({ seanceId, peutSaisir, onClose, onChanged }: {
                 {f.presents} présent(s) sur {f.attendus} • {f.justifies} justifié(s) • {f.liste_absents.length} absent(s)
               </span>
             </div>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} className="pl-9"
-                aria-label="Rechercher dans la feuille" placeholder="Nom, prénom ou matricule" />
-            </div>
+            <FilterBar
+              surface="carte"
+              search={recherche}
+              onSearchChange={setRecherche}
+              searchLabel="Rechercher dans la feuille"
+              searchPlaceholder="Nom, prénom ou matricule…"
+              onReset={() => setRecherche("")}
+              count={countLabel(personnesFeuille.filter(correspond).length, personnesFeuille.length, "personne", "personnes")}
+            />
             <Tabs defaultValue="presents">
               <TabsList className="w-full">
                 <TabsTrigger value="presents">Présents ({f.liste_presents.length})</TabsTrigger>
@@ -323,6 +331,10 @@ export default function PresencesPage() {
   const [creation, setCreation] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const actualiser = useCallback(() => setVersion((v) => v + 1), [])
+  const [recherche, setRecherche] = useState("")
+  const requete = useDebouncedValue(recherche)
+  const toutes = seances.data ?? []
+  const filtrees = toutes.filter((s) => matchesSearch(requete, [s.libelle]))
 
   const columns: Column<Seance>[] = [
     { id: "date", header: "Date", cell: (s) => `${formatDate(s.date)} • ${libelleCreneau(s.creneau)}`,
@@ -366,14 +378,27 @@ export default function PresencesPage() {
 
       <DataTable
         caption="Séances de l'édition"
+        filterBar={
+          <FilterBar
+            search={recherche}
+            onSearchChange={setRecherche}
+            searchLabel="Rechercher une séance"
+            searchPlaceholder="Intitulé de la séance…"
+            onReset={() => setRecherche("")}
+            count={seances.data ? countLabel(filtrees.length, toutes.length, "séance", "séances") : undefined}
+          />
+        }
         columns={columns}
-        rows={seances.data ?? []}
+        rows={filtrees}
         getRowKey={(s) => s.id}
         loading={seances.loading && !seances.data}
         error={seances.error ? errorText(seances.error, "Chargement impossible") : null}
         onRetry={actualiser}
         pageSize={25}
-        empty={<EmptyState icon={CalendarCheck} title="Aucune séance"
+        empty={toutes.length > 0 ? (
+          <EmptyState icon={CalendarCheck} title="Aucun résultat" message="Aucune séance ne correspond à cette recherche."
+            action={<Button variant="outline" onClick={() => setRecherche("")}>Effacer la recherche</Button>} />
+        ) : <EmptyState icon={CalendarCheck} title="Aucune séance"
           message={peutSaisir ? "Créez une séance ici ou sur la PWA, puis faites l'appel par scan."
             : "Les séances créées par la commission scientifique apparaîtront ici."} />}
         renderCard={(s) => (
