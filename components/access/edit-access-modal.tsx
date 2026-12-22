@@ -156,7 +156,7 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
                 <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
-                    <SelectItem key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</SelectItem>
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

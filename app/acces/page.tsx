@@ -172,7 +172,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const relance = aRelancer ? actionLien(aRelancer) : null
 
   const badgeRole = (u: User) => (
-    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role).toUpperCase()}</Badge>
+    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role)}</Badge>
   )
   const badgeStatut = (u: User) => {
     const statut = statutCompte(u)

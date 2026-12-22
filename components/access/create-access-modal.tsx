@@ -165,7 +165,7 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
                 <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ROLES_ATTRIBUABLES.map((role) => (
-                    <SelectItem key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</SelectItem>
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
