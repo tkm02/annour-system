@@ -4,6 +4,21 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sécurité — dette technique, lot 3 (2026-12-22)
+- Liens d'activation et de réinitialisation : le jeton est lu dans le fragment `#jeton=` (nouveaux liens de l'API) puis
+  dans `?jeton=` (liens déjà envoyés, jusqu'au 2027-02-01), et retiré de l'adresse dans les deux cas (F-40, B-50).
+  **Mise en production : ce back-office avant l'API du lot 3.**
+- Vercel Analytics retiré (composant, dépendance `@vercel/analytics`) : plus aucune mesure d'audience (F-41).
+- `Content-Security-Policy-Report-Only` ajoutée en production avec les images limitées à Cloudinary ; la CSP appliquée
+  ne change pas (F-39). Les écarts s'affichent dans la console du navigateur.
+- Compte désactivé pendant la session : reconnu par le code stable `compte_desactive` de l'API, ou par le texte
+  « Compte désactivé » des API antérieures (F-21).
+- Gestion des accès : onglet « Verrouillages » (identités bloquées sur les formulaires publics, consultation seule,
+  B-33) ; la bascule d'un compte jamais activé puis bloqué le remet « en attente d'activation » (B-55).
+- Badges et Certificats chargent les séminaristes sans leur santé (`sans_sante=true`) : plus de trace sans objet dans
+  le journal santé ni de page indisponible si ce journal l'est (B-57). Le cache de la liste complète des séminaristes
+  n'est plus lu ni rempli par une liste filtrée.
+
 ### Modifié — suppression d'un séminariste (2026-12-22, dette B-25)
 - La boîte de suppression demande un motif (Doublon, Erreur de saisie, Désistement, Autre), envoyé à l'API
   (`DELETE /admin/seminaristes/{matricule}?motif=…`). Le bouton « Supprimer » reste grisé tant que le motif n'est pas

@@ -4,7 +4,8 @@
 
 ## 1. Actuel
 - Application statique/client : pas de données persistées côté front (hors session en `localStorage`).
-- Mesure d'audience : `@vercel/analytics`. Aucun suivi d'erreurs navigateur (pas de Sentry côté front).
+- Aucune mesure d'audience (Vercel Analytics retiré le 2026-12-22, F-41) ; aucun suivi d'erreurs navigateur (pas de
+  Sentry côté front).
 - Disponibilité : dépend de Vercel et de l'API (`/health` surveillé par le backend).
 
 ## 2. Cible
