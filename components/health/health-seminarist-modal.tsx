@@ -12,6 +12,7 @@ import Field from "@/components/common/field"
 import AddConsultationModal from "@/components/health/add-consultation-modal"
 import ConsultationModal from "@/components/health/consultation-modal"
 import DossierSante, { BandeauVital, NON_RENSEIGNE, ParentAPrevenir } from "@/components/health/dossier-sante"
+import MedicamentsPatient from "@/components/health/medicaments-patient"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -273,6 +274,8 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
               ))}
             </dl>
           </section>
+
+          {!editingInfos && <MedicamentsPatient key={p.matricule} fiche={fiche} />}
 
           <section aria-labelledby="fiche-consultations" className="space-y-3 border-t border-border pt-4">
             <div>

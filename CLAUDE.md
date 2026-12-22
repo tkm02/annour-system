@@ -51,6 +51,7 @@ par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Base
 | Composants métier | `components/<domaine>/` (access, dashboard, finance, health, scientific, seminaristes, layout) |
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
+| Médicaments apportés (liste, détail, PDF du jour et de restitution) | `lib/traitements.ts`, `components/health/traitements-table.tsx`, `traitement-modal.tsx`, `medicaments-patient.tsx`, `app/sante/traitements/` |
 | Paiement Wave (compte, sessions, stands, ajout) | `lib/paiement-wave.ts`, `components/finance/wave-account.tsx`, `app/finance/wave/` |
 | Données de l'édition | `app/parametres-edition/` (écran super_admin), `lib/parametres-edition.ts` (chargement), `lib/edition.ts` (objet `EDITION`, valeurs de repli), `hooks/use-edition.ts` |
 | Thème, couleurs | `app/globals.css` (tokens) |

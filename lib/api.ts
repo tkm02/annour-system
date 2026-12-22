@@ -1886,6 +1886,8 @@ export interface FicheMedicale {
     antecedents_medicaux: string | null;
   };
   nombre_consultations: number;
+  /** Médicaments apportés ni arrêtés ni terminés (2026-12-21) */
+  medicaments_en_cours?: number;
 }
 
 export interface InformationsMedicalesUpdate {
@@ -1936,6 +1938,106 @@ export interface StatistiquesSante {
   patients_avec_allergies: number;
   patients_avec_antecedents: number;
   consultations_7_derniers_jours: { date: string; nombre: number }[];
+  /** Médicaments apportés (2026-12-21) ; prises manquées d'hier et d'aujourd'hui */
+  medicaments_en_cours?: number;
+  patients_sous_traitement?: number;
+  prises_manquees?: number;
+}
+
+// Médicaments apportés et suivi des prises (2026-12-21) : règles et libellés dans lib/traitements.ts
+export type MomentPrise = "matin" | "midi" | "soir" | "coucher";
+export type StatutPrise = "donnee" | "refusee" | "non_donnee";
+export type EtatPrise = StatutPrise | "a_venir" | "a_donner" | "manquee";
+export type StatutTraitement = "actif" | "arrete" | "termine";
+type TypePatient = "seminariste" | "co" | "formateur";
+
+export interface PriseMedicament {
+  id: string;
+  traitement_id: string;
+  jour: string;
+  moment: MomentPrise | null;
+  statut: StatutPrise;
+  motif: string | null;
+  observation: string | null;
+  administree_le: string;
+  saisie_differee: boolean;
+  par_nom: string;
+  annulee: boolean;
+  annulee_par: string | null;
+  annulee_le: string | null;
+  motif_annulation: string | null;
+  created_at: string;
+}
+
+export interface PatientTraitement {
+  type: TypePatient;
+  identifiant: string;
+  nom_prenoms: string | null;
+  sexe: string | null;
+  groupe: string;
+  allergies: string | null;
+}
+
+export interface TraitementApporte {
+  id: string;
+  patient: string;
+  type_patient: TypePatient;
+  nom: string;
+  forme: string;
+  dosage: string | null;
+  quantite_remise: string | null;
+  dose: string;
+  moments: MomentPrise[];
+  date_debut: string;
+  date_fin: string | null;
+  si_besoin: boolean;
+  condition: string | null;
+  intervalle_min_heures: number | null;
+  max_par_jour: number | null;
+  consignes: string | null;
+  ordonnance_presentee: boolean;
+  garde: "infirmerie" | "patient";
+  statut: StatutTraitement;
+  motif_arret: string | null;
+  arrete_par: string | null;
+  arrete_le: string | null;
+  restitue_le: string | null;
+  restitue_a: string | null;
+  quantite_restante: string | null;
+  restitue_par: string | null;
+  saisi_par: string;
+  modifie_par: string | null;
+  created_at: string;
+  posologie_modifiable: boolean;
+  aujourdhui: { moment: MomentPrise; heure: string; etat: EtatPrise; prise: PriseMedicament | null }[];
+  prises_du_jour: number;
+  derniere_prise_le: string | null;
+  prises_manquees: number;
+  prises: PriseMedicament[] | null;
+  /** Liste du back-office seulement */
+  patient_info?: PatientTraitement;
+}
+
+export interface LigneTournee {
+  patient: PatientTraitement;
+  traitement_id: string;
+  nom: string;
+  forme: string;
+  dosage: string | null;
+  dose: string;
+  consignes: string | null;
+  jour: string;
+  moment: MomentPrise;
+  heure: string;
+  etat: EtatPrise;
+  prise: PriseMedicament | null;
+}
+
+export interface Tournee {
+  jour: string;
+  moment: MomentPrise | null;
+  data: LigneTournee[];
+  compteurs: Record<EtatPrise, number>;
 }
 
 export const santeApi = {
@@ -1965,6 +2067,26 @@ export const santeApi = {
   /** Seule source autorisée pour le PDF de la fiche complète (export tracé côté serveur) */
   exportFiche: (matricule: string) =>
     apiRequest<{ fiche: FicheMedicale; consultations: Consultation[] }>(`/sante/patients/${encodeURIComponent(matricule)}/fiche-medicale/export`),
+  // Médicaments apportés (2026-12-21) : lecture pour sante et l'administration ; écriture : commission Santé seule
+  getTraitements: (filtres: { page?: number; limit?: number; search?: string; statut?: StatutTraitement; manquees?: boolean } = {}) =>
+    apiRequest<ApiResponse<TraitementApporte>>(`/sante/traitements${toQuery({
+      page: filtres.page ?? 1, limit: filtres.limit ?? 20, search: filtres.search, statut: filtres.statut,
+      manquees: filtres.manquees ? "true" : undefined })}`),
+  getPatientTraitements: (matricule: string, historique = false) =>
+    apiRequest<{ jour: string; data: TraitementApporte[] }>(
+      `/sante/patients/${encodeURIComponent(matricule)}/traitements${historique ? "?historique=true" : ""}`),
+  getTraitement: (id: string) => apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}`),
+  arreterTraitement: (id: string, motif: string) =>
+    apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}/arreter`, {
+      method: "POST", body: JSON.stringify({ motif }) }),
+  restituerTraitement: (id: string, data: { remis_a: string; quantite_restante?: string | null }) =>
+    apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}/restituer`, {
+      method: "POST", body: JSON.stringify(data) }),
+  annulerPrise: (id: string, motif: string) =>
+    apiRequest<PriseMedicament>(`/sante/prises/${encodeURIComponent(id)}/annuler`, {
+      method: "POST", body: JSON.stringify({ motif }) }),
+  /** Toutes les prises attendues d'un jour (fiche papier du jour) */
+  getTournee: (jour?: string) => apiRequest<Tournee>(`/sante/prises/tournee${toQuery({ jour })}`),
   /** Médecins sélectionnables par un admin : comptes actifs de rôle sante */
   getMedecins: () => usersApi.getUsers(1, 1000, { role: "sante", is_active: true }).then((r) => r.data),
 };

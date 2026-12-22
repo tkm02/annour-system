@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Activity, AlertTriangle, CalendarCheck, ClipboardList, HeartPulse, Users } from "lucide-react"
+import { Activity, AlertTriangle, CalendarCheck, ClipboardList, HeartPulse, Pill, Users } from "lucide-react"
 
 import { StatCard, StatGrid } from "@/components/common/stat-card"
 import type { StatistiquesSante } from "@/lib/api"
@@ -28,6 +28,12 @@ export default function HealthStats({ stats }: { stats: StatistiquesSante }) {
         action={voirListe("allergie", stats.patients_avec_allergies)} />
       <StatCard label="Antécédents médicaux" value={stats.patients_avec_antecedents} hint="séminaristes concernés" icon={HeartPulse} tone="warning"
         action={voirListe("antecedent_medical", stats.patients_avec_antecedents)} />
+      {stats.medicaments_en_cours !== undefined && (
+        <StatCard label="Médicaments en cours" value={stats.medicaments_en_cours}
+          hint={`${stats.patients_sous_traitement ?? 0} patients · ${stats.prises_manquees ?? 0} prises manquées (hier et aujourd'hui)`}
+          icon={Pill} tone={stats.prises_manquees ? "warning" : "info"}
+          action={{ label: "Voir la liste", onClick: () => router.push("/sante/traitements") }} />
+      )}
     </StatGrid>
   )
 }
