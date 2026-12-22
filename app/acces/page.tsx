@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import ComptesCOGenerator from "@/components/access/comptes-co-generator"
 import ConnexionsJournal from "@/components/access/connexions-journal"
 import SanteJournal from "@/components/access/sante-journal"
+import Verrouillages from "@/components/access/verrouillages"
 import ConfirmDialog from "@/components/common/confirm-dialog"
 import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
@@ -24,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/auth-context"
 import { comptesApi, usersApi, type User } from "@/lib/api"
 import {
-  LIBELLES_STATUT, actionLien, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
+  LIBELLES_STATUT, actionLien, apresBascule, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
 } from "@/lib/comptes"
 import { normalizeRole, roleLabel } from "@/lib/roles"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -85,9 +86,11 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const basculer = async (user: User) => {
     setEnBascule(user.id)
     try {
-      await usersApi.toggleUserStatus(user.id, !user.is_active)
-      setUsers((liste) => liste?.map((u) => (u.id === user.id ? { ...u, is_active: !user.is_active } : u)) ?? null)
-      toast.success(user.is_active ? `Compte ${user.username} désactivé` : `Compte ${user.username} réactivé`)
+      const apres = apresBascule(user, await usersApi.toggleUserStatus(user.id, !user.is_active))
+      setUsers((liste) => liste?.map((u) => (u.id === user.id ? apres : u)) ?? null)
+      toast.success(apres.en_attente_activation && !user.en_attente_activation
+        ? `Compte ${user.username} débloqué : en attente d'activation, renvoyez le lien si besoin`
+        : apres.is_active ? `Compte ${user.username} réactivé` : `Compte ${user.username} désactivé`)
       return true
     } catch (err) {
       toast.error(errorText(err, "Modification du statut impossible"))
@@ -309,11 +312,13 @@ export default function AccessManagementPage() {
           <TabsTrigger value="generation">Générer les comptes CO</TabsTrigger>
           <TabsTrigger value="journal">Journal des connexions</TabsTrigger>
           <TabsTrigger value="journal-sante">Accès aux données de santé</TabsTrigger>
+          <TabsTrigger value="verrouillages">Verrouillages</TabsTrigger>
         </TabsList>
         <TabsContent value="comptes"><ComptesListe rechargement={rechargement} /></TabsContent>
         <TabsContent value="generation"><ComptesCOGenerator onGenere={recharger} /></TabsContent>
         <TabsContent value="journal"><ConnexionsJournal /></TabsContent>
         <TabsContent value="journal-sante"><SanteJournal /></TabsContent>
+        <TabsContent value="verrouillages"><Verrouillages /></TabsContent>
       </Tabs>
 
       {creation && (

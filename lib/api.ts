@@ -282,6 +282,18 @@ export interface AccesSante {
   created_at: string;
 }
 
+/** Identité verrouillée sur un formulaire public (B-33) : ni identité ni adresse IP en clair. */
+export interface Verrouillage {
+  /** 12 premiers caractères de l'empreinte de l'identité */
+  empreinte: string;
+  formulaire: "recensement_co" | "reinscription";
+  tentatives: number;
+  adresses_ip: number;
+  premiere_tentative: string;
+  derniere_tentative: string;
+  fin_verrou: string;
+}
+
 // ✅ MEMBRE CO (Comité d'Organisation)
 export interface MembreCO {
   id: string;
@@ -319,8 +331,10 @@ export class ApiError extends Error {
   retryAfter: number | null;
   /** 500 : identifiant à transmettre au support */
   requestId: string | null;
+  /** Code d'erreur stable du serveur, à côté de `detail` (ex. "compte_desactive") */
+  code: string | null;
 
-  constructor(status: number, message: string, init: Partial<Pick<ApiError, "detail" | "fieldErrors" | "retryAfter" | "requestId">> = {}) {
+  constructor(status: number, message: string, init: Partial<Pick<ApiError, "detail" | "fieldErrors" | "retryAfter" | "requestId" | "code">> = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -328,6 +342,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfter = init.retryAfter ?? null;
     this.requestId = init.requestId ?? null;
+    this.code = init.code ?? null;
   }
 }
 
@@ -353,6 +368,7 @@ export function buildApiError(status: number, bodyText: string, retryAfterHeader
   }
   const detail = body && typeof body === "object" ? body.detail : undefined;
   const requestId = body && typeof body.request_id === "string" ? body.request_id : null;
+  const code = body && typeof body.code === "string" ? body.code : null;
 
   if (status === 429) {
     const seconds = Number.parseInt(retryAfterHeader ?? "", 10);
@@ -389,7 +405,7 @@ export function buildApiError(status: number, bodyText: string, retryAfterHeader
   const message = typeof detail === "string" && detail.trim()
     ? detail
     : structured || (DEFAULT_ERROR_MESSAGES[status] ?? `Erreur ${status}.`);
-  return new ApiError(status, message, { detail });
+  return new ApiError(status, message, { detail, code });
 }
 
 /** Valeur texte d'un champ d'un détail d'erreur objet ({code, message}) ; "" sinon. */
@@ -607,8 +623,13 @@ export const tableauDeBordApi = {
   evolution: () => apiRequest<EvolutionIndicateurs>("/tableau-de-bord/evolution"),
 };
 
-/** Message exact du Backend (`app/utils/auth.py`, 403) pour un compte désactivé : pas encore de code d'erreur stable. */
+/** Code stable du Backend pour un compte désactivé (F-21, lot 3 de la dette) ; le texte reste lu pour l'API actuelle. */
+export const ACCOUNT_DISABLED_CODE = "compte_desactive";
 export const ACCOUNT_DISABLED_DETAIL = "Compte désactivé";
+
+/** Vrai si l'erreur signale un compte désactivé (code stable, ou texte exact des API antérieures au code). */
+export const estCompteDesactive = (error: ApiError) =>
+  error.code === ACCOUNT_DISABLED_CODE || error.detail === ACCOUNT_DISABLED_DETAIL;
 
 /** Fermer la session locale et revenir à la connexion (rechargement complet : l'état React est réinitialisé). */
 function endSession() {
@@ -650,7 +671,7 @@ async function rawRequest(endpoint: string, options: RequestInit = {}, session =
     const errorText = await response.text().catch(() => "");
     const error = buildApiError(response.status, errorText, response.headers.get("Retry-After"));
     // F-21 : compte désactivé pendant la session → même traitement que 401 (un 403 « Accès refusé » garde la session)
-    if (response.status === 403 && token && error.detail === ACCOUNT_DISABLED_DETAIL) {
+    if (response.status === 403 && token && estCompteDesactive(error)) {
       endSession();
     }
     throw error;
@@ -881,10 +902,14 @@ export const registrationsApi = {
 export const scientificApi = {
   // 📊 SÉMINARISTES (CACHE 5min)
   // 📊 SÉMINARISTES (CACHE 5min)
+  /** Tous les séminaristes sans leur santé (B-57 : badges, certificats) : aucune trace sans objet dans le journal santé */
+  getSeminaristesSansSante: () => scientificApi.getSeminaristes(1, 10000, { sans_sante: "true" }),
+
   getSeminaristes: async (page = 1, limit = 100, filters?: any) => {
     // ✅ MODE "FETCH ALL" (Si limit > 100, on charge tout)
     if (limit > 100) {
-      if (cachedSeminaristes && cachedSeminaristes.limit >= 10000) {
+      // Cache réservé à la liste complète sans filtre : une liste filtrée (ex. sans santé) ne doit ni le lire ni le remplir
+      if (!filters && cachedSeminaristes && cachedSeminaristes.limit >= 10000) {
         return cachedSeminaristes;
       }
       
@@ -921,8 +946,10 @@ export const scientificApi = {
         data: allData,
       };
 
-      cachedSeminaristes = result;
-      setTimeout(() => { cachedSeminaristes = null; }, 5 * 60 * 1000);
+      if (!filters) {
+        cachedSeminaristes = result;
+        setTimeout(() => { cachedSeminaristes = null; }, 5 * 60 * 1000);
+      }
       return result;
     }
 
@@ -1112,7 +1139,7 @@ export const usersApi = {
   },
   
   toggleUserStatus: async (id: string, isActive: boolean) => {
-    return apiRequest<User>(`/admin/users/${encodeURIComponent(id)}`, {
+    return apiRequest<{ message: string; user_id: string; is_active: boolean }>(`/admin/users/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify({ is_active: isActive }),
     });
@@ -1153,6 +1180,8 @@ export const comptesApi = {
     apiRequestWithTotal<AccesSante>(
       `/admin/comptes/journal-sante${toQuery({ skip: (page - 1) * limit, limit, ...filters })}`
     ),
+  /** Identités verrouillées en ce moment sur les formulaires publics (super_admin, B-33) */
+  verrouillages: () => apiRequest<Verrouillage[]>("/admin/comptes/verrouillages"),
 };
 
 // ✅ FEEDBACK API

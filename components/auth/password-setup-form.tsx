@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AuthCard } from "@/components/auth/auth-shell"
 import { ApiError, comptesApi, etatLien, type EtatLien, type UsageLien, type VerificationLien } from "@/lib/api"
-import { MOT_DE_PASSE_MAX, jetonDepuisRecherche, reglesMotDePasse, reglesRespectees, sansJeton } from "@/lib/mot-de-passe"
+import { MOT_DE_PASSE_MAX, jetonDepuisLien, reglesMotDePasse, reglesRespectees, sansJeton } from "@/lib/mot-de-passe"
 
 const TEXTES: Record<UsageLien, { titre: string; description: string; bouton: string; succes: string }> = {
   activation: {
@@ -64,7 +64,7 @@ export default function PasswordSetupForm({ usage }: { usage: UsageLien }) {
   const textes = TEXTES[usage]
   // Le jeton est lu une seule fois à l'initialisation (composant client, pages sans rendu serveur des données)
   const [jeton] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : jetonDepuisRecherche(window.location.search))
+    typeof window === "undefined" ? null : jetonDepuisLien(window.location.hash, window.location.search))
   // Même état initial au rendu serveur et au premier rendu client (pas d'écart d'hydratation)
   const [etape, setEtape] = useState<Etape>({ nom: "verification" })
   const [password, setPassword] = useState("")

@@ -34,7 +34,7 @@ const NOTES = [
   "Sans QR code de vérification tant que la page publique n'existe pas",
 ]
 
-const chargerSeminaristes = async () => sansExpirees((await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[])
+const chargerSeminaristes = async () => sansExpirees((await scientificApi.getSeminaristesSansSante()).data as Seminariste[])
 const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
 const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))

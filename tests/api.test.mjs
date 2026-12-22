@@ -88,6 +88,17 @@ test("403 « Compte désactivé » avec token : session effacée et retour à la
   assert.equal(window.location.href, "/");
 });
 
+test("403 avec le code stable compte_desactive : session effacée, même si le texte change (F-21)", async () => {
+  store.set("authToken", "tok-fictif");
+  store.set("user", "{}");
+  nextStatus = 403;
+  nextBody = '{"detail":"Votre compte a été désactivé","code":"compte_desactive"}';
+  await assert.rejects(apiRequest("/scientific/notes"), { name: "ApiError", status: 403, code: "compte_desactive" });
+  assert.equal(store.has("authToken"), false);
+  assert.equal(store.has("user"), false);
+  assert.equal(window.location.href, "/");
+});
+
 test("403 « Accès refusé » (rôle insuffisant) : la session est conservée (F-21)", async () => {
   store.set("authToken", "tok-fictif");
   store.set("user", "{}");

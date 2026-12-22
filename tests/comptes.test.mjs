@@ -4,9 +4,9 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  contientInfoPersonnelle, jetonDepuisRecherche, reglesMotDePasse, reglesRespectees, sansJeton, sansJetonAnalytics,
+  contientInfoPersonnelle, jetonDepuisLien, reglesMotDePasse, reglesRespectees, sansJeton,
 } from "../lib/mot-de-passe.ts";
-import { libelleEvenement, tonEvenement } from "../lib/comptes.ts";
+import { libelleEvenement, libelleFormulaire, tonEvenement } from "../lib/comptes.ts";
 
 const store = new Map();
 globalThis.localStorage = {
@@ -65,16 +65,23 @@ test("informations personnelles : accents et morceaux courts ignorés", () => {
   assert.equal(contientInfoPersonnelle("Tamarin-Bleu-48", [null, undefined, ""]), false);
 });
 
-test("jeton : lu dans ?jeton=, refusé s'il est malformé, retiré des adresses", () => {
-  assert.equal(jetonDepuisRecherche(`?jeton=${JETON}`), JETON);
-  assert.equal(jetonDepuisRecherche("?jeton=court"), null);
-  assert.equal(jetonDepuisRecherche("?jeton=<script>alert(1)</script>xxxxxxxxxxxxxxx"), null);
-  assert.equal(jetonDepuisRecherche(""), null);
+test("jeton : lu dans #jeton= (B-50) puis ?jeton= (anciens liens), refusé s'il est malformé", () => {
+  assert.equal(jetonDepuisLien(`#jeton=${JETON}`, ""), JETON);
+  assert.equal(jetonDepuisLien("", `?jeton=${JETON}`), JETON);
+  assert.equal(jetonDepuisLien(`#jeton=${JETON}`, "?jeton=autre-jeton-fictif-0123456789"), JETON);   // fragment d'abord
+  assert.equal(jetonDepuisLien("#jeton=court", `?jeton=${JETON}`), JETON);
+  assert.equal(jetonDepuisLien("", "?jeton=court"), null);
+  assert.equal(jetonDepuisLien("#jeton=<script>alert(1)</script>xxxxxxxxxxxxxxx", ""), null);
+  assert.equal(jetonDepuisLien("#section", ""), null);
+  assert.equal(jetonDepuisLien("", ""), null);
+});
+
+test("jeton retiré des adresses, dans la requête comme dans le fragment", () => {
   assert.equal(sansJeton(`https://backoffice.annour.ci/activer?jeton=${JETON}`), "https://backoffice.annour.ci/activer");
+  assert.equal(sansJeton(`https://backoffice.annour.ci/activer#jeton=${JETON}`), "https://backoffice.annour.ci/activer");
   assert.equal(sansJeton(`/reinitialiser?jeton=${JETON}&x=1#h`), "/reinitialiser?x=1#h");
-  assert.equal(sansJeton("/dashboard?page=2"), "/dashboard?page=2");
-  assert.deepEqual(sansJetonAnalytics({ type: "pageview", url: `https://bo.test/activer?jeton=${JETON}` }),
-    { type: "pageview", url: "https://bo.test/activer" });
+  assert.equal(sansJeton(`/reinitialiser?x=1#jeton=${JETON}`), "/reinitialiser?x=1");
+  assert.equal(sansJeton("/dashboard?page=2#onglet"), "/dashboard?page=2#onglet");
 });
 
 // ---------------------------------------------------------------------------
@@ -160,4 +167,13 @@ test("parcours publics : jamais le jeton de session d'un compte déjà connecté
   responder = () => json({});
   await api.comptesApi.apercuComptesCO();
   assert.equal(calls.at(-1).headers.authorization, "Bearer tok-autre-compte");
+});
+
+test("verrouillages des formulaires publics (B-33) : route super_admin et libellés", async () => {
+  store.set("authToken", "tok-fictif");
+  await api.comptesApi.verrouillages();
+  assert.equal(path(calls.length - 1), "/admin/comptes/verrouillages");
+  assert.equal(libelleFormulaire("recensement_co"), "Recensement CO");
+  assert.equal(libelleFormulaire("reinscription"), "Réinscription");
+  assert.equal(libelleFormulaire("inconnu"), "inconnu");
 });

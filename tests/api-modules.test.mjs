@@ -109,6 +109,19 @@ test("déconnexion : le cache des séminaristes (santé comprise) est vidé (F-4
   assert.equal(calls.length, 2 * parChargement, "après déconnexion, rechargement depuis l'API");
 });
 
+test("liste sans santé (B-57) : paramètre envoyé, cache de la liste complète ni lu ni rempli", async (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => { api.scientificApi.invalidateCache(); mock.timers.reset(); });
+  responder = () => json({ data: [{ matricule: "ANNOUR26-T-001", allergie: null }], total: 1 });
+  await api.scientificApi.getSeminaristesSansSante();
+  assert.match(calls[0].url, /\/scientific\/seminaristes\?page=1&limit=100&sans_sante=true$/);
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, 2, "la liste complète ne reprend pas la liste sans santé");
+  assert.doesNotMatch(calls[1].url, /sans_sante/);
+  await api.scientificApi.getSeminaristesSansSante();
+  assert.equal(calls.length, 3, "la liste sans santé ne reprend pas le cache de la liste complète");
+});
+
 test("notes : toutes les pages au-delà de 1 000 éléments", async () => {
   let n = 0;
   responder = (url) => {

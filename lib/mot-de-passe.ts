@@ -38,26 +38,34 @@ export function reglesMotDePasse(
 
 export const reglesRespectees = (regles: RegleMotDePasse[]) => regles.every((r) => r.ok)
 
-/** Jeton du lien (`?jeton=…`) ; null s'il est absent ou manifestement invalide. */
-export function jetonDepuisRecherche(search: string): string | null {
-  const jeton = new URLSearchParams(search).get("jeton")?.trim() ?? ""
-  return /^[A-Za-z0-9_-]{20,200}$/.test(jeton) ? jeton : null
+const jetonValide = (jeton: string | null | undefined): string | null => {
+  const valeur = jeton?.trim() ?? ""
+  return /^[A-Za-z0-9_-]{20,200}$/.test(valeur) ? valeur : null
 }
 
-/** Adresse sans le paramètre `jeton` (barre d'adresse, historique, mesures d'audience). */
+const fragmentJeton = (hash: string): string | null => new URLSearchParams(hash.replace(/^#/, "")).get("jeton")
+
+/**
+ * Jeton du lien reçu par email ; null s'il est absent ou manifestement invalide. Les liens portent le jeton dans le
+ * fragment (`#jeton=…`, jamais envoyé au serveur : B-50 / F-40) ; l'ancien format `?jeton=…` reste lu pour les liens
+ * déjà envoyés. À retirer à partir du 2027-02-01 (30 jours après la mise en production).
+ */
+export function jetonDepuisLien(hash: string, search: string): string | null {
+  return jetonValide(fragmentJeton(hash)) ?? jetonValide(new URLSearchParams(search).get("jeton"))
+}
+
+/** Adresse sans le jeton, dans le fragment comme dans la requête (barre d'adresse, historique). */
 export function sansJeton(url: string): string {
   try {
     const parsed = new URL(url, "http://local.invalid")
-    if (!parsed.searchParams.has("jeton")) return url
+    const dansRequete = parsed.searchParams.has("jeton")
+    const dansFragment = fragmentJeton(parsed.hash) !== null
+    if (!dansRequete && !dansFragment) return url
     parsed.searchParams.delete("jeton")
+    if (dansFragment) parsed.hash = ""
     const relative = !/^[a-z]+:\/\//i.test(url)
     return relative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString()
   } catch {
     return url
   }
-}
-
-/** Vercel Analytics (`beforeSend`) : l'adresse transmise ne contient jamais le jeton d'un lien de compte. */
-export function sansJetonAnalytics<T extends { url: string }>(event: T): T {
-  return { ...event, url: sansJeton(event.url) }
 }
