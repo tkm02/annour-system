@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Inscriptions au paiement non vérifié (2026-12-22)
+- Séminaristes (administration) : bandeau « N inscriptions non vérifiées » et filtre de paiement « Non vérifiés (à
+  régulariser) » (`/seminaristes?paiement=non_verifies`, lien de la notification de consultation d'urgence).
+- Tableau de bord : la carte « Inscrits » indique « dont N non vérifiées » (administration).
+- Badges, certificats, bulletins et liste Santé : inscriptions vérifiées seulement (`inscription=verifiees`).
+  Nécessite l'API de la même date (spec Backend `docs/features/inscriptions-non-verifiees.md`).
+
 ### Qualité — dette technique, lot 7 (2026-12-22)
 - Gestion des accès : l'export CSV porte sur tous les comptes de la recherche en cours, et non plus la seule page
   affichée (F-22). Rôles en casse de phrase (F-48).

@@ -904,8 +904,10 @@ export const registrationsApi = {
 export const scientificApi = {
   // 📊 SÉMINARISTES (CACHE 5min)
   // 📊 SÉMINARISTES (CACHE 5min)
-  /** Tous les séminaristes sans leur santé (B-57 : badges, certificats) : aucune trace sans objet dans le journal santé */
-  getSeminaristesSansSante: () => scientificApi.getSeminaristes(1, 10000, { sans_sante: "true" }),
+  /** Tous les séminaristes sans leur santé (B-57 : badges, certificats) : aucune trace sans objet dans le journal santé.
+   *  Inscriptions au paiement vérifié seulement : ni badge ni certificat sinon (décision du 2026-12-22). */
+  getSeminaristesSansSante: () =>
+    scientificApi.getSeminaristes(1, 10000, { sans_sante: "true", inscription: "verifiees" }),
 
   getSeminaristes: async (page = 1, limit = 100, filters?: any) => {
     // ✅ MODE "FETCH ALL" (Si limit > 100, on charge tout)
