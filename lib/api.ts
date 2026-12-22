@@ -1,6 +1,7 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
 import { EDITION, type ParametresEdition } from "./edition";
+import type { MotifSuppression } from "./suppression";
 import type {
   Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
 } from "./evaluations";
@@ -960,8 +961,10 @@ export const scientificApi = {
     return reponse;
   },
 
-  deleteSeminariste: async (matricule: string) => {
-    return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}`, {
+  /** Motif obligatoire, journalisé par l'API ; 409 si le paiement est vérifié ou si des données sont liées (B-25). */
+  deleteSeminariste: async (matricule: string, motif: MotifSuppression) => {
+    const params = new URLSearchParams({ motif });
+    return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}?${params}`, {
       method: 'DELETE',
     });
   },

@@ -61,6 +61,7 @@ import PDFGenerator, { SeminaristData } from "@/lib/pdf-generator";
 import { REINSCRIPTION_FILTRES, matchesReinscriptionFilter } from "@/lib/reinscription";
 import { isAdministration } from "@/lib/roles";
 import { saisieModifiee } from "@/lib/saisie";
+import { MOTIFS_SUPPRESSION, type MotifSuppression } from "@/lib/suppression";
 import { corpsModification, santeFormulaire } from "@/lib/seminariste-sante";
 import {
   EMPTY_SEMINARISTE_FILTERS,
@@ -132,6 +133,7 @@ export default function SeminaristesTable({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [seminaristeToDelete, setSeminaristeToDelete] = useState<Seminariste | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [motifSuppression, setMotifSuppression] = useState<MotifSuppression | "">("");
 
   // Lien personnel de paiement : affiché seulement si la copie automatique est impossible, jamais stocké
   const [lienEnCours, setLienEnCours] = useState<string | null>(null);
@@ -200,15 +202,16 @@ export default function SeminaristesTable({
 
   const confirmDelete = (seminarist: Seminariste) => {
     setSeminaristeToDelete(seminarist);
+    setMotifSuppression("");
     setShowDeleteModal(true);
   };
 
   const handleDelete = async () => {
-    if (!seminaristeToDelete) return;
+    if (!seminaristeToDelete || !motifSuppression) return;
 
     try {
       setDeleting(true);
-      await scientificApi.deleteSeminariste(seminaristeToDelete.matricule);
+      await scientificApi.deleteSeminariste(seminaristeToDelete.matricule, motifSuppression);
       toast.success("Séminariste supprimé");
       scientificApi.invalidateCache();
       onRefresh();
@@ -733,7 +736,22 @@ export default function SeminaristesTable({
         title={`Supprimer ${seminaristeToDelete?.nom ?? ""} ${seminaristeToDelete?.prenom ?? ""} ?`}
         description={`Le séminariste ${seminaristeToDelete?.matricule ?? ""} sera supprimé de la liste.`}
         confirmLabel={deleting ? "Suppression…" : "Supprimer"}
-      />
+        confirmDisabled={!motifSuppression}
+      >
+        <Field id="motif-suppression" label="Motif">
+          {(champ) => (
+            <Select value={motifSuppression} onValueChange={(v) => setMotifSuppression(v as MotifSuppression)}
+              disabled={deleting}>
+              <SelectTrigger {...champ} className="w-full">
+                <SelectValue placeholder="Choisir le motif" />
+              </SelectTrigger>
+              <SelectContent>
+                {MOTIFS_SUPPRESSION.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+      </ConfirmDialog>
     </>
   );
 }
