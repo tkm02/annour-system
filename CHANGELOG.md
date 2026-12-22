@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — badges : photo à vérifier (2026-12-22, dette B-43 de l'API)
+- Page Badges : une photo envoyée par la famille depuis le formulaire public apparaît dans « À compléter » comme
+  « photo à vérifier » (champ `photo_a_verifier` de l'API). Une photo refusée se reprend à l'accueil avec la PWA.
+  Avec l'API actuelle (sans ce champ), rien ne change.
+
 ### Sécurité — dette technique, lot 3 (2026-12-22)
 - Liens d'activation et de réinitialisation : le jeton est lu dans le fragment `#jeton=` (nouveaux liens de l'API) puis
   dans `?jeton=` (liens déjà envoyés, jusqu'au 2027-02-01), et retiré de l'adresse dans les deux cas (F-40, B-50).
