@@ -1,205 +1,72 @@
-# Système de Gestion An-Nour
+# Back-office An-Nour
 
-Un système complet de gestion pour le séminaire intercommunal de formation islamique et managériale An-Nour.
+Application web des comités du Séminaire Intercommunal de Formation Islamique et Managériale An-Nour : séminaristes,
+documents imprimables, comité d'organisation, accueil, pédagogie, finances, santé et administration des comptes.
+Elle consomme l'API FastAPI du dépôt `ym-0-bm/An-Nour-Backend` ; le serveur reste seul juge des droits.
 
-## 🎯 Objectifs
+Ce fichier ne décrit que ce qui existe dans le code. Détail par écran (routes, API, tests, état) :
+`docs/FEATURES.md`. Fonctions annoncées autrefois mais absentes : backlog en fin de `docs/FEATURES.md`.
 
-- Faciliter la gestion du séminaire avant et après l'événement
-- Gagner du temps et optimiser les activités des comités
-- Centraliser toutes les informations des séminaristes et des activités
+## Fonctionnalités
 
-## 🎨 Design
+| Domaine | Écrans | Rôles (menu) |
+|---|---|---|
+| Pilotage | Tableau de bord | admin, scientifique |
+| Séminaristes | Liste, fiche, ajout, export Excel ; reçu d'inscription | admin, scientifique |
+| Documents | Badges, certificats et diplômes (PDF, QR codes), bulletins | admin ; bulletins : scientifique |
+| Comité d'organisation | Recensement CO (validation, export PDF) ; archives des membres 2025 | admin ; archives : super_admin |
+| Accueil | Visiteurs, réservations de stand, avis | admin |
+| Pédagogie | Indicateurs scientifiques, évaluations et attributions, présences par séance, formateurs | scientifique ; admin en lecture |
+| Finances | Vue d'ensemble, entrées, sorties, paiements, rapports PDF ; compte Wave | finances ; admin en lecture ; Wave : super_admin |
+| Santé | Vue d'ensemble, dossiers médicaux, consultations, médicaments apportés (PDF des fiches) | sante ; admin en lecture |
+| Administration | Gestion des accès (comptes, génération des comptes CO, journaux, verrouillages), paramètres de l'édition | super_admin |
+| Commun | Connexion, activation du compte, mot de passe oublié, notifications, thème clair / sombre | tous |
 
-- **Couleurs principales** : Vert #AACD06 et Bleu #004576
-- **Design responsive** compatible PC, tablette et mobile
-- **Interface moderne** avec navigation intuitive
+La matrice exacte route → rôles et les menus par rôle sont dans `lib/navigation.ts`. Une page interdite affiche
+« Accès refusé » : masquer un menu n'est pas une protection, l'API vérifie chaque droit.
 
-## 🚀 Fonctionnalités
+## Technologies
 
-### SuperAdmin
-- ✅ Création et suppression de comptes administrateurs
-- ✅ Génération des identifiants de connexion
-- ✅ Tableau de bord détaillé avec statistiques et état d'avancement
+Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind CSS 4 · composants shadcn/ui · Lucide ·
+jsPDF et QR codes générés dans le navigateur · tests `node --test` · Vercel. Couleurs et jetons : `docs/DESIGN_SYSTEM.md`
+(bleu #004576, vert #aacd06).
 
-### Comité Administration
-- ✅ Interface de connexion sécurisée
-- ✅ Communication avec tous les comités
-- ✅ Création de comptes mini-administrateurs
-- ✅ Partage des tâches par l'administrateur du comité
-- ✅ Inscription des membres du comité d'organisation
-- ✅ Enregistrement des séminaristes
-- ✅ Génération de badges (formateur, visiteur, séminariste, comité d'organisation)
-- ✅ Génération de diplômes (formateur, séminariste, comité d'organisation, remerciement)
-- ✅ Génération de billets de santé
-- ✅ Génération de PDF avec la liste des séminaristes
-- ✅ Interface de modification des informations des séminaristes
-- ✅ Génération de bulletins
+## Installation et démarrage
 
-### Comité Scientifique
-- ✅ Toutes les fonctionnalités des autres comités
-- ✅ Établissement du programme de formation
-- ✅ Planification des emplois du temps
-- ✅ Ajout des notes des séminaristes
-- ✅ Gestion des emplois du temps (modifiables)
-- ✅ Communication étroite avec le comité d'administration
-- ✅ Établissement du programme général du séminaire
-- ✅ Ajout des séminaristes dans une classe
-- ✅ Calcul automatique de la moyenne
-
-### Comité Santé
-- ✅ Fonctionnalités basiques des autres comités
-- ✅ Gestion des consultations médicales
-- ✅ Suivi des antécédents médicaux
-- ✅ Génération de fiches de consultation
-- ✅ Statistiques de santé
-
-### Comité Finance
-- ✅ Fonctionnalités basiques des autres comités
-- ✅ Vente de tickets
-- ✅ Paiement et suivi des paiements
-- ✅ Génération de tickets
-
-## 🛠️ Technologies
-
-- **Frontend** : React avec Next.js 15
-- **Styling** : Tailwind CSS v4
-- **UI Components** : shadcn/ui
-- **Icons** : Lucide React
-- **Backend** : Django Python (à implémenter)
-
-## 📱 Pages et Modules
-
-### Authentification
-- Page de connexion avec logo An-Nour
-- Gestion des sessions utilisateur
-
-### Dashboard
-- Statistiques générales
-- Données démographiques
-- Enregistrements récents
-- Navigation vers tous les modules
-
-### Gestion des Séminaristes
-- Liste complète avec recherche et filtres
-- Ajout de nouveaux séminaristes
-- Modification des informations
-- Suppression avec confirmation
-- Export des données
-
-### Module Scientifique
-- Gestion des notes par niveau
-- Génération de bulletins individuels
-- Calcul automatique des moyennes
-- Statistiques académiques
-
-### Module Santé
-- Gestion des consultations
-- Fiches médicales détaillées
-- Suivi des antécédents
-- Statistiques de santé
-
-### Gestion des Accès
-- Création d'utilisateurs par commission
-- Modification des permissions
-- Suppression sécurisée des accès
-
-## 🎨 Couleurs du Système
-
-\`\`\`css
-/* Couleurs principales An-Nour */
---primary: #AACD06;     /* Vert An-Nour */
---secondary: #004576;   /* Bleu An-Nour */
---background: #ffffff;  /* Blanc */
---foreground: #333333;  /* Gris foncé */
---muted: #f0f0f0;      /* Gris clair */
-\`\`\`
-
-## 📋 Structure du Projet
-
-\`\`\`
-├── app/
-│   ├── page.tsx                 # Page de connexion
-│   ├── dashboard/               # Tableau de bord
-│   ├── seminaristes/           # Gestion séminaristes
-│   ├── scientifique/           # Module scientifique
-│   ├── notes/                  # Gestion des notes
-│   ├── sante/                  # Module santé
-│   └── acces/                  # Gestion des accès
-├── components/
-│   ├── auth/                   # Composants d'authentification
-│   ├── dashboard/              # Composants du dashboard
-│   ├── layout/                 # Layout et navigation
-│   ├── seminaristes/           # Composants séminaristes
-│   ├── scientific/             # Composants scientifiques
-│   ├── health/                 # Composants santé
-│   ├── access/                 # Composants gestion accès
-│   └── ui/                     # Composants UI réutilisables
-\`\`\`
-
-## 🚀 Installation et Démarrage
-
-1. Cloner le projet
-2. Installer les dépendances : `npm ci`
-3. Copier `.env.example` en `.env.local` et renseigner `NEXT_PUBLIC_API_URL`
-4. Lancer le serveur de développement : `npm run dev`
-5. Ouvrir [http://localhost:3000](http://localhost:3000)
+1. `npm ci`
+2. Copier `.env.example` en `.env.local` et renseigner `NEXT_PUBLIC_API_URL` (jamais de secret dans une variable
+   `NEXT_PUBLIC_*`, elle est publique).
+3. `npm run dev`, puis [http://localhost:3000](http://localhost:3000).
 
 ### Vérifications (lancées aussi par la CI)
 
 | Commande | Rôle |
 |---|---|
-| `npm run typecheck` | Vérification des types TypeScript |
-| `npm run lint` | ESLint (configuration `eslint.config.mjs`) : bloquant sur les erreurs, avertissements = dette suivie |
-| `npm test` | Tests unitaires (`tests/*.test.mjs`, Node `--test`) |
-| `npm run build` | Build de production Next.js |
+| `npm run typecheck` | Types TypeScript |
+| `npm run lint` | ESLint : bloquant sur les erreurs, avertissements suivis comme dette (F-09) |
+| `npm test` | Tests unitaires (`tests/*.test.mjs`) |
+| `npm run test:coverage` | Couverture de `lib/` avec planchers bloquants |
+| `npm run build` | Build de production |
 
-### Pages par rôle
-
-L'accès aux pages est décrit dans `lib/navigation.ts` (matrice route → rôles, menus par rôle, page d'accueil
-après connexion). Une page interdite affiche « Accès refusé » ; le serveur reste seul juge des droits.
-
-| Rôle | Pages |
-|---|---|
-| `admin` | Tableau de bord, Séminaristes (+ export Excel), Badges, Certificats, Recensement CO, Visiteurs, Avis, Gérer les accès, Finances, Paiements, Santé |
-| `scientifique` | Tableau de bord, Séminaristes, Scientifique, Attributions, Notes, Bulletins, Formateurs |
-| `finances` | `/finance` (tableau de bord), Entrées, Sorties, Paiements, Rapports |
-| `sante` | `/sante` (tableau de bord), Séminaristes (fiche médicale), Consultations |
-
-La page publique `/inscription` (sans connexion) crée l'inscription puis envoie le reçu Wave. Son ouverture est
-contrôlée par le backend (variable `REGISTRATIONS_OPEN`, route `GET /registrations/status`).
-
-### Nouvelle édition du séminaire
+## Nouvelle édition du séminaire
 
 Le nom officiel, les dates, le lieu, le thème, le signataire et les téléphones se modifient sur la page « Paramètres de
 l'édition » (super_admin), sans redéploiement. `lib/edition.ts` garde l'année, la clé des bulletins et les valeurs de
 repli : **à mettre à jour avant chaque édition** ; `anneeScolaire` doit rester identique pendant toute l'édition
 (clé des rangs des bulletins côté serveur).
 
-## 📝 Notes de Développement
+## Structure
 
-- Interface entièrement responsive
-- Navigation intuitive avec sidebar
-- Modals pour toutes les actions importantes
-- Système de couleurs cohérent
-- Composants réutilisables
-- Code TypeScript strict
+```
+app/          écrans (une route par dossier : seminaristes, badges, finance, sante, acces…)
+components/   composants par domaine (access, documents, finance, health…) et primitives ui/
+lib/          appels API (api.ts), règles métier testées, génération des documents (documents/)
+tests/        tests unitaires node --test
+docs/         architecture, conventions, fonctionnalités, sécurité, tests, déploiement, dette technique
+```
 
-## 🔮 Prochaines Étapes
-
-- Tests de composants et parcours navigateur de bout en bout
-- Réduction des avertissements ESLint (règles React Compiler sur les pages historiques)
-- Token en cookie `httpOnly` + refresh token (décision d'architecture reportée)
-- Système de notifications
-
----
-
-**An Nour, pour une spiritualité étincelante.**
-
-## 📚 Documentation et contribution
+## Documentation et contribution
 
 - Règles de travail (humains et IA) : `CLAUDE.md`, `CONTRIBUTING.md` ; historique : `CHANGELOG.md`.
-- Référence technique : `docs/` (architecture, conventions, fonctionnalités réellement présentes, sécurité, tests,
-  environnements, déploiement, design system, lignes directrices UX, dette technique).
-- Écart connu : les couleurs réellement utilisées diffèrent en partie de celles annoncées ci-dessus, et certaines
-  fonctionnalités listées ne sont pas encore implémentées — voir `docs/DESIGN_SYSTEM.md` et `docs/FEATURES.md`.
+- Référence technique : `docs/` ; dette technique : `docs/TECH_DEBT.md`.
 - Vue d'ensemble des 4 applications An-Nour : dépôt Backend, `docs/SYSTEME_GLOBAL.md`.
