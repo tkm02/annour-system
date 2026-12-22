@@ -4,6 +4,10 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Tests — dette technique, lot 5 (2026-12-22)
+- Script `npm run test:coverage` : couverture de `lib/` avec planchers bloquants dans le CI (lignes 90 %, branches
+  85 %, fonctions 65 % ; mesure 92,5 % des lignes). Tests de `titrePage` et `cn` (F-04).
+
 ### Modifié — badges : photo à vérifier (2026-12-22, dette B-43 de l'API)
 - Page Badges : une photo envoyée par la famille depuis le formulaire public apparaît dans « À compléter » comme
   « photo à vérifier » (champ `photo_a_verifier` de l'API). Une photo refusée se reprend à l'accueil avec la PWA.
