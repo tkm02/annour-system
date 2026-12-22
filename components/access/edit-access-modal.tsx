@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usersApi, type CreateUserPayload } from "@/lib/api"
 import { MOT_DE_PASSE_MIN } from "@/lib/mot-de-passe"
+import { ORDRE_CHAMPS_COMPTE, erreursCompte, premierChampEnErreur, type ChampCompte, type ErreursChamps } from "@/lib/validation-comptes"
 import { ROLES_ATTRIBUABLES, ROLE_LABELS, normalizeRole } from "@/lib/roles"
 
 interface EditAccessModalProps {
@@ -37,14 +38,20 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // F-47 : erreurs par champ (noValidate), le message global reste pour les refus de l'API
+  const [erreurs, setErreurs] = useState<ErreursChamps<ChampCompte>>({})
   const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     // Politique commune (TAF lot 3) ; les autres règles sont vérifiées par l'API
-    if (formData.password && formData.password.length < MOT_DE_PASSE_MIN) {
-      setError(`Le mot de passe doit contenir au moins ${MOT_DE_PASSE_MIN} caractères`)
+    const trouvees = erreursCompte(formData, { motDePasseObligatoire: false, motDePasseMin: MOT_DE_PASSE_MIN })
+    setErreurs(trouvees)
+    const premier = premierChampEnErreur(trouvees, ORDRE_CHAMPS_COMPTE)
+    if (premier) {
+      setError(null)
+      document.getElementById(`acces-modif-${premier}`)?.focus()
       return
     }
 
@@ -80,6 +87,10 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
   }
 
   const verrouille = loading || success
+  const modifier = (champ: ChampCompte, valeur: string) => {
+    setFormData({ ...formData, [champ]: valeur })
+    if (erreurs[champ]) setErreurs({ ...erreurs, [champ]: undefined })
+  }
   // Un super_admin garde son rôle ; ce rôle n'est jamais proposé pour un autre compte
   const roles = formData.role === "super_admin" ? (["super_admin"] as const) : ROLES_ATTRIBUABLES
 
@@ -100,40 +111,40 @@ export default function EditAccessModal({ user, onClose, onSuccess }: EditAccess
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Field id="acces-modif-email" label="Email">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <Field id="acces-modif-email" label="Email" error={erreurs.email}>
             {(p) => (
               <Input {...p} type="email" autoComplete="off" required value={formData.email} disabled={verrouille}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+                onChange={(e) => modifier("email", e.target.value)} />
             )}
           </Field>
 
-          <Field id="acces-modif-username" label="Nom d'utilisateur">
+          <Field id="acces-modif-username" label="Nom d'utilisateur" error={erreurs.username}>
             {(p) => (
               <Input {...p} autoComplete="off" required value={formData.username} disabled={verrouille}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+                onChange={(e) => modifier("username", e.target.value)} />
             )}
           </Field>
 
-          <Field id="acces-modif-password" label="Nouveau mot de passe (optionnel)">
+          <Field id="acces-modif-password" label="Nouveau mot de passe (optionnel)" error={erreurs.password}>
             {(p) => (
               <Input {...p} placeholder="Laisser vide pour ne pas changer" type="password" autoComplete="new-password"
                 value={formData.password} disabled={verrouille}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+                onChange={(e) => modifier("password", e.target.value)} />
             )}
           </Field>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id="acces-modif-nom" label="Nom">
+            <Field id="acces-modif-nom" label="Nom" error={erreurs.nom}>
               {(p) => (
                 <Input {...p} required value={formData.nom} disabled={verrouille}
-                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })} />
+                  onChange={(e) => modifier("nom", e.target.value)} />
               )}
             </Field>
-            <Field id="acces-modif-prenom" label="Prénom">
+            <Field id="acces-modif-prenom" label="Prénom" error={erreurs.prenom}>
               {(p) => (
                 <Input {...p} required value={formData.prenom} disabled={verrouille}
-                  onChange={(e) => setFormData({ ...formData, prenom: e.target.value })} />
+                  onChange={(e) => modifier("prenom", e.target.value)} />
               )}
             </Field>
           </div>

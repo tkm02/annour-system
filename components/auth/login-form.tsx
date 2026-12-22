@@ -12,6 +12,9 @@ import { useAuth } from "@/contexts/auth-context"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { homeFor } from "@/lib/navigation"
+import { erreursConnexion, premierChampEnErreur, type ErreursChamps } from "@/lib/validation-comptes"
+
+const ID_CHAMP = { identifiant: "email", motDePasse: "password" } as const
 
 export default function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
@@ -20,6 +23,8 @@ export default function LoginForm() {
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // F-47 : champ vide signalé sous le champ (noValidate) ; l'encadré global reste pour les refus de l'API
+  const [erreurs, setErreurs] = useState<ErreursChamps<"identifiant" | "motDePasse">>({})
 
   const { login, user, isAuthenticated } = useAuth()
   const router = useRouter()
@@ -31,15 +36,16 @@ export default function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setIsLoading(true)
     setError(null)
 
-    // Validation
-    if (!email || !password) {
-      setError("Veuillez remplir tous les champs")
-      setIsLoading(false)
+    const trouvees = erreursConnexion({ identifiant: email, motDePasse: password })
+    setErreurs(trouvees)
+    const premier = premierChampEnErreur(trouvees, ["identifiant", "motDePasse"] as const)
+    if (premier) {
+      document.getElementById(ID_CHAMP[premier])?.focus()
       return
     }
+    setIsLoading(true)
 
     try {
       const success = await login(email.trim(), password)
@@ -50,11 +56,11 @@ export default function LoginForm() {
         // Message affiché une seule fois, dans l'encadré role="alert" (plus de toast en double)
         setError("Identifiant ou mot de passe incorrect")
       }
-    } catch (error: any) {
-      
-      // ✅ Parser l'erreur API pour afficher un message clair
+    } catch (err: unknown) {
+      // Erreur de l'API (ApiError : status et message) ou erreur réseau
+      const error = (err ?? {}) as { status?: number; message?: string }
       let errorMessage = "Erreur lors de la connexion"
-      
+
       // 429 (trop de tentatives) et 500 : le message d'ApiError contient déjà le délai ou la référence
       // 401 : même message pour un identifiant inconnu, un mot de passe faux ou un compte pas encore activé (API)
       if (error?.status === 422 || error?.status === 401) {
@@ -64,18 +70,21 @@ export default function LoginForm() {
       } else if (error.message) {
         errorMessage = error.message
       }
-      
+
       setError(errorMessage)
     } finally {
       setIsLoading(false)
     }
   }
 
-  const erreurId = error ? "connexion-erreur" : undefined
+  // Chaque champ décrit par son erreur propre, puis par l'encadré global s'il est affiché
+  const decrit = (champ: "identifiant" | "motDePasse") =>
+    [erreurs[champ] ? `${ID_CHAMP[champ]}-erreur` : null, error ? "connexion-erreur" : null].filter(Boolean).join(" ")
+      || undefined
 
   return (
     <AuthCard title="Connexion" description="Connectez-vous à votre compte pour accéder au système">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {/* Message d'erreur (annoncé par les lecteurs d'écran, relié aux deux champs) */}
         {error && (
           <div id="connexion-erreur" role="alert"
@@ -100,15 +109,19 @@ export default function LoginForm() {
               onChange={(e) => {
                 setEmail(e.target.value)
                 setError(null)
+                setErreurs((avant) => ({ ...avant, identifiant: undefined }))
               }}
               className="pl-10 h-12"
               required
               disabled={isLoading}
               autoComplete="username"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={erreurId}
+              aria-invalid={error || erreurs.identifiant ? true : undefined}
+              aria-describedby={decrit("identifiant")}
             />
           </div>
+          {erreurs.identifiant && (
+            <p id="email-erreur" className="text-xs font-medium text-destructive-strong">{erreurs.identifiant}</p>
+          )}
         </div>
 
         {/* Mot de passe */}
@@ -131,13 +144,14 @@ export default function LoginForm() {
               onChange={(e) => {
                 setPassword(e.target.value)
                 setError(null)
+                setErreurs((avant) => ({ ...avant, motDePasse: undefined }))
               }}
               className="pl-10 pr-12 h-12"
               required
               disabled={isLoading}
               autoComplete="current-password"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={erreurId}
+              aria-invalid={error || erreurs.motDePasse ? true : undefined}
+              aria-describedby={decrit("motDePasse")}
             />
             <button
               type="button"
@@ -151,6 +165,9 @@ export default function LoginForm() {
               {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
+          {erreurs.motDePasse && (
+            <p id="password-erreur" className="text-xs font-medium text-destructive-strong">{erreurs.motDePasse}</p>
+          )}
         </div>
 
         {/* Bouton de connexion */}
