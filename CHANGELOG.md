@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — filtres des listes (2026-12-21)
+- Même disposition que Formateurs partout : barre de recherche et filtres au-dessus de la carte du tableau, compteur et
+  « Tout effacer » dessous. Concerne Entrées, Sorties, Compte Wave, Stands, Bulletins, Badges, Diplômes.
+- Recensement CO : filtres passés des en-têtes de colonne à la barre commune (mêmes filtres, tri par en-tête conservé).
+- Présences : recherche ajoutée à la liste des séances, barre commune dans la feuille de présence.
+- Paiements, Rapports, Santé : puces des filtres actifs et « Tout effacer ».
+
 ### Retiré — anciens modèles de badges et de certificats (2026-12-20)
 - Pages `/badges/anciens` et `/certificats/anciens` supprimées, avec leurs boutons « Anciens modèles » et le fond
   `public/cert-bg-donateur.png`. Ne sont plus disponibles : badges personnalisés ou saisis à la main, badges des

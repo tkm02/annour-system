@@ -90,10 +90,8 @@ export default function RecensementCOPage() {
             </TabsList>
             {/* forceMount : filtres, recherche et page conservés en changeant d'onglet */}
             <TabsContent value="fiches" forceMount className="data-[state=inactive]:hidden">
-              <Card><CardContent>
-                <CoFichesTab version={version} commissions={commissionsFiltre} edition={edition} onOpen={setOpenId}
-                  onChanged={refresh} onShowCas={() => showCas()} />
-              </CardContent></Card>
+              <CoFichesTab version={version} commissions={commissionsFiltre} edition={edition} onOpen={setOpenId}
+                onChanged={refresh} onShowCas={() => showCas()} />
             </TabsContent>
             <TabsContent value="cas" forceMount className="data-[state=inactive]:hidden">
               <CoCasTab version={version} highlightFicheId={highlightFicheId} onChanged={refresh} />

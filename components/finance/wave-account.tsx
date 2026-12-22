@@ -627,9 +627,8 @@ function Sessions({ peutRembourser, onChange, version }: { peutRembourser: boole
       <h2 id="sessions-titre" className="text-lg font-bold text-heading">Sessions de paiement</h2>
       <DataTable
         caption="Sessions de paiement Wave"
-        toolbar={
+        filterBar={
           <FilterBar
-            surface="carte"
             search={recherche}
             onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
             searchLabel="Référence exacte (matricule ou référence de stand)"

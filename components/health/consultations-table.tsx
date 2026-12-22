@@ -78,6 +78,7 @@ export default function ConsultationsTable() {
           onSearchChange={(v) => { setSearch(v); setPage(1) }}
           searchLabel="Rechercher un patient"
           searchPlaceholder="Patient : nom, prénom ou matricule"
+          onReset={() => { setSearch(""); setPage(1) }}
           count={!loading && !error ? countLabel(total, total, "consultation", "consultations") : undefined}
         />
       </div>

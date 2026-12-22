@@ -107,6 +107,11 @@ export default function HealthSeminaristesTable({ santeInitiale }: { santeInitia
               </Select>
             </>
           }
+          activeFilters={[
+            ...(sexe !== "tous" ? [{ label: `Sexe : ${sexe === "F" ? "Féminin" : "Masculin"}`, onRemove: () => { setSexe("tous"); setPage(1) } }] : []),
+            ...(sante !== "tous" ? [{ label: FILTRES_SANTE.find((f) => f.valeur === sante)?.libelle ?? sante, onRemove: () => { setSante("tous"); setPage(1) } }] : []),
+          ]}
+          onReset={() => { setSearch(""); setSexe("tous"); setSante("tous"); setPage(1) }}
           count={!loading && !error ? countLabel(total, total, "séminariste", "séminaristes") : undefined}
         />
       </div>

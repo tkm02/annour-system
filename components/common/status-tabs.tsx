@@ -40,7 +40,7 @@ export function StatusTabs({ tabs, value, onChange, label, controls, className }
     <div
       role="tablist"
       aria-label={label}
-      className={cn("flex w-max max-w-full gap-1 overflow-x-auto rounded-[14px] bg-tint p-1", className)}
+      className={cn("flex w-max max-w-full gap-1 overflow-x-auto rounded-[14px] bg-card p-1 shadow-soft", className)}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") { e.preventDefault(); aller(index + 1) }
         else if (e.key === "ArrowLeft") { e.preventDefault(); aller(index - 1) }
@@ -62,14 +62,14 @@ export function StatusTabs({ tabs, value, onChange, label, controls, className }
             onClick={() => onChange(t.value)}
             className={cn(
               "flex h-[34px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:shadow-(--focus) focus-visible:outline-none",
-              actif && "bg-card text-foreground shadow-soft dark:bg-accent"
+              actif && "bg-accent text-accent-foreground hover:text-accent-foreground"
             )}
           >
             {t.label}
             <span
               className={cn(
                 "inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-tint-2 px-1.5 text-[11.5px] tabular-nums",
-                actif && "bg-accent text-accent-foreground dark:bg-primary dark:text-primary-foreground"
+                actif && "bg-primary text-primary-foreground"
               )}
             >
               {formatNombre(t.count)}

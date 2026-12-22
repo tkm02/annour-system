@@ -125,7 +125,9 @@ Source : `docs/Guide implementation ecrans metier An-Nour.md` du dossier de trav
 - **Champs** : remplis (`bg-tint`, sans contour, 40 px pour rester alignés sur les boutons ; le guide en demande 44),
   blanc avec anneau de focus, fond rouge pâle et filet intérieur en erreur. `Field` : `optional`, `usedOn`, `span`,
   aide et erreur reliées ; `FormGrid` (2 colonnes dès 640 px). `Segmented`, `PeriodeField`, `DateMaintenant`.
-- **Listes** : `DataTable` avec `toolbar` (onglets `StatusTabs` et `FilterBar surface="carte"` dans la carte),
+- **Listes** : `DataTable` avec `filterBar` (`FilterBar` et onglets `StatusTabs` posés sur le fond de page, **au-dessus**
+  de la carte du tableau, comme sur Formateurs ; décision du 2026-12-21, remplace la barre dans la carte), `toolbar`
+  (titre ou synthèse dans la carte), `FilterBar surface="carte"` seulement dans une fenêtre,
   `footer` (pagination serveur), tri et page contrôlés ; `FilterSelect` (pilule bleue quand le filtre est actif) ;
   `useFiltresUrl` (`hooks/`) garde onglet, filtres, tri et page dans l'adresse, jamais la recherche. Cellules : `Cell2`,
   `RefCode`, `Tag`, `RowMenu` (actions destructives séparées). Barre de sélection collée en bas.

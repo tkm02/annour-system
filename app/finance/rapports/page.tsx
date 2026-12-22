@@ -236,6 +236,11 @@ export default function RapportsPage() {
               value={annee} onChange={(e) => { setAnnee(e.target.value.replace(/\D/g, "")); setPage(1) }} />
           </>
         }
+        activeFilters={[
+          ...(type !== "tous" ? [{ label: `Type : ${typeLabel(type)}`, onRemove: () => { setType("tous"); setPage(1) } }] : []),
+          ...(annee !== "" ? [{ label: `Année : ${annee}`, onRemove: () => { setAnnee(""); setPage(1) } }] : []),
+        ]}
+        onReset={() => { setType("tous"); setAnnee(""); setPage(1) }}
         count={!loading && !error ? countLabel(total, total, "rapport", "rapports") : undefined}
       />
 

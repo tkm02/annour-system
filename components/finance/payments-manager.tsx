@@ -36,6 +36,7 @@ import { isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status"
 import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
+const STATUT_DEFAUT = "a_traiter"
 const STATUT_OPTIONS = [
   { value: "a_traiter", label: "À traiter (en attente, rejetés, erreurs)" },
   { value: "en_attente", label: "En attente" },
@@ -257,7 +258,7 @@ function PaymentDetailDialog({ matricule, onClose, onChanged }: {
 export default function PaymentsManager() {
   const { user } = useAuth()
   const canDecide = canWriteFinance(user?.role)
-  const [statut, setStatut] = useState("a_traiter")
+  const [statut, setStatut] = useState(STATUT_DEFAUT)
   const [search, setSearch] = useState("")
   // Filtres appliqués tout de suite (guide § 5) : recherche 300 ms après la dernière frappe, sans bouton « Rechercher »
   const appliedSearch = useDebouncedValue(search.trim(), 300)
@@ -348,6 +349,10 @@ export default function PaymentsManager() {
               </SelectContent>
             </Select>
           }
+          activeFilters={statut !== STATUT_DEFAUT
+            ? [{ label: `Statut : ${STATUT_OPTIONS.find((o) => o.value === statut)?.label ?? statut}`, onRemove: () => { setStatut(STATUT_DEFAUT); setPage(1) } }]
+            : []}
+          onReset={() => { setSearch(""); setStatut(STATUT_DEFAUT); setPage(1) }}
           count={!loading && !error ? countLabel(total, total, "inscription", "inscriptions") : undefined}
         />
       </div>
