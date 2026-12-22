@@ -18,6 +18,8 @@ export const PAYMENT_STATUS: Record<string, PaymentStatusInfo> = {
   expiree: { label: "Expirée", tone: "neutral" },
   // Valeur renvoyée par GET /registrations/{m}/paiement pour les inscriptions historiques
   verifie_historique: { label: "Vérifié (historique)", tone: "success" },
+  // Filtre de la liste des séminaristes : tous les statuts sauf vérifié (PAIEMENTS_NON_VERIFIES de lib/seminaristes.ts)
+  non_verifies: { label: "Non vérifiés (à régulariser)", tone: "warning" },
 }
 
 export const PAYMENT_STATUS_FILTERS = ["en_attente", "verifie", "rejete", "erreur", "completed", "rembourse", "expiree"] as const

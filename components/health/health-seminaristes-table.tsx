@@ -44,11 +44,13 @@ export default function HealthSeminaristesTable({ santeInitiale }: { santeInitia
     setLoading(true)
     setError(null)
     try {
-      const filters: Record<string, string> = {}
+      // Inscriptions vérifiées seulement, y compris pour l'administration : les autres n'ont pas de consultation, sauf
+      // urgence (PWA) (décision du 2026-12-22)
+      const filters: Record<string, string> = { inscription: "verifiees" }
       if (appliedSearch) filters.search = appliedSearch
       if (sexe !== "tous") filters.sexe = sexe
       if (sante !== "tous") filters.sante = sante
-      const res = await scientificApi.getSeminaristes(page, LIMIT, Object.keys(filters).length ? filters : undefined)
+      const res = await scientificApi.getSeminaristes(page, LIMIT, filters)
       setItems(res.data)
       setTotal(res.total)
     } catch (err) {

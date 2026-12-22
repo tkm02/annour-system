@@ -24,6 +24,7 @@ import ConfirmDialog from "@/components/common/confirm-dialog";
 import { DataTable, type Column } from "@/components/common/data-table";
 import Field from "@/components/common/field";
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar";
+import { Note } from "@/components/common/note";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, LoadingState, errorText } from "@/components/common/states";
 import PaymentStatusBadge from "@/components/finance/payment-status-badge";
@@ -65,7 +66,9 @@ import { MOTIFS_SUPPRESSION, type MotifSuppression } from "@/lib/suppression";
 import { corpsModification, santeFormulaire } from "@/lib/seminariste-sante";
 import {
   EMPTY_SEMINARISTE_FILTERS,
+  PAIEMENTS_NON_VERIFIES,
   TOUS,
+  inscriptionNonVerifiee,
   filterSeminaristes,
   filtresDepuisAdresse,
   hasActiveSeminaristeFilters,
@@ -116,6 +119,12 @@ export default function SeminaristesTable({
 
 
   const options = useMemo(() => seminaristeFilterOptions(seminaristes), [seminaristes]);
+  // Inscriptions non vérifiées (administration : seul rôle à recevoir le statut) : aucune activité tant que la
+  // commission Finances n'a pas vérifié le paiement (décision du 2026-12-22)
+  const nonVerifiees = useMemo(
+    () => (isAdmin ? seminaristes.filter((s) => inscriptionNonVerifiee(s.payment_status)).length : 0),
+    [isAdmin, seminaristes]
+  );
 
   // Métadonnées (niveaux, dortoirs, communes) du formulaire
   const [metadata, setMetadata] = useState<StaticMetadata | null>(null);
@@ -471,6 +480,21 @@ export default function SeminaristesTable({
         }
       />
 
+      {nonVerifiees > 0 && filters.paiement !== PAIEMENTS_NON_VERIFIES && (
+        <Note
+          tone="warn"
+          className="mb-4"
+          title={`${fmt(nonVerifiees)} ${nonVerifiees > 1 ? "inscriptions non vérifiées" : "inscription non vérifiée"}`}
+          action={
+            <Button variant="outline" size="sm" onClick={() => setFilter("paiement")(PAIEMENTS_NON_VERIFIES)}>
+              Afficher
+            </Button>
+          }
+        >
+          Ni test, ni présence, ni consultation, ni badge tant que la commission Finances n&apos;a pas vérifié le paiement.
+        </Note>
+      )}
+
       <FilterBar
         search={filters.search}
         onSearchChange={setFilter("search")}
@@ -502,6 +526,7 @@ export default function SeminaristesTable({
                 <SelectTrigger className={selectClass} aria-label="Filtrer par statut de paiement"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={TOUS}>Tous les paiements</SelectItem>
+                  <SelectItem value={PAIEMENTS_NON_VERIFIES}>{paymentStatusInfo(PAIEMENTS_NON_VERIFIES).label}</SelectItem>
                   {PAYMENT_STATUS_FILTERS.map((statut) => (
                     <SelectItem key={statut} value={statut}>{paymentStatusInfo(statut).label}</SelectItem>
                   ))}

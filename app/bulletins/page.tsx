@@ -117,7 +117,8 @@ export default function BulletinGenerationPage() {
       setLoading(true);
       setLoadError(null);
       const [liste, evaluations] = await Promise.all([
-        scientificApi.getSeminaristes(1, 10000),
+        // Inscriptions vérifiées seulement : pas de bulletin sinon (décision du 2026-12-22 ; l'API refuse aussi, 409)
+        scientificApi.getSeminaristes(1, 10000, { inscription: "verifiees" }),
         toutesLesEvaluations(evaluationsApi.list),
       ]);
       const parMatricule = new Map(evaluations.map((e) => [e.matricule, e]));

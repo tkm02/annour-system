@@ -114,7 +114,8 @@ test("liste sans santé (B-57) : paramètre envoyé, cache de la liste complète
   t.after(() => { api.scientificApi.invalidateCache(); mock.timers.reset(); });
   responder = () => json({ data: [{ matricule: "ANNOUR26-T-001", allergie: null }], total: 1 });
   await api.scientificApi.getSeminaristesSansSante();
-  assert.match(calls[0].url, /\/scientific\/seminaristes\?page=1&limit=100&sans_sante=true$/);
+  // Badges et certificats : inscriptions vérifiées seulement (décision du 2026-12-22)
+  assert.match(calls[0].url, /\/scientific\/seminaristes\?page=1&limit=100&sans_sante=true&inscription=verifiees$/);
   await api.scientificApi.getSeminaristes(1, 10000);
   assert.equal(calls.length, 2, "la liste complète ne reprend pas la liste sans santé");
   assert.doesNotMatch(calls[1].url, /sans_sante/);

@@ -14,7 +14,10 @@ export default function DashboardStats({ stats, evolution }: { stats: Stats; evo
   const n = (value: number) => formatNombre(value)
   return (
     <StatGrid label="Indicateurs clés">
-      <StatCard label="Inscrits" value={n(stats.total)} icon={Users} hint="Pépinière comprise" href="/seminaristes"
+      <StatCard label="Inscrits" value={n(stats.total)} icon={Users} href="/seminaristes"
+        hint={stats.nonVerifiees > 0
+          ? `Pépinière comprise · dont ${pluriel(stats.nonVerifiees, "non vérifiée", "non vérifiées")}`
+          : "Pépinière comprise"}
         evolution={ligneEvolution(evolution, "total")} />
       <StatCard
         label="Garçons"
