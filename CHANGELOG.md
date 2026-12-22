@@ -4,6 +4,13 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Modifié — suppression d'un séminariste (2026-12-22, dette B-25)
+- La boîte de suppression demande un motif (Doublon, Erreur de saisie, Désistement, Autre), envoyé à l'API
+  (`DELETE /admin/seminaristes/{matricule}?motif=…`). Le bouton « Supprimer » reste grisé tant que le motif n'est pas
+  choisi. Les refus de l'API (paiement vérifié, notes, présences…) s'affichent tels quels.
+- Mise en production : déployer ce back-office **avant** l'API du lot 2, qui rend le motif obligatoire (l'API
+  actuelle ignore le paramètre).
+
 ### Modifié — filtres des listes (2026-12-21)
 - Même disposition que Formateurs partout : barre de recherche et filtres au-dessus de la carte du tableau, compteur et
   « Tout effacer » dessous. Concerne Entrées, Sorties, Compte Wave, Stands, Bulletins, Badges, Diplômes.
