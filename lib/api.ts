@@ -50,6 +50,8 @@ export interface Seminariste {
   niveau: string | null;              // ✅ NIVEAU TEST
   dortoir: string;
   photo_url: string | null;
+  /** B-43 : photo envoyée par la famille (formulaire public), à vérifier avant l'impression du badge */
+  photo_a_verifier?: boolean;
   payment_status?: string;            // en_attente, verifie, rejete, erreur, completed, rembourse, expiree
   /** Payée après expiration dans un dortoir complet, ou expirée : n'occupe aucune place */
   sans_place?: boolean;

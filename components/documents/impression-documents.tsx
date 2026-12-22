@@ -57,6 +57,8 @@ const AUCUN = "__aucun__"
 
 const LIBELLES_MANQUES: Record<string, string> = {
   niveau: "niveau", dortoir: "dortoir", commission: "commission",
+  // B-43 : photo du formulaire public ; refusée, elle se reprend à l'accueil avec la PWA
+  photo: "photo à vérifier",
 }
 
 export function ImpressionDocuments<D extends DonneesDocument>({
