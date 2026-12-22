@@ -23,11 +23,17 @@
 | Après F-01 : `npm audit --omit=dev` | 0 vulnérabilité (`npm audit` complet : 7 modérées `minimatch` via `typescript-eslint`, outillage de dev, préexistantes) | — |
 | Couverture | **Non mesurée** | — |
 
+**Couverture de `lib/` (2026-12-22, `npm run test:coverage`)** : 366 tests, **92,5 %** des lignes, 89,4 % des
+branches, 70,9 % des fonctions. Seuls les modules chargés par les tests sont comptés : `lib/pdf-generator.ts`
+(jsPDF, images du navigateur) ne l'est pas. Modules sous 80 % des lignes : `documents/images.ts`,
+`parametres-edition.ts`, `documents/generer.ts`, `documents/polices.ts`, `format.ts` (fonctions qui demandent le
+navigateur ou `fetch`).
+
 ## 3. Stratégie et plan de rattrapage
 1. Toute logique nouvelle ou modifiée dans `lib/` : tests `node --test`.
 2. Bug corrigé : test de régression d'abord (`/fix`).
-3. Mesurer la couverture de `lib/` (`node --test --experimental-test-coverage`), puis « pas de baisse » et 80 % sur
-   le nouveau code.
+3. Couverture de `lib/` : planchers « pas de baisse » bloquants (`npm run test:coverage` : lignes 90 %, branches 85 %,
+   fonctions 65 %), à relever quand la mesure progresse ; 80 % visé sur le nouveau code.
 4. Tests de composants : à introduire seulement si nécessaire, après ADR (aucun outil présent aujourd'hui).
 5. **E2E** (ADR à rédiger, outil à choisir, ex. Playwright) sur 3 à 5 parcours critiques contre une API de test :
    connexion/expiration de session, ajout d'un séminariste, validation d'un paiement, saisie de notes → bulletin,
@@ -40,6 +46,6 @@
 | `npm run typecheck` | bloquant |
 | `npm run lint` | bloquant sur les erreurs (avertissements = dette F-09) |
 | `npm test` | bloquant |
-| Couverture de `lib/` (`--experimental-test-coverage`, modules chargés par les tests ; 87,9 % des lignes le 2026-11-19) | rapport |
+| Couverture de `lib/` (`npm run test:coverage`, modules chargés par les tests ; planchers lignes 90 %, branches 85 %, fonctions 65 % ; 92,5 % des lignes le 2026-12-22) | **bloquant** |
 | `npm run build` | bloquant (cf. F-01) |
 | gitleaks diff / historique · `npm audit --omit=dev` | bloquant / rapport · rapport |

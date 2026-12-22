@@ -52,10 +52,10 @@ jobs:
       - name: 🧪 Unit tests
         run: npm test
 
-      # Couverture mesurée d'abord (rapport) : modules de lib/ chargés par les tests (ADR 0002 du dépôt Backend)
-      - name: 📊 Coverage of lib/ (report only)
-        continue-on-error: true
-        run: node --experimental-strip-types --no-warnings --experimental-test-coverage --test-coverage-include='lib/**' --test "tests/**/*.test.mjs"
+      # Couverture de lib/ (modules chargés par les tests) : planchers « pas de baisse » (F-04, mesure du 2026-12-22 :
+      # 92,6 % des lignes, 89,4 % des branches, 71 % des fonctions), cf. docs/TESTING.md
+      - name: 📊 Coverage of lib/ (floors)
+        run: npm run test:coverage
 
       - name: 🔨 Build
         run: npm run build

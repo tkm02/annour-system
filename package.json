@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.mjs\"",
+    "test:coverage": "node --experimental-strip-types --no-warnings --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=65 --test \"tests/**/*.test.mjs\"",
     "prepare": "node .husky/install.mjs"
   },
   "dependencies": {
