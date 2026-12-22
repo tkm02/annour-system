@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  LIBELLES_EVENEMENTS, actionLien, apresBascule, basculePossible, champCsv, estCompteCourant, libelleEvenement, navigateurCourt,
+  LIBELLES_EVENEMENTS, actionLien, apresBascule, basculePossible, champCsv, csvComptes, estCompteCourant, libelleEvenement, navigateurCourt,
   peutBasculer, statutCompte, tonEvenement,
 } from "../lib/comptes.ts";
 import { ROLES_ATTRIBUABLES } from "../lib/roles.ts";
@@ -100,4 +100,18 @@ test("bascule (B-55) : un compte bloqué jamais activé redevient en attente, pa
   assert.equal(statutCompte(apresBascule({ is_active: false, en_attente_activation: false }, { is_active: true })), "actif");
   // Réponse inattendue : bascule supposée réussie
   assert.equal(apresBascule(actif, null).is_active, false);
+});
+
+test("export CSV des comptes (F-22) : en-tête, BOM, statut et rôle, formules neutralisées", () => {
+  const csv = csvComptes([
+    { username: "fictif.un", email: "un@exemple.ci", nom: "dupont", prenom: "Awa", role: "admin", ...actif },
+    { username: "=cmd", email: "deux@exemple.ci", nom: null, prenom: "Nom, Prénom", role: "sante", ...enAttente },
+  ], (role) => `R:${role}`);
+  assert.ok(csv.startsWith("\uFEFF"));
+  const lignes = csv.slice(1).split("\n");
+  assert.equal(lignes[0], "Nom d'utilisateur,Email,Nom,Prénom,Rôle,Statut");
+  assert.equal(lignes[1], "fictif.un,un@exemple.ci,DUPONT,Awa,R:admin,Activé");
+  assert.equal(lignes[2].split(",")[0], "'=cmd");
+  assert.ok(lignes[2].includes('"Nom, Prénom"'));
+  assert.equal(lignes.length, 3);
 });

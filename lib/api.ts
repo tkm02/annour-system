@@ -1122,6 +1122,10 @@ export const usersApi = {
     );
   },
 
+  /** Tous les comptes correspondant aux filtres (export, F-22), au-delà de la page affichée. */
+  getAllUsers: async (filters: { role?: string; is_active?: boolean; q?: string } = {}) =>
+    fetchAllPages<User>("/admin/users", { role: filters.role, is_active: filters.is_active, q: filters.q }),
+
   revokeSessions: async (id: string) => {
     return apiRequest<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/revoke-sessions`, { method: "POST" });
   },
