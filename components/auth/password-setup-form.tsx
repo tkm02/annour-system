@@ -185,7 +185,8 @@ export default function PasswordSetupForm({ usage }: { usage: UsageLien }) {
           {/* Politique affichée en direct (règles de lib/mot-de-passe.ts ; l'API reste seule juge) */}
           <div id="regles-mot-de-passe" className="space-y-2 rounded-lg border border-border p-3">
             <p className="text-sm font-medium text-foreground">Votre mot de passe doit :</p>
-            <ul className="space-y-1.5 text-sm" aria-live="polite">
+            {/* Pas d'aria-live : la liste est annoncée avec le champ (aria-describedby), pas à chaque frappe (F-48 n° 19) */}
+            <ul className="space-y-1.5 text-sm">
               {regles.map((r) => (
                 <li key={r.id} className={r.ok ? "flex items-start gap-2 text-success" : "flex items-start gap-2 text-muted-foreground"}>
                   {r.ok

@@ -134,6 +134,27 @@ export function champCsv(valeur: string | null | undefined): string {
   return /[",;\n\r]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte
 }
 
+interface CompteExporte extends CompteResume {
+  username: string
+  email: string
+  nom?: string | null
+  prenom?: string | null
+  role: string
+}
+
+/**
+ * Export CSV des comptes (F-22) : tous les comptes de la recherche en cours, champs quotés si besoin et formules
+ * neutralisées (champCsv), BOM UTF-8 pour Excel. Le libellé du rôle est fourni par l'appelant (lib/roles).
+ */
+export function csvComptes(comptes: CompteExporte[], libelleRole: (role: string) => string): string {
+  const lignes = [
+    ["Nom d'utilisateur", "Email", "Nom", "Prénom", "Rôle", "Statut"],
+    ...comptes.map((u) => [u.username, u.email, (u.nom || "").toUpperCase(), u.prenom || "", libelleRole(u.role),
+      LIBELLES_STATUT[statutCompte(u)]]),
+  ]
+  return "\uFEFF" + lignes.map((l) => l.map((v) => champCsv(v)).join(",")).join("\n")
+}
+
 /** Navigateur résumé (le journal garde l'en-tête complet, l'écran n'en montre que l'essentiel). */
 export function navigateurCourt(userAgent: string | null | undefined): string {
   if (!userAgent) return "—"

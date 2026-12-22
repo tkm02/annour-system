@@ -4,6 +4,17 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Qualité — dette technique, lot 7 (2026-12-22)
+- Gestion des accès : l'export CSV porte sur tous les comptes de la recherche en cours, et non plus la seule page
+  affichée (F-22). Rôles en casse de phrase (F-48).
+- Connexion, création et modification d'accès : erreurs affichées sous chaque champ au lieu des bulles du navigateur,
+  focus sur le premier champ en erreur (F-47).
+- Activation du compte : la liste des règles du mot de passe n'est plus relue à chaque frappe (F-48).
+- Formateurs : création sur `POST /scientific/formateurs` (B-13 de l'API). **Mise en production : l'API d'abord**
+  (l'ancienne API ne connaît pas cette adresse en POST).
+- README limité aux fonctions existantes ; les fonctions annoncées mais absentes sont au backlog de
+  `docs/FEATURES.md` (F-16).
+
 ### Tests — dette technique, lot 5 (2026-12-22)
 - Script `npm run test:coverage` : couverture de `lib/` avec planchers bloquants dans le CI (lignes 90 %, branches
   85 %, fonctions 65 % ; mesure 92,5 % des lignes). Tests de `titrePage` et `cn` (F-04).

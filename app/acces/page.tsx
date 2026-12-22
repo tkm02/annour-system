@@ -25,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/auth-context"
 import { comptesApi, usersApi, type User } from "@/lib/api"
 import {
-  LIBELLES_STATUT, actionLien, apresBascule, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
+  LIBELLES_STATUT, actionLien, apresBascule, csvComptes, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
 } from "@/lib/comptes"
 import { normalizeRole, roleLabel } from "@/lib/roles"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -140,23 +140,31 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
     }
   }
 
-  const exporter = () => {
-    if (!users || users.length === 0) return
-    const lignes = [
-      ["Nom d'utilisateur", "Email", "Nom", "Prénom", "Rôle", "Statut"],
-      ...users.map((u) => [u.username, u.email, (u.nom || "").toUpperCase(), u.prenom || "", roleLabel(u.role),
-        LIBELLES_STATUT[statutCompte(u)]]),
-    ]
-    const blob = new Blob(["﻿" + lignes.map((l) => l.map((v) => champCsv(v)).join(",")).join("\n")],
-      { type: "text/csv;charset=utf-8;" })
-    const url = window.URL.createObjectURL(blob)
-    const lien = document.createElement("a")
-    lien.href = url
-    lien.download = `comptes-${new Date().toISOString().split("T")[0]}.csv`
-    document.body.appendChild(lien)
-    lien.click()
-    document.body.removeChild(lien)
-    window.URL.revokeObjectURL(url)
+  // F-22 : tous les comptes de la recherche en cours (toutes les pages), pas seulement la page affichée
+  const [exportEnCours, setExportEnCours] = useState(false)
+  const exporter = async () => {
+    setExportEnCours(true)
+    try {
+      const comptes = await usersApi.getAllUsers({ q: terme || undefined })
+      if (comptes.length === 0) {
+        toast.warning("Aucun compte à exporter")
+        return
+      }
+      const blob = new Blob([csvComptes(comptes, roleLabel)], { type: "text/csv;charset=utf-8;" })
+      const url = window.URL.createObjectURL(blob)
+      const lien = document.createElement("a")
+      lien.href = url
+      lien.download = `comptes-${new Date().toISOString().split("T")[0]}.csv`
+      document.body.appendChild(lien)
+      lien.click()
+      document.body.removeChild(lien)
+      window.URL.revokeObjectURL(url)
+      toast.success(`${comptes.length} compte${comptes.length > 1 ? "s" : ""} exporté${comptes.length > 1 ? "s" : ""}`)
+    } catch (err) {
+      toast.error(errorText(err, "Export des comptes impossible"))
+    } finally {
+      setExportEnCours(false)
+    }
   }
 
   const affiches = users ?? []
@@ -164,7 +172,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const relance = aRelancer ? actionLien(aRelancer) : null
 
   const badgeRole = (u: User) => (
-    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role).toUpperCase()}</Badge>
+    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role)}</Badge>
   )
   const badgeStatut = (u: User) => {
     const statut = statutCompte(u)
@@ -234,8 +242,12 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
           onReset={() => chercher("")}
           count={users && !erreur ? countLabel(total, total, "compte", "comptes") : undefined}
           actions={(
-            <Button variant="outline" className="gap-2" onClick={exporter} disabled={!users || users.length === 0}>
-              <Download className="h-4 w-4" aria-hidden="true" />Exporter la page (CSV)
+            <Button variant="outline" className="gap-2" onClick={exporter}
+              disabled={!users || users.length === 0 || exportEnCours} aria-busy={exportEnCours || undefined}>
+              {exportEnCours
+                ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                : <Download className="h-4 w-4" aria-hidden="true" />}
+              {terme ? "Exporter la recherche (CSV)" : "Exporter tous les comptes (CSV)"}
             </Button>
           )}
         />

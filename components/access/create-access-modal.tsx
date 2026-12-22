@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usersApi } from "@/lib/api"
 import { MOT_DE_PASSE_MIN } from "@/lib/mot-de-passe"
+import { ORDRE_CHAMPS_COMPTE, erreursCompte, premierChampEnErreur, type ChampCompte, type ErreursChamps } from "@/lib/validation-comptes"
 import { ROLES_ATTRIBUABLES, ROLE_LABELS } from "@/lib/roles"
 
 interface CreateAccessModalProps {
@@ -34,20 +35,21 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
   const [definirMotDePasse, setDefinirMotDePasse] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // F-47 : erreurs par champ (noValidate), le message global reste pour les refus de l'API
+  const [erreurs, setErreurs] = useState<ErreursChamps<ChampCompte>>({})
   const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    // Validation simple (la politique complète est vérifiée par l'API)
-    if (!formData.email || !formData.username || !formData.nom || !formData.prenom
-        || (definirMotDePasse && !formData.password)) {
-      setError("Veuillez remplir tous les champs obligatoires")
-      return
-    }
-
-    if (definirMotDePasse && formData.password.length < MOT_DE_PASSE_MIN) {
-      setError(`Le mot de passe doit contenir au moins ${MOT_DE_PASSE_MIN} caractères`)
+    // Validation de confort (la politique complète est vérifiée par l'API)
+    const trouvees = erreursCompte({ ...formData, password: definirMotDePasse ? formData.password : "" },
+      { motDePasseObligatoire: definirMotDePasse, motDePasseMin: MOT_DE_PASSE_MIN })
+    setErreurs(trouvees)
+    const premier = premierChampEnErreur(trouvees, ORDRE_CHAMPS_COMPTE)
+    if (premier) {
+      setError(null)
+      document.getElementById(`acces-${premier}`)?.focus()
       return
     }
 
@@ -77,6 +79,10 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
   }
 
   const verrouille = loading || success
+  const modifier = (champ: ChampCompte, valeur: string) => {
+    setFormData({ ...formData, [champ]: valeur })
+    if (erreurs[champ]) setErreurs({ ...erreurs, [champ]: undefined })
+  }
 
   return (
     <Dialog open onOpenChange={(ouvert) => { if (!ouvert && !loading) onClose() }}>
@@ -95,20 +101,20 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Field id="acces-email" label="Email *">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <Field id="acces-email" label="Email *" error={erreurs.email}>
             {(p) => (
               <Input {...p} placeholder="exemple@seminaire.com" type="email" autoComplete="off" required
                 value={formData.email} disabled={verrouille}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+                onChange={(e) => modifier("email", e.target.value)} />
             )}
           </Field>
 
-          <Field id="acces-username" label="Nom d'utilisateur *">
+          <Field id="acces-username" label="Nom d'utilisateur *" error={erreurs.username}>
             {(p) => (
               <Input {...p} placeholder="nom.utilisateur" autoComplete="off" required
                 value={formData.username} disabled={verrouille}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })} />
+                onChange={(e) => modifier("username", e.target.value)} />
             )}
           </Field>
 
@@ -125,28 +131,29 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
               </div>
             </div>
             {definirMotDePasse && (
-              <Field id="acces-password" label="Mot de passe *" hint={`Minimum ${MOT_DE_PASSE_MIN} caractères`}>
+              <Field id="acces-password" label="Mot de passe *" hint={`Minimum ${MOT_DE_PASSE_MIN} caractères`}
+                error={erreurs.password}>
                 {(p) => (
                   <Input {...p} type="password"
                     autoComplete="new-password" required minLength={MOT_DE_PASSE_MIN}
                     value={formData.password} disabled={verrouille}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })} />
+                    onChange={(e) => modifier("password", e.target.value)} />
                 )}
               </Field>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field id="acces-nom" label="Nom *">
+            <Field id="acces-nom" label="Nom *" error={erreurs.nom}>
               {(p) => (
                 <Input {...p} placeholder="Nom" required value={formData.nom} disabled={verrouille}
-                  onChange={(e) => setFormData({ ...formData, nom: e.target.value })} />
+                  onChange={(e) => modifier("nom", e.target.value)} />
               )}
             </Field>
-            <Field id="acces-prenom" label="Prénom *">
+            <Field id="acces-prenom" label="Prénom *" error={erreurs.prenom}>
               {(p) => (
                 <Input {...p} placeholder="Prénom" required value={formData.prenom} disabled={verrouille}
-                  onChange={(e) => setFormData({ ...formData, prenom: e.target.value })} />
+                  onChange={(e) => modifier("prenom", e.target.value)} />
               )}
             </Field>
           </div>
@@ -158,7 +165,7 @@ export default function CreateAccessModal({ onClose, onSuccess }: CreateAccessMo
                 <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ROLES_ATTRIBUABLES.map((role) => (
-                    <SelectItem key={role} value={role}>{ROLE_LABELS[role].toUpperCase()}</SelectItem>
+                    <SelectItem key={role} value={role}>{ROLE_LABELS[role]}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

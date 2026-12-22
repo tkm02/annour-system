@@ -1122,6 +1122,10 @@ export const usersApi = {
     );
   },
 
+  /** Tous les comptes correspondant aux filtres (export, F-22), au-delà de la page affichée. */
+  getAllUsers: async (filters: { role?: string; is_active?: boolean; q?: string } = {}) =>
+    fetchAllPages<User>("/admin/users", { role: filters.role, is_active: filters.is_active, q: filters.q }),
+
   revokeSessions: async (id: string) => {
     return apiRequest<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/revoke-sessions`, { method: "POST" });
   },
@@ -1507,7 +1511,7 @@ export interface RapportImportFormateurs {
 export const formateursApi = {
   list: () => apiRequest<{ total: number; data: Formateur[] }>("/scientific/formateurs"),
   create: (data: FormateurSaisie) =>
-    apiRequest<Formateur>("/scientific/Ajouter-formateur", { method: "POST", body: JSON.stringify(data) }),
+    apiRequest<Formateur>("/scientific/formateurs", { method: "POST", body: JSON.stringify(data) }),
   get: (id: string) => apiRequest<Formateur>(`/scientific/formateurs/${encodeURIComponent(id)}`),
   /** Champs envoyés seulement ; titre, module ou email vides = effacés */
   update: (id: string, data: Partial<FormateurSaisie>) =>
