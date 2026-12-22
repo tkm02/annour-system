@@ -5,7 +5,7 @@ import type { UserRole } from "./roles"
 export type IconName =
   | "dashboard" | "users" | "badge" | "certificate" | "message" | "settings" | "finance" | "health"
   | "science" | "assign" | "file" | "wallet" | "trending-up" | "trending-down" | "report" | "teacher" | "visitor"
-  | "stethoscope" | "census" | "store" | "attendance" | "access"
+  | "stethoscope" | "pill" | "census" | "store" | "attendance" | "access"
 
 export interface NavItem {
   name: string
@@ -102,6 +102,7 @@ const NAV_ADMINISTRATION: NavItem[] = [
   { name: "Vue d'ensemble", href: "/sante", icon: "health", section: "Santé" },
   { name: "Séminaristes", href: "/sante/seminaristes", icon: "users", section: "Santé" },
   { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
+  { name: "Médicaments", href: "/sante/traitements", icon: "pill", section: "Santé" },
 ]
 
 const NAV_MEMBRES_CO_2025: NavItem =
@@ -143,6 +144,7 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Tableau de bord", href: "/sante", icon: "health", section: "Santé" },
     { name: "Séminaristes", href: "/sante/seminaristes", icon: "users", section: "Santé" },
     { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
+    { name: "Médicaments", href: "/sante/traitements", icon: "pill", section: "Santé" },
   ],
 }
 

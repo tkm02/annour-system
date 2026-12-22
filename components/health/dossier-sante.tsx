@@ -51,12 +51,12 @@ export function BandeauVital({ infos }: { infos: InfosVitales }) {
   )
 }
 
-/** Parent à prévenir : chaque numéro reconnu a son bouton « Appeler » ; sinon le texte enregistré est montré tel quel. */
-export function ParentAPrevenir({ contact }: { contact: string }) {
+/** Parent à prévenir (ou téléphone d'un membre du CO, d'un formateur) : chaque numéro reconnu a son bouton « Appeler » ; sinon le texte enregistré est montré tel quel. */
+export function ParentAPrevenir({ contact, titre = "Parent à prévenir" }: { contact: string | null | undefined; titre?: string }) {
   const numeros = numerosTelephone(contact)
   return (
     <section aria-labelledby="fiche-parent">
-      <h3 id="fiche-parent" className="font-semibold">Parent à prévenir</h3>
+      <h3 id="fiche-parent" className="font-semibold">{titre}</h3>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="break-words text-sm">{contact || NON_RENSEIGNE}</p>
         {numeros.map((n) => (
@@ -81,7 +81,7 @@ export default function DossierSante({ open, onRequestClose, titre, description,
   onRequestClose: () => void
   titre: string
   description: React.ReactNode
-  photo?: { url: string | null; sexe: string }
+  photo?: { url: string | null; sexe: string | null }
   entete?: React.ReactNode
   pied?: React.ReactNode
   large?: boolean
