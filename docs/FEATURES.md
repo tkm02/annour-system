@@ -31,8 +31,18 @@
 | Reçu d'inscription v2 (fiche séminariste, ajout) | admin, super_admin | — (QR local) | `recu.test.mjs` | nouveau ; rendu PDF à valider visuellement |
 | ~~Notes (`/notes`)~~ | — | — | `navigation.test.mjs`, `api-modules.test.mjs` | **retiré le 2026-12-18** : les notes se saisissent dans Évaluations ; `/notes` redirige vers `/attributions` ; l'API refuse (409) l'écriture de l'ancien modèle pour l'édition 8.0. Éditions passées : lues dans Évaluations (super_admin) |
 | Bulletins (`/bulletins`) | scientifique | `/scientific/bulletins`, `/terrain/evaluations` + PDF (`lib/documents/bulletin.ts`) | `documents-lot4.test.mjs` | refait (plan UI, lot 4) : barème 8.0, gabarit commun, notes manquantes signalées ; depuis le 2026-12-18 : format A5 portrait, deux bulletins par feuille A4 paysage avec trait de coupe, Pépinière exclue ; impression réelle à valider |
-| Formateurs (`/formateurs`) | scientifique | `/scientific/formateurs`, `/Ajouter-formateur` | — | partiel |
+| Formateurs (`/formateurs`) | scientifique | `/scientific/formateurs` (liste, création, import), `/scientific/formateurs/{id}` | — | fait (création sur `POST /scientific/formateurs`, B-13 de l'API) |
 | Paramètres de l'édition (`/parametres-edition`) : nom officiel, thème, dates, lieu, signataire, téléphones, historique | **super_admin** | `GET/PUT /editions/parametres`, `/editions/parametres/historique` | `parametres-edition.test.mjs` | nouveau (2026-12-15), spec dans le Backend `docs/features/parametres-edition.md` |
 
-Mentionné dans le `README.md` mais non retrouvé dans le code ou l'API (à confirmer) : communication entre comités,
-programme et emplois du temps, billets de santé, vente de tickets, comptes « mini-administrateurs ».
+## Backlog : fonctions annoncées par l'ancien README, absentes du code (F-16, 2026-12-22)
+Le README ne décrit plus que l'existant. Chaque fonction ci-dessous attend une décision métier (périmètre, priorité)
+avant tout développement ; aucune n'est implémentée côté back-office ni côté API.
+
+| Fonction annoncée | Constat | Piste existante |
+|---|---|---|
+| Communication entre comités (messagerie) | absente | notifications du back-office (partie 6), sans échange de messages |
+| Programme du séminaire et emplois du temps modifiables | absent | séances de la page Présences (date et intitulé seulement) |
+| Billets de santé | absents | fiches médicales et de consultation en PDF |
+| Vente et génération de tickets | absentes | paiement Wave des inscriptions et des stands |
+| Comptes « mini-administrateurs » et partage des tâches au sein d'un comité | absents | rôles fixes (`lib/roles.ts`), comptes créés par le super_admin |
+| Classes et ajout des séminaristes dans une classe | absent sous ce nom | niveaux et attributions (page Évaluations) |

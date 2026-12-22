@@ -1507,7 +1507,7 @@ export interface RapportImportFormateurs {
 export const formateursApi = {
   list: () => apiRequest<{ total: number; data: Formateur[] }>("/scientific/formateurs"),
   create: (data: FormateurSaisie) =>
-    apiRequest<Formateur>("/scientific/Ajouter-formateur", { method: "POST", body: JSON.stringify(data) }),
+    apiRequest<Formateur>("/scientific/formateurs", { method: "POST", body: JSON.stringify(data) }),
   get: (id: string) => apiRequest<Formateur>(`/scientific/formateurs/${encodeURIComponent(id)}`),
   /** Champs envoyés seulement ; titre, module ou email vides = effacés */
   update: (id: string, data: Partial<FormateurSaisie>) =>
