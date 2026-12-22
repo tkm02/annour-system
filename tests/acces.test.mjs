@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  LIBELLES_EVENEMENTS, actionLien, basculePossible, champCsv, estCompteCourant, libelleEvenement, navigateurCourt,
+  LIBELLES_EVENEMENTS, actionLien, apresBascule, basculePossible, champCsv, estCompteCourant, libelleEvenement, navigateurCourt,
   peutBasculer, statutCompte, tonEvenement,
 } from "../lib/comptes.ts";
 import { ROLES_ATTRIBUABLES } from "../lib/roles.ts";
@@ -90,4 +90,14 @@ test("export CSV : formules neutralisées, guillemets et séparateurs échappés
 
 test("super_admin non attribuable depuis l'interface (décision du 2026-11-28)", () => {
   assert.deepEqual(ROLES_ATTRIBUABLES, ["admin", "scientifique", "finances", "sante"]);
+});
+
+test("bascule (B-55) : un compte bloqué jamais activé redevient en attente, pas actif", () => {
+  const bloque = { is_active: false, en_attente_activation: false };
+  const apres = apresBascule(bloque, { message: "Compte débloqué", is_active: false });
+  assert.equal(statutCompte(apres), "en_attente");
+  assert.equal(statutCompte(apresBascule(actif, { is_active: false })), "desactive");
+  assert.equal(statutCompte(apresBascule({ is_active: false, en_attente_activation: false }, { is_active: true })), "actif");
+  // Réponse inattendue : bascule supposée réussie
+  assert.equal(apresBascule(actif, null).is_active, false);
 });
