@@ -1859,21 +1859,29 @@ export const financeApi = {
 };
 
 // ✅ SANTÉ (rôles sante et admin)
+/** Séminariste, membre du CO ou formateur : les champs propres à un autre type sont à null (lib/patient.ts). */
 export interface FicheMedicale {
   patient: {
+    /** Absent avec une API antérieure au 2026-12-21 : séminariste */
+    type?: "seminariste" | "co" | "formateur";
+    /** Matricule, ou référence du badge (CO-…, FORM-…) */
     matricule: string;
     nom_prenoms: string;
     niveau: string | null;
-    sexe: string;
+    sexe: string | null;
     date_naissance: string | null;
-    age: number;
+    age: number | null;
     dortoir: string | null;
-    dortoir_code: string;
-    niveau_scolaire: string;
+    dortoir_code: string | null;
+    niveau_scolaire: string | null;
     photo_url: string | null;
+    telephone?: string | null;
+    commission?: string | null;
+    qualite?: string | null;
+    module?: string | null;
   };
   informations_medicales: {
-    contact_parent: string;
+    contact_parent: string | null;
     allergies: string | null;
     antecedents_medicaux: string | null;
   };
@@ -1889,7 +1897,9 @@ export interface InformationsMedicalesUpdate {
 
 export interface Consultation {
   id: string;
+  /** Matricule, ou référence du badge (CO-…, FORM-…) */
   matricule: string;
+  type_patient?: "seminariste" | "co" | "formateur";
   date_consultation: string;
   medecin_responsable_id: string;
   medecin_responsable: string | null;
@@ -1922,6 +1932,7 @@ export interface StatistiquesSante {
   consultations_aujourdhui: number;
   patients_consultes: number;
   consultations_par_sexe: { M: number; F: number };
+  consultations_par_type?: { seminariste: number; co: number; formateur: number };
   patients_avec_allergies: number;
   patients_avec_antecedents: number;
   consultations_7_derniers_jours: { date: string; nombre: number }[];

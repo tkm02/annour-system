@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { santeApi, type Consultation } from "@/lib/api"
 import { formatDate } from "@/lib/format"
+import { TYPE_PATIENT_LABELS, typePatient } from "@/lib/patient"
 import { countLabel } from "@/lib/table"
 
 const LIMIT = 20
@@ -65,6 +66,7 @@ export default function ConsultationsTable() {
         </>
       ),
     },
+    { id: "type", header: "Type", cell: (c) => <span className="whitespace-nowrap">{TYPE_PATIENT_LABELS[typePatient(c.type_patient)]}</span>, hideBelow: "md" },
     { id: "motif", header: "Motif", cell: (c) => c.motif_consultation, className: "max-w-xs truncate" },
     { id: "medecin", header: "Médecin", cell: (c) => c.medecin_responsable ?? "—", hideBelow: "lg" },
     { id: "actions", header: <span className="sr-only">Actions</span>, cell: openButton, align: "right" },
@@ -77,7 +79,7 @@ export default function ConsultationsTable() {
           search={search}
           onSearchChange={(v) => { setSearch(v); setPage(1) }}
           searchLabel="Rechercher un patient"
-          searchPlaceholder="Patient : nom, prénom ou matricule"
+          searchPlaceholder="Nom, matricule ou badge"
           onReset={() => { setSearch(""); setPage(1) }}
           count={!loading && !error ? countLabel(total, total, "consultation", "consultations") : undefined}
         />
@@ -102,7 +104,9 @@ export default function ConsultationsTable() {
           <div className="flex items-start justify-between gap-3 rounded-[18px] bg-card shadow-soft p-3">
             <div className="min-w-0">
               <p className="font-medium">{c.patient_nom_prenoms ?? "—"}</p>
-              <p className="font-mono text-xs text-muted-foreground">{c.matricule}</p>
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono">{c.matricule}</span> · {TYPE_PATIENT_LABELS[typePatient(c.type_patient)]}
+              </p>
               <p className="truncate text-sm text-muted-foreground">{c.motif_consultation}</p>
               <p className="text-xs text-muted-foreground">{formatDate(c.date_consultation, true)}</p>
             </div>
