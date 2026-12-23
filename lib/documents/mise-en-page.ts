@@ -28,6 +28,8 @@ const largeurBadge = BADGE.largeur * PLANCHE.echelle
 const hauteurBadge = BADGE.hauteur * PLANCHE.echelle
 const x0 = (PLANCHE.largeur - (2 * largeurBadge + PLANCHE.espace)) / 2
 const y0 = (PLANCHE.hauteur - (2 * hauteurBadge + PLANCHE.espace)) / 2
+/** Lignes de coupe horizontales (bords haut et bas des deux rangées), communes aux deux dispositions. */
+const ordonneesLignes = [y0, y0 + hauteurBadge, y0 + hauteurBadge + PLANCHE.espace, y0 + 2 * hauteurBadge + PLANCHE.espace]
 
 /** Les 4 emplacements d'une planche, dans l'ordre de lecture (haut gauche, haut droite, bas gauche, bas droite). */
 export function cadresPlanche(): Cadre[] {
@@ -59,24 +61,77 @@ export function rectFondBadge(c: Cadre): { x: number; y: number; largeur: number
 /** Segment [x1, y1, x2, y2] en mm. */
 export type Segment = [number, number, number, number]
 
+/** Repères (traits courts dans les marges) prolongeant les lignes verticales `xs` et horizontales `ys`. */
+function reperes(xs: readonly number[], ys: readonly number[]): Segment[] {
+  const debut = MARGE_IMPRIMABLE - 0.5
+  const bas = PLANCHE.hauteur - debut
+  const droite = PLANCHE.largeur - debut
+  const [xMin, xMax, yMin, yMax] = [xs[0], xs[xs.length - 1], ys[0], ys[ys.length - 1]]
+  const segments: Segment[] = []
+  for (const x of xs) {
+    segments.push([x, debut, x, yMin - 1], [x, yMax + 1, x, bas])
+  }
+  for (const y of ys) {
+    segments.push([debut, y, xMin - 1, y], [xMax + 1, y, droite, y])
+  }
+  return segments
+}
+
 /**
  * Repères de coupe d'une planche : traits courts dans les marges, entre MARGE_IMPRIMABLE − 0,5 mm du bord et 1 mm
  * avant le badge, prolongeant chaque ligne de coupe (bords des badges).
  */
 export function reperesDeCoupe(): Segment[] {
-  const debut = MARGE_IMPRIMABLE - 0.5
   const xs = [x0, x0 + largeurBadge, x0 + largeurBadge + PLANCHE.espace, x0 + 2 * largeurBadge + PLANCHE.espace]
-  const ys = [y0, y0 + hauteurBadge, y0 + hauteurBadge + PLANCHE.espace, y0 + 2 * hauteurBadge + PLANCHE.espace]
-  const bas = PLANCHE.hauteur - debut
-  const droite = PLANCHE.largeur - debut
-  const segments: Segment[] = []
-  for (const x of xs) {
-    segments.push([x, debut, x, y0 - 1], [x, ys[3] + 1, x, bas])
+  return reperes(xs, ordonneesLignes)
+}
+
+// ---------- Disposition « côte à côte » (décision du 2026-12-23 : variante à plier, recto-verso gardé au choix) ----------
+
+/** recto-verso : page de rectos puis page de versos en miroir ; cote-a-cote : recto | verso jointifs, à plier. */
+export type DispositionBadges = "recto-verso" | "cote-a-cote"
+
+/** Badges par page selon la disposition. */
+export const BADGES_PAR_PAGE: Readonly<Record<DispositionBadges, number>> = { "recto-verso": 4, "cote-a-cote": 2 }
+
+/** Bord gauche du recto en côte à côte : la paire (2 × 96 mm) est centrée, le pli tombe au milieu de la feuille. */
+const xPaire = (PLANCHE.largeur - 2 * largeurBadge) / 2
+
+/**
+ * Les 2 paires d'une page côte à côte (haut, bas) : recto à gauche, verso à droite, sans espace entre les deux. Le pli
+ * est au milieu de la feuille : plier la feuille en deux bord contre bord amène le verso exactement derrière le recto.
+ */
+export function cadresCoteACote(): Array<{ recto: Cadre; verso: Cadre }> {
+  return [0, 1].map((r) => {
+    const y = y0 + r * (hauteurBadge + PLANCHE.espace)
+    return { recto: { x: xPaire, y, k: PLANCHE.echelle }, verso: { x: xPaire + largeurBadge, y, k: PLANCHE.echelle } }
+  })
+}
+
+/** Abscisse du pli en côte à côte (mm, sur la feuille). */
+export const X_PLI = xPaire + largeurBadge
+
+/**
+ * Zone de dessin d'une face en côte à côte : fond perdu sur trois côtés, rien du côté du pli (le fond perdu
+ * déborderait sur l'autre face).
+ */
+export function zoneFaceCoteACote(c: Cadre, face: "recto" | "verso"): { x: number; y: number; largeur: number; hauteur: number } {
+  const r = rectFondBadge(c)
+  const perdu = FOND_PERDU_BADGE * c.k
+  return face === "recto"
+    ? { ...r, largeur: r.largeur - perdu }
+    : { ...r, x: r.x + perdu, largeur: r.largeur - perdu }
+}
+
+/** Repères d'une page côte à côte : coupe (contour des paires) et pli (milieu de la feuille, en pointillé). */
+export function reperesCoteACote(): { coupe: Segment[]; pli: Segment[] } {
+  const debut = MARGE_IMPRIMABLE - 0.5
+  const yMin = ordonneesLignes[0]
+  const yMax = ordonneesLignes[ordonneesLignes.length - 1]
+  return {
+    coupe: reperes([xPaire, xPaire + 2 * largeurBadge], ordonneesLignes),
+    pli: [[X_PLI, debut, X_PLI, yMin - 1], [X_PLI, yMax + 1, X_PLI, PLANCHE.hauteur - debut]],
   }
-  for (const y of ys) {
-    segments.push([debut, y, x0 - 1, y], [xs[3] + 1, y, droite, y])
-  }
-  return segments
 }
 
 /** Cadre du diplôme sur la feuille A4 paysage. */
