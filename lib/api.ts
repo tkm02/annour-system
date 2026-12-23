@@ -1000,6 +1000,23 @@ export const scientificApi = {
       method: 'DELETE',
     });
   },
+  /** Administration et super_admin (403 sinon ; édition passée : super_admin seul) : ajoute ou remplace la photo,
+   * recadrée et recompressée par le serveur ; l'ancienne photo de cette inscription est supprimée. */
+  replacePhotoSeminariste: async (matricule: string, photo: File) => {
+    const form = new FormData();
+    form.append("photo", photo);
+    const reponse = await apiRequest<{ matricule: string; photo_url: string; validated: boolean; message: string }>(
+      `/registrations/${encodeURIComponent(matricule)}/photo`, { method: "POST", body: form });
+    cachedSeminaristes = null;
+    return reponse;
+  },
+  /** Administration et super_admin : retire la photo (409 s'il n'y en a pas ; photo de l'an dernier détachée seulement) */
+  deletePhotoSeminariste: async (matricule: string) => {
+    const reponse = await apiRequest<{ matricule: string; photo_url: null; message: string }>(
+      `/registrations/${encodeURIComponent(matricule)}/photo`, { method: "DELETE" });
+    cachedSeminaristes = null;
+    return reponse;
+  },
   // ✅ TEST D'ENTRÉE
    saveTestEntree: async (data: TestScore) => {
     
@@ -1420,7 +1437,8 @@ export const recensementCoApi = {
   /** super_admin seul (403 sinon) : retire un email erroné (409 si la commission donne accès au back-office) */
   deleteEmail: (id: string) =>
     apiRequest<ParticipationCODetail>(`/admin/co/participations/${encodeURIComponent(id)}/email`, { method: "DELETE" }),
-  /** super_admin seul : remplace la photo (recompressée côté serveur, l'ancienne est supprimée) */
+  /** Administration et super_admin (édition active ; 2026-12-23) : remplace la photo (recompressée côté serveur,
+   * l'ancienne est supprimée) */
   replacePhoto: (id: string, photo: File) => {
     const form = new FormData()
     form.append("photo", photo)
@@ -1429,7 +1447,7 @@ export const recensementCoApi = {
       body: form,
     })
   },
-  /** super_admin seul : retire la photo (409 si la fiche n'en a pas) */
+  /** Administration et super_admin : retire la photo (409 si la fiche n'en a pas) */
   deletePhoto: (id: string) =>
     apiRequest<ParticipationCODetail>(`/admin/co/participations/${encodeURIComponent(id)}/photo`, { method: "DELETE" }),
   /** Cas à vérifier : tableau + total dans X-Total-Count */

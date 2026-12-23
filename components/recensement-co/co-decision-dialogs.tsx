@@ -104,7 +104,7 @@ export function RejectDialog({ open, name, wasValidated, busy, apiError, onConfi
 }
 
 /**
- * Double confirmation d'une action définitive (super_admin : email, photo). Étape 1 : conséquences + « Continuer » ;
+ * Double confirmation d'une action définitive (email d'une fiche CO, photo d'une fiche CO ou d'un séminariste). Étape 1 : conséquences + « Continuer » ;
  * étape 2 : rappel + bouton rouge. Monter le composant à l'ouverture seulement : l'étape repart toujours de 1.
  * Le focus initial reste sur « Annuler » à chaque étape (AlertDialog Radix).
  */
