@@ -288,3 +288,20 @@ test("impressions des badges : état, lots, enregistrement et annulation (POST a
   responder = () => new Response(JSON.stringify({ detail: "1 badge déjà imprimé", code: "deja_imprimes", deja_imprimes: ["X"] }), { status: 409 });
   await assert.rejects(api.impressionsApi.enregistrer(lot), (e) => e instanceof api.ApiError && e.status === 409 && e.code === "deja_imprimes");
 });
+
+test("photo d'un séminariste (back-office, 2026-12-23) : envoi multipart puis retrait", async () => {
+  const photo = new File([new Uint8Array([1, 2, 3])], "photo-fictive.png", { type: "image/png" });
+  responder = () => json({ matricule: "ANNOUR26-A-001", photo_url: "https://exemple.test/p.jpg", validated: true, message: "ok" });
+  const envoi = await api.scientificApi.replacePhotoSeminariste("ANNOUR26-A-001", photo);
+  responder = () => json({ matricule: "ANNOUR26-A-001", photo_url: null, message: "Photo retirée" });
+  const retrait = await api.scientificApi.deletePhotoSeminariste("ANNOUR26-A-001");
+  assert.equal(path(0), "/registrations/ANNOUR26-A-001/photo");
+  assert.equal(calls[0].method, "POST");
+  assert.ok(calls[0].body instanceof FormData && calls[0].body.get("photo").name === "photo-fictive.png");
+  assert.equal(calls[0].headers["content-type"], undefined);   // frontière multipart posée par le navigateur
+  assert.equal(calls[0].headers.authorization, "Bearer tok-fictif");
+  assert.equal(path(1), "/registrations/ANNOUR26-A-001/photo");
+  assert.equal(calls[1].method, "DELETE");
+  assert.equal(envoi.photo_url, "https://exemple.test/p.jpg");
+  assert.equal(retrait.photo_url, null);
+});

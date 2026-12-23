@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/format"
 import {
   PHOTO_ACCEPT, formatDateNaissance, photoErreur, qualiteLabel, sexeLabel, typeLabel, type QualitesParCommission,
 } from "@/lib/recensement-co"
-import { normalizeRole } from "@/lib/roles"
+import { isAdministration, normalizeRole } from "@/lib/roles"
 import CoCorrectionForm from "./co-correction-form"
 import { ActionConfirm, DoubleConfirm, RejectDialog } from "./co-decision-dialogs"
 import { CoPhoto, InfoRow, StatutBadge, apiErrorMessage } from "./co-shared"
@@ -131,6 +131,8 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
   const [closeAfterAbandon, setCloseAfterAbandon] = useState(false)
   const { user } = useAuth()
   const superAdmin = normalizeRole(user?.role) === "super_admin"
+  // Photo de la fiche : administration et super_admin (2026-12-23) ; l'email reste réservé au super_admin
+  const gerePhoto = isAdministration(user?.role)
   const photoInput = useRef<HTMLInputElement>(null)
   // Photo choisie et son aperçu local (aucun envoi avant la double confirmation)
   const [photoChoisie, setPhotoChoisie] = useState<{ file: File; apercu: string } | null>(null)
@@ -200,7 +202,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
     }
   }
 
-  /** Actions super_admin : la fiche renvoyée par l'API remplace l'affichage (pas de nouvelle lecture). */
+  /** Email (super_admin) et photo (administration) : la fiche renvoyée par l'API remplace l'affichage. */
   const actionSuperAdmin = async (action: () => Promise<ParticipationCODetail>, succes: string, echec: string) => {
     setBusy(true)
     try {
@@ -252,7 +254,7 @@ export default function CoDetailDialog({ id, commissions, qualitesParCommission 
             <div className="flex items-start gap-4">
               <div className="flex shrink-0 flex-col items-center gap-1">
                 <CoPhoto url={detail.photo_url} sexe={detail.sexe} name={name} className="h-[120px] w-24" />
-                {superAdmin && !editing && (
+                {gerePhoto && !editing && (
                   <>
                     <input ref={photoInput} type="file" accept={PHOTO_ACCEPT} className="sr-only" tabIndex={-1}
                       aria-hidden="true" onChange={choisirPhoto} />

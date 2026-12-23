@@ -25,6 +25,7 @@ import { DataTable, type Column } from "@/components/common/data-table";
 import Field from "@/components/common/field";
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar";
 import { Note } from "@/components/common/note";
+import PersonPhoto from "@/components/common/person-photo";
 import { PageHeader } from "@/components/common/page-header";
 import { EmptyState, LoadingState, errorText } from "@/components/common/states";
 import PaymentStatusBadge from "@/components/finance/payment-status-badge";
@@ -78,6 +79,7 @@ import {
 import { countLabel } from "@/lib/table";
 import ReinscriptionBadge from "./reinscription-badge";
 import ReinscriptionDialog, { type ReinscriptionAction } from "./reinscription-dialog";
+import SeminaristePhoto from "./seminariste-photo";
 
 const PAGE_SIZE = 25;
 
@@ -198,6 +200,8 @@ export default function SeminaristesTable({
     setInitialFormData(initial);
     setFormData(initial);
   };
+
+  const editingSeminariste = editingMatricule ? seminaristes.find((s) => s.matricule === editingMatricule) : undefined;
 
   const closeEdit = () => {
     setAbandon(false);
@@ -399,6 +403,13 @@ export default function SeminaristesTable({
   );
 
   const columns: Column<Seminariste>[] = [
+    // Photo (administration : seule commission qui la gère depuis le back-office, 2026-12-23)
+    ...(isAdmin
+      ? [{
+        id: "photo", header: <span className="sr-only">Photo</span>,
+        cell: (s: Seminariste) => <PersonPhoto url={s.photo_url} sexe={s.sexe} name={`${s.nom} ${s.prenom}`} inList />,
+      }]
+      : []),
     {
       id: "matricule", header: "Matricule", sortValue: (s) => s.matricule,
       cell: (s) => <span className="whitespace-nowrap font-mono text-xs font-medium">{s.matricule}</span>,
@@ -434,7 +445,8 @@ export default function SeminaristesTable({
   const renderCard = (s: Seminariste) => (
     <div className="space-y-2 rounded-[18px] bg-card shadow-soft p-3">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        {isAdmin && <PersonPhoto url={s.photo_url} sexe={s.sexe} name={`${s.nom} ${s.prenom}`} inList className="shrink-0" />}
+        <div className="min-w-0 flex-1">
           <p className="font-medium">{s.nom} {s.prenom}</p>
           <p className="font-mono text-xs text-muted-foreground">{s.matricule}</p>
           <ReinscriptionBadge seminariste={s} />
@@ -610,6 +622,12 @@ export default function SeminaristesTable({
           {loadingMetadata || !formData ? (
             <LoadingState label="Chargement des options…" />
           ) : (
+            <div className="space-y-6">
+            {/* Photo : actions immédiates, hors du formulaire (double confirmation, envoi direct à l'API) */}
+            {editingSeminariste && (
+              <SeminaristePhoto key={editingSeminariste.matricule} seminariste={editingSeminariste}
+                onChanged={() => { scientificApi.invalidateCache(); onRefresh(); }} />
+            )}
             <form onSubmit={handleSubmit} className="space-y-6">
               <fieldset className="space-y-4">
                 <legend className="mb-3 w-full border-b border-border pb-2 text-sm font-semibold text-foreground">Informations générales</legend>
@@ -734,6 +752,7 @@ export default function SeminaristesTable({
                 </Button>
               </DialogFooter>
             </form>
+            </div>
           )}
         </DialogContent>
       </Dialog>
