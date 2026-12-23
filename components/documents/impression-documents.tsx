@@ -56,17 +56,18 @@ export type Generateur<D> = (
 const TOUS = "__tous__"
 const AUCUN = "__aucun__"
 
-/** Dispositions des badges (décision du 2026-12-23) : recto-verso par défaut, côte à côte à plier au choix. */
+/** Dispositions des badges (décisions du 2026-12-23) : côte à côte à plier par défaut, recto-verso au choix. */
 const DISPOSITIONS: Record<DispositionBadges, { libelle: string; consigne: string }> = {
-  "recto-verso": {
-    libelle: "Recto-verso (4 badges par feuille)",
-    consigne: "Imprimer en recto-verso, bord long, taille réelle (100 %) : la page verso est en miroir.",
-  },
   "cote-a-cote": {
     libelle: "Côte à côte, à plier (2 badges par page)",
     consigne: "Imprimer en recto seul, taille réelle (100 %). Plier la feuille en deux, bord contre bord, puis découper le contour à travers les deux épaisseurs.",
   },
+  "recto-verso": {
+    libelle: "Recto-verso (4 badges par feuille)",
+    consigne: "Imprimer en recto-verso, bord long, taille réelle (100 %) : la page verso est en miroir.",
+  },
 }
+const DISPOSITION_PAR_DEFAUT: DispositionBadges = "cote-a-cote"
 
 const LIBELLES_MANQUES: Record<string, string> = {
   niveau: "niveau", dortoir: "dortoir", commission: "commission",
@@ -98,7 +99,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
   const [filtres, setFiltres] = useState<Record<string, string>>({})
   const [selection, setSelection] = useState<string[]>([])
   const [regroupement, setRegroupement] = useState(AUCUN)
-  const [disposition, setDisposition] = useState<DispositionBadges>("recto-verso")
+  const [disposition, setDisposition] = useState<DispositionBadges>(DISPOSITION_PAR_DEFAUT)
   const [etape, setEtape] = useState<Etape | null>(null)
   const [apercu, setApercu] = useState<string | null>(null)
   const occupe = etape !== null
