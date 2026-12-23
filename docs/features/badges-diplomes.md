@@ -33,10 +33,17 @@ formateurs : homme). Sexe inconnu, ou avatar impossible à charger : silhouette 
   autorisés (plan, BK10) ; aucun QR de vérification sur les diplômes tant que la page publique n'existe pas (BK8).
 
 ## Mise en page (impression en interne)
-- Badges : A4 portrait, 4 badges de 96 × 139,2 mm, espace 4 mm, marges ≥ 7 mm, fond perdu 2 mm, repères de coupe
-  imprimables ; page verso en miroir (recto-verso, bord long, **taille réelle 100 %**).
+- Badges : A4 portrait, badges de 96 × 139,2 mm, espace 4 mm, fond perdu 2 mm, repères de coupe imprimables. Deux
+  dispositions au choix dans le panneau d'impression (décisions du 2026-12-23) :
+  - **Côte à côte, à plier** (par défaut dans le panneau) : 2 badges par page, recto à gauche et verso à droite sans
+    espace, marges 9 mm et 7,3 mm. Imprimer en recto seul (100 %), plier la feuille en deux bord contre bord (le pli,
+    en pointillé dans les marges, est au milieu de la feuille), puis découper le contour à travers les deux
+    épaisseurs. Le fond perdu est rogné au pli.
+  - **Recto-verso** : 4 badges par page, marges ≥ 7 mm, page verso en miroir (recto-verso, bord long,
+    **taille réelle 100 %**). Les badges visiteurs vierges (bouton séparé, sans sélecteur) restent en recto-verso.
 - Diplômes : A4 paysage rendu à 94 %, un par page ; texte limité à 4 lignes (au-delà : signalé, non généré).
-- Une page de séparation (suivie d'une page blanche) précède chaque groupe quand les badges sont regroupés.
+- Une page de séparation précède chaque groupe quand les badges sont regroupés ; en recto-verso elle est suivie d'une
+  page blanche.
 
 ## Code
 `lib/documents/` : `mise-en-page.ts` (dimensions, positions), `donnees.ts` (API → données), `badges.ts`,

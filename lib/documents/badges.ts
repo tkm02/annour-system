@@ -1,4 +1,5 @@
-// Badges 100 × 145 mm (gabarit v5) posés à 96 % sur une planche A4 de 4 badges, recto puis verso en miroir.
+// Badges 100 × 145 mm (gabarit v5) posés à 96 % sur A4 : 4 badges par planche, recto puis verso en miroir, ou
+// 2 badges par page, recto | verso côte à côte, à plier.
 // Le fond (JPEG 300 dpi, fond perdu compris) porte tout ce qui est constant ; jsPDF pose les données de la personne et
 // les textes de l'édition aux coordonnées de la maquette (moteur-fonds.js). Plan : § 3.4 et § 3.5.
 import { jsPDF } from "jspdf"
@@ -7,7 +8,10 @@ import { silhouetteFor, type Silhouette } from "../silhouettes"
 import { centre, centreNom, deuxLignes, GRIS, largeur, melange, photoCouverture, police, qr, silhouette } from "./dessin"
 import { lignesAjustees } from "./fiches-co"
 import type { BadgeDonnees, Tuile } from "./donnees"
-import { cadresPlanche, cadreVerso, rectFondBadge, reperesDeCoupe, PLANCHE, type Cadre } from "./mise-en-page"
+import {
+  BADGES_PAR_PAGE, cadresCoteACote, cadresPlanche, cadreVerso, rectFondBadge, reperesCoteACote, reperesDeCoupe, zoneFaceCoteACote,
+  PLANCHE, type Cadre, type DispositionBadges, type Segment,
+} from "./mise-en-page"
 import { enregistrerPolices, type PolicesChargees } from "./polices"
 import { PROFILS, type Profil } from "./profils"
 
@@ -51,6 +55,29 @@ function poserFond(doc: jsPDF, fond: string, alias: string, c: Cadre): void {
   doc.addImage(fond, "JPEG", r.x, r.y, r.largeur, r.hauteur, alias, "FAST")
 }
 
+/** Hauteurs de Plus Jakarta Sans ExtraBold (em) : majuscule accentuée (Î, É) et jambage (g, p, y). */
+const ASCENDANT_ACCENT = 1.02
+const JAMBAGE = 0.22
+/** Bas du libellé de la tuile (ligne de base) et espace minimal sous lui, haut de la bordure basse (gabarit, mm). */
+const BAS_LIBELLE = 4.1
+const ESPACE_LIBELLE = 0.8
+const BAS_TUILE = 15.5
+
+/**
+ * Lignes de base (mm sous le haut de la tuile) d'une valeur de `n` lignes en police de `taille` mm : une ligne à 9,4 ;
+ * sur deux lignes, bloc centré sur 9,4 mais abaissé si besoin pour qu'une majuscule accentuée ne touche pas le libellé.
+ */
+export function lignesValeurTuile(n: number, taille: number): number[] {
+  const pas = taille * 1.12
+  const premiere = n > 1
+    ? Math.max(9.4 - (n - 1) * taille * 0.5, BAS_LIBELLE + ESPACE_LIBELLE + ASCENDANT_ACCENT * taille)
+    : 9.4
+  return Array.from({ length: n }, (_, i) => premiere + i * pas)
+}
+
+/** Limites verticales de la zone de la valeur, pour les tests. */
+export const ZONE_VALEUR_TUILE = { haut: BAS_LIBELLE + ESPACE_LIBELLE, bas: BAS_TUILE, ascendant: ASCENDANT_ACCENT, jambage: JAMBAGE } as const
+
 function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number, t: Tuile): void {
   const { X, Y, T } = repere(c)
   doc.setLineWidth(T(0.45))
@@ -77,8 +104,8 @@ function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number,
     // valeur longue : police réduite tant qu'elle ne tient pas sur deux lignes, puis « … »
     while (taille > 2.4 && lignesAjustees(doc, t.valeur, T(l - 4), 9).length > 2) police(doc, "Jakarta", "extrabold", T(taille -= 0.1))
     const lignes = lignesAjustees(doc, t.valeur, T(l - 4), 2)
-    lignes.forEach((ligne, i) =>
-      centre(doc, ligne, cx, Y(y + 9.4 + i * taille * 1.12 - (lignes.length - 1) * taille * 0.5), { maxL: T(l - 3), taille: T(taille) }),
+    lignesValeurTuile(lignes.length, taille).forEach((dy, i) =>
+      centre(doc, lignes[i], cx, Y(y + dy), { maxL: T(l - 3), taille: T(taille) }),
     )
   }
 }
@@ -172,19 +199,38 @@ export function dessinerVerso(doc: jsPDF, b: BadgeDonnees, c: Cadre, fond: strin
   centre(doc, `Lieu : ${[ed.ville, ed.site].filter(Boolean).join(" · ")}`, X(50), Y(124.6), { maxL: T(84), taille: T(2.5) })
 }
 
-function traitsDeCoupe(doc: jsPDF): void {
+/** Repères en gris ; `pointilles` pour la ligne de pli. */
+function traits(doc: jsPDF, segments: readonly Segment[], pointilles = false): void {
   doc.setDrawColor("#777777")
   doc.setLineWidth(0.15)
-  for (const [x1, y1, x2, y2] of reperesDeCoupe()) doc.line(x1, y1, x2, y2)
+  if (pointilles) doc.setLineDashPattern([1, 1], 0)
+  for (const [x1, y1, x2, y2] of segments) doc.line(x1, y1, x2, y2)
+  if (pointilles) doc.setLineDashPattern([], 0)
 }
 
-/** Page de séparation d'un groupe, suivie d'une page blanche pour garder l'alignement recto-verso. */
-function intercalaire(doc: jsPDF, titre: string, nombre: number): void {
+/** Dessin limité à un rectangle (rognage du fond perdu au pli). */
+function dansZone(doc: jsPDF, r: { x: number; y: number; largeur: number; hauteur: number }, dessin: () => void): void {
+  doc.saveGraphicsState()
+  doc.rect(r.x, r.y, r.largeur, r.hauteur, null)
+  doc.clip()
+  doc.discardPath()
+  dessin()
+  doc.restoreGraphicsState()
+}
+
+/** Consigne d'impression, reprise sur les pages de séparation. */
+export const CONSIGNE_IMPRESSION: Readonly<Record<DispositionBadges, string>> = {
+  "recto-verso": "impression recto-verso, bord long, taille réelle (100 %)",
+  "cote-a-cote": "impression recto seul, taille réelle (100 %), feuille pliée en deux puis découpée",
+}
+
+/** Page de séparation d'un groupe ; en recto-verso, suivie d'une page blanche pour garder l'alignement des faces. */
+function intercalaire(doc: jsPDF, titre: string, nombre: number, disposition: DispositionBadges): void {
   police(doc, "Jakarta", "extrabold", 9, "#004576")
   centre(doc, titre, PLANCHE.largeur / 2, 140, { maxL: 180, taille: 9 })
   police(doc, "Jakarta", "normal", 4, GRIS)
-  centre(doc, `${nombre} badge${nombre > 1 ? "s" : ""} — impression recto-verso, bord long, taille réelle (100 %)`, PLANCHE.largeur / 2, 150)
-  doc.addPage()
+  centre(doc, `${nombre} badge${nombre > 1 ? "s" : ""} — ${CONSIGNE_IMPRESSION[disposition]}`, PLANCHE.largeur / 2, 150)
+  if (disposition === "recto-verso") doc.addPage()
 }
 
 export interface OptionsPlanches {
@@ -194,9 +240,14 @@ export interface OptionsPlanches {
   avatars?: AvatarsImpression
   /** Page de séparation avant chaque groupe (la liste doit être triée par groupe) */
   intercalaires?: boolean
+  /** recto-verso par défaut */
+  disposition?: DispositionBadges
 }
 
-/** PDF A4 portrait : 4 badges par page, page verso en miroir après chaque page recto. */
+/**
+ * PDF A4 portrait. recto-verso : 4 badges par page, page verso en miroir après chaque page recto ; cote-a-cote :
+ * 2 badges par page, recto à gauche et verso à droite, jointifs au pli.
+ */
 export function planchesBadges(
   liste: readonly BadgeDonnees[], fonds: FondsBadges, polices: PolicesChargees, ed: TextesBadge, options: OptionsPlanches = {},
 ): jsPDF {
@@ -209,7 +260,21 @@ export function planchesBadges(
     if (dernier && dernier[0] === g) dernier[1].push(b)
     else lots.push([g, [b]])
   }
+  const disposition = options.disposition ?? "recto-verso"
+  const parPage = BADGES_PAR_PAGE[disposition]
   const cadres = cadresPlanche()
+  const paires = cadresCoteACote()
+  const fondRecto = (b: BadgeDonnees) => {
+    const fond = fonds.recto[cleFondRecto(b)]
+    if (!fond) throw new Error(`Fond recto manquant : ${cleFondRecto(b)}`)
+    return fond
+  }
+  const fondVerso = (b: BadgeDonnees) => {
+    const fond = fonds.verso[b.profil]
+    if (!fond) throw new Error(`Fond verso manquant : ${b.profil}`)
+    return fond
+  }
+  const photo = (b: BadgeDonnees) => options.photos?.get(b.cle) ?? null
   let premiere = true
   const nouvellePage = () => {
     if (!premiere) doc.addPage()
@@ -218,24 +283,27 @@ export function planchesBadges(
   for (const [groupe, badges] of lots) {
     if (groupe !== null) {
       nouvellePage()
-      intercalaire(doc, groupe || "Sans groupe", badges.length)
+      intercalaire(doc, groupe || "Sans groupe", badges.length, disposition)
     }
-    for (let k = 0; k < badges.length; k += 4) {
-      const page = badges.slice(k, k + 4)
+    for (let k = 0; k < badges.length; k += parPage) {
+      const page = badges.slice(k, k + parPage)
       nouvellePage()
-      page.forEach((b, i) => {
-        const fond = fonds.recto[cleFondRecto(b)]
-        if (!fond) throw new Error(`Fond recto manquant : ${cleFondRecto(b)}`)
-        dessinerRecto(doc, b, cadres[i], fond, options.photos?.get(b.cle) ?? null, ed, options.avatars)
-      })
-      traitsDeCoupe(doc)
+      if (disposition === "cote-a-cote") {
+        page.forEach((b, i) => {
+          const { recto, verso } = paires[i]
+          dansZone(doc, zoneFaceCoteACote(recto, "recto"), () => dessinerRecto(doc, b, recto, fondRecto(b), photo(b), ed, options.avatars))
+          dansZone(doc, zoneFaceCoteACote(verso, "verso"), () => dessinerVerso(doc, b, verso, fondVerso(b), ed))
+        })
+        const { coupe, pli } = reperesCoteACote()
+        traits(doc, coupe)
+        traits(doc, pli, true)
+        continue
+      }
+      page.forEach((b, i) => dessinerRecto(doc, b, cadres[i], fondRecto(b), photo(b), ed, options.avatars))
+      traits(doc, reperesDeCoupe())
       doc.addPage()
-      page.forEach((b, i) => {
-        const fond = fonds.verso[b.profil]
-        if (!fond) throw new Error(`Fond verso manquant : ${b.profil}`)
-        dessinerVerso(doc, b, cadreVerso(i), fond, ed)
-      })
-      traitsDeCoupe(doc)
+      page.forEach((b, i) => dessinerVerso(doc, b, cadreVerso(i), fondVerso(b), ed))
+      traits(doc, reperesDeCoupe())
     }
   }
   return doc

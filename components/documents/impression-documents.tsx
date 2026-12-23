@@ -20,6 +20,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { nomFichier, trierParGroupe } from "@/lib/documents/donnees"
 import type { Etape } from "@/lib/documents/generer"
 import { telecharger } from "@/lib/documents/generer"
+import type { DispositionBadges } from "@/lib/documents/mise-en-page"
 import { formatNombre } from "@/lib/format"
 import { addToSelection, applySelection, isAllSelected } from "@/lib/selection"
 import { countLabel, matchesSearch } from "@/lib/table"
@@ -49,11 +50,24 @@ export interface Critere {
 }
 
 export type Generateur<D> = (
-  selection: D[], options: { intercalaires: boolean; etape: (e: Etape) => void },
+  selection: D[], options: { intercalaires: boolean; disposition: DispositionBadges; etape: (e: Etape) => void },
 ) => Promise<{ blob: Blob | null; avertissements: string[] }>
 
 const TOUS = "__tous__"
 const AUCUN = "__aucun__"
+
+/** Dispositions des badges (décisions du 2026-12-23) : côte à côte à plier par défaut, recto-verso au choix. */
+const DISPOSITIONS: Record<DispositionBadges, { libelle: string; consigne: string }> = {
+  "cote-a-cote": {
+    libelle: "Côte à côte, à plier (2 badges par page)",
+    consigne: "Imprimer en recto seul, taille réelle (100 %). Plier la feuille en deux, bord contre bord, puis découper le contour à travers les deux épaisseurs.",
+  },
+  "recto-verso": {
+    libelle: "Recto-verso (4 badges par feuille)",
+    consigne: "Imprimer en recto-verso, bord long, taille réelle (100 %) : la page verso est en miroir.",
+  },
+}
+const DISPOSITION_PAR_DEFAUT: DispositionBadges = "cote-a-cote"
 
 const LIBELLES_MANQUES: Record<string, string> = {
   niveau: "niveau", dortoir: "dortoir", commission: "commission",
@@ -85,6 +99,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
   const [filtres, setFiltres] = useState<Record<string, string>>({})
   const [selection, setSelection] = useState<string[]>([])
   const [regroupement, setRegroupement] = useState(AUCUN)
+  const [disposition, setDisposition] = useState<DispositionBadges>(DISPOSITION_PAR_DEFAUT)
   const [etape, setEtape] = useState<Etape | null>(null)
   const [apercu, setApercu] = useState<string | null>(null)
   const occupe = etape !== null
@@ -130,6 +145,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
       const liste = preparer(choix)
       const { blob, avertissements } = await generer(liste, {
         intercalaires: mode === "telecharger" && type === "badges" && regroupement !== AUCUN,
+        disposition,
         etape: setEtape,
       })
       for (const message of avertissements) toast.warning(message)
@@ -275,8 +291,24 @@ export function ImpressionDocuments<D extends DonneesDocument>({
                   </SelectContent>
                 </Select>
                 {type === "badges" && regroupement !== AUCUN && (
-                  <p className="text-xs text-muted-foreground">Une page de séparation (suivie d&apos;une page blanche) précède chaque groupe.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Une page de séparation{disposition === "recto-verso" ? " (suivie d’une page blanche)" : ""} précède chaque groupe.
+                  </p>
                 )}
+              </div>
+            )}
+            {type === "badges" && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium" htmlFor={`disposition-${nomProfil}`}>Disposition</label>
+                <Select value={disposition} onValueChange={(v) => setDisposition(v as DispositionBadges)}>
+                  <SelectTrigger id={`disposition-${nomProfil}`} className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(DISPOSITIONS) as DispositionBadges[]).map((d) => (
+                      <SelectItem key={d} value={d}>{DISPOSITIONS[d].libelle}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">{DISPOSITIONS[disposition].consigne}</p>
               </div>
             )}
             {options}
