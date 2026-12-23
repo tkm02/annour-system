@@ -180,7 +180,8 @@ export function hasActiveFilters(filtres: FiltresCO): boolean {
 // Logique et libellés communs à tout le back-office (photo absente → silhouette selon le sexe) : lib/silhouettes.ts
 export { PHOTO_NON_FOURNIE, SILHOUETTE_LABELS, silhouetteFor, type Silhouette } from "./silhouettes"
 
-// Remplacement de la photo par le super_admin : mêmes règles que le serveur (contenu réel revérifié côté API)
+// Envoi d'une photo depuis le back-office (fiche CO, séminariste) : mêmes règles que le serveur (contenu réel revérifié
+// côté API)
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const
 export const PHOTO_ACCEPT = PHOTO_TYPES.join(",")
 export const PHOTO_MAX_OCTETS = 5 * 1024 * 1024

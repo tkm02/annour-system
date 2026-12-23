@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Photos gérées depuis le back-office (2026-12-23)
+- Séminaristes (administration et super_admin) : vignette de la photo dans la liste ; section « Photo » dans
+  « Modifier le séminariste » avec Ajouter/Changer et Retirer (aperçu, double confirmation, envoi immédiat,
+  indépendant du formulaire) et mention « Photo à vérifier » pour une photo envoyée par la famille.
+  Nécessite l'API de la même date (`DELETE /registrations/{matricule}/photo`). **Mise en production : l'API d'abord.**
+
 ### Inscriptions au paiement non vérifié (2026-12-22)
 - Séminaristes (administration) : bandeau « N inscriptions non vérifiées » et filtre de paiement « Non vérifiés (à
   régulariser) » (`/seminaristes?paiement=non_verifies`, lien de la notification de consultation d'urgence).

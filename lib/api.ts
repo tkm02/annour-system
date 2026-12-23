@@ -1000,6 +1000,23 @@ export const scientificApi = {
       method: 'DELETE',
     });
   },
+  /** Administration et super_admin (403 sinon ; édition passée : super_admin seul) : ajoute ou remplace la photo,
+   * recadrée et recompressée par le serveur ; l'ancienne photo de cette inscription est supprimée. */
+  replacePhotoSeminariste: async (matricule: string, photo: File) => {
+    const form = new FormData();
+    form.append("photo", photo);
+    const reponse = await apiRequest<{ matricule: string; photo_url: string; validated: boolean; message: string }>(
+      `/registrations/${encodeURIComponent(matricule)}/photo`, { method: "POST", body: form });
+    cachedSeminaristes = null;
+    return reponse;
+  },
+  /** Administration et super_admin : retire la photo (409 s'il n'y en a pas ; photo de l'an dernier détachée seulement) */
+  deletePhotoSeminariste: async (matricule: string) => {
+    const reponse = await apiRequest<{ matricule: string; photo_url: null; message: string }>(
+      `/registrations/${encodeURIComponent(matricule)}/photo`, { method: "DELETE" });
+    cachedSeminaristes = null;
+    return reponse;
+  },
   // ✅ TEST D'ENTRÉE
    saveTestEntree: async (data: TestScore) => {
     
