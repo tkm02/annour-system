@@ -18,6 +18,17 @@ pas une donnée à compléter : le badge porte l'avatar gris selon le sexe (`pub
 formateurs : homme). Sexe inconnu, ou avatar impossible à charger : silhouette neutre dessinée en gris
 (`lib/silhouettes.ts`). Les avatars bleus sont réservés au site public.
 
+## Registre des impressions (badges, 2026-12-23)
+Contrat : `docs/features/impressions-badges.md` du dépôt Backend. Chaque onglet de `/badges` affiche la colonne
+« Impression » (*Non imprimé*, *Imprimé* avec date et auteur, *Modifié depuis l'impression* quand l'empreinte des données
+imprimées a changé) et le filtre « Impression », réglé sur **Non imprimés** par défaut : pour imprimer au fur et à
+mesure, « Tout sélectionner » puis « Imprimer ». Le PDF n'est téléchargé qu'après l'enregistrement du lot par l'API
+(sinon aucun PDF). Une sélection qui contient des badges déjà imprimés demande de les exclure (par défaut) ou de les
+réimprimer avec un motif. « Marquer comme imprimés » enregistre sans PDF les badges sortis avant le registre ;
+« Derniers lots » permet de re-télécharger le même PDF (sans nouvel enregistrement) ou d'annuler un lot raté. Les
+badges visiteurs vierges et les diplômes ne sont pas suivis. Code : `lib/impressions.ts`, `hooks/use-impressions.ts`,
+`components/documents/suivi-impressions.tsx` ; tests `tests/impressions.test.mjs`.
+
 ## Règles
 - **Pépinière** = séminaristes des dortoirs `PEPINIERE-G` / `PEPINIERE-F` : dortoir seul, pas de niveau, diplôme sans
   mention ; QR = matricule (lu par la PWA).

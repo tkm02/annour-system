@@ -269,3 +269,22 @@ test("réinscription (admin) : PATCH lier / délier, matricule encodé, token, e
     return true;
   });
 });
+
+test("impressions des badges : état, lots, enregistrement et annulation (POST avec motif) ; 409 codé", async () => {
+  await api.impressionsApi.etats();
+  await api.impressionsApi.lots({ profil: "sem", limit: 20 });
+  const lot = { id_client: "00000000-0000-4000-8000-000000000001", profil: "sem", mode: "telechargement", reimpression: false,
+    badges: [{ cle: "ANNOUR26-NASSR-001", empreinte: "a".repeat(64) }] };
+  await api.impressionsApi.enregistrer(lot);
+  await api.impressionsApi.annuler("abc/1", "Bourrage papier");
+  assert.equal(path(0), "/admin/impressions");
+  assert.equal(path(1), "/admin/impressions/lots?profil=sem&limit=20");
+  assert.equal(calls[2].method, "POST");
+  assert.deepEqual(JSON.parse(calls[2].body), lot);
+  assert.equal(path(3), "/admin/impressions/lots/abc%2F1/annuler");
+  assert.deepEqual(JSON.parse(calls[3].body), { motif: "Bourrage papier" });
+  assert.equal(calls[3].headers.authorization, "Bearer tok-fictif");
+
+  responder = () => new Response(JSON.stringify({ detail: "1 badge déjà imprimé", code: "deja_imprimes", deja_imprimes: ["X"] }), { status: 409 });
+  await assert.rejects(api.impressionsApi.enregistrer(lot), (e) => e instanceof api.ApiError && e.status === 409 && e.code === "deja_imprimes");
+});

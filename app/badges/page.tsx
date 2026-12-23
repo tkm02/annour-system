@@ -2,13 +2,15 @@
 
 // Badges An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil, données réelles de
 // l'édition courante (CO = fiches validées), A4 recto-verso (4 badges par feuille) ou côte à côte à plier (2 par page).
+// Registre des impressions (2026-12-23) : chaque téléchargement est enregistré, la liste montre d'abord les badges
+// jamais imprimés (docs/features/impressions-badges.md).
 import { useMemo, useState } from "react"
 import { Hash, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/components/common/page-header"
 import { errorText } from "@/components/common/states"
-import { ImpressionDocuments, type Critere, type LigneDocument } from "@/components/documents/impression-documents"
+import { ImpressionDocuments, type Critere, type LigneDocument, type SuiviImpressions } from "@/components/documents/impression-documents"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useBlocageDocuments } from "@/hooks/use-blocage-documents"
 import { useFiltresUrl } from "@/hooks/use-filtres-url"
+import { useImpressions } from "@/hooks/use-impressions"
 import { useListe } from "@/hooks/use-liste"
 import { formateursApi, recensementCoApi, scientificApi, standsApi, visiteursApi, type Formateur, type Seminariste } from "@/lib/api"
 import { sansExpirees } from "@/lib/expiration-inscriptions"
@@ -26,7 +29,9 @@ import {
 import { genererBadges, telecharger, type Etape } from "@/lib/documents/generer"
 import type { DispositionBadges } from "@/lib/documents/mise-en-page"
 import { toutesLesPages } from "@/lib/documents/sources"
+import type { ProfilCode } from "@/lib/documents/profils"
 import { EDITION } from "@/lib/edition"
+import { empreinte, nombreAImprimer } from "@/lib/impressions"
 import { niveauSeminaire } from "@/lib/niveaux"
 import { qualiteLabel } from "@/lib/recensement-co"
 
@@ -83,6 +88,13 @@ export default function BadgesPage() {
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
   const visiteurs = useListe(chargerVisiteurs, "Impossible de charger les visiteurs.")
   const stands = useListe(chargerStandsValides, "Impossible de charger les réservations de stand validées.")
+  const registre = useImpressions()
+  const suivi = (profil: ProfilCode): SuiviImpressions<BadgeDonnees> => ({ profil, registre, empreinte })
+  /** Libellé d'onglet : effectif, puis badges jamais imprimés */
+  const onglet = (libelle: string, lignes: LigneDocument<BadgeDonnees>[]) => {
+    const reste = registre.chargement || registre.erreur ? null : nombreAImprimer(lignes.map((l) => l.donnees.cle), registre.etats)
+    return `${libelle} (${lignes.length}${reste ? ` · ${reste} à imprimer` : ""})`
+  }
 
   const [lignesSem, lignesPep] = useMemo(() => {
     const sem: LigneDocument<BadgeDonnees>[] = []
@@ -132,42 +144,42 @@ export default function BadgesPage() {
       <PageHeader title="Badges" />
       <Tabs value={f.profil} onValueChange={(profil) => modifier({ profil })} className="space-y-6">
         <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="seminaristes">Séminaristes ({lignesSem.length})</TabsTrigger>
-          <TabsTrigger value="pepiniere">Pépinière ({lignesPep.length})</TabsTrigger>
-          <TabsTrigger value="co">Comité ({lignesCO.length})</TabsTrigger>
-          <TabsTrigger value="formateurs">Formateurs ({lignesFormateurs.length})</TabsTrigger>
-          <TabsTrigger value="exposants">Exposants ({lignesExposants.length})</TabsTrigger>
-          <TabsTrigger value="visiteurs">Visiteurs ({lignesVisiteurs.length})</TabsTrigger>
+          <TabsTrigger value="seminaristes">{onglet("Séminaristes", lignesSem)}</TabsTrigger>
+          <TabsTrigger value="pepiniere">{onglet("Pépinière", lignesPep)}</TabsTrigger>
+          <TabsTrigger value="co">{onglet("Comité", lignesCO)}</TabsTrigger>
+          <TabsTrigger value="formateurs">{onglet("Formateurs", lignesFormateurs)}</TabsTrigger>
+          <TabsTrigger value="exposants">{onglet("Exposants", lignesExposants)}</TabsTrigger>
+          <TabsTrigger value="visiteurs">{onglet("Visiteurs", lignesVisiteurs)}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="seminaristes">
           <ImpressionDocuments {...commun} titre="Séminaristes" nomProfil="seminaristes"
             lignes={lignesSem} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
-            criteres={CRITERES_SEM} />
+            criteres={CRITERES_SEM} suivi={suivi("sem")} />
         </TabsContent>
         <TabsContent value="pepiniere">
           <ImpressionDocuments {...commun} titre="Pépinière" nomProfil="pepiniere"
             lignes={lignesPep} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
-            criteres={CRITERES_PEP} />
+            criteres={CRITERES_PEP} suivi={suivi("pep")} />
         </TabsContent>
         <TabsContent value="co">
           <ImpressionDocuments {...commun} titre="Comité d'organisation" nomProfil="comite"
-            lignes={lignesCO} chargement={co.chargement} erreur={co.erreur} onRecharger={co.recharger} criteres={CRITERES_CO} />
+            lignes={lignesCO} chargement={co.chargement} erreur={co.erreur} onRecharger={co.recharger} criteres={CRITERES_CO} suivi={suivi("co")} />
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
-            criteres={CRITERES_FORMATEURS} />
+            criteres={CRITERES_FORMATEURS} suivi={suivi("for")} />
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
-            criteres={CRITERES_EXPOSANTS} />
+            criteres={CRITERES_EXPOSANTS} suivi={suivi("exp")} />
         </TabsContent>
         <TabsContent value="visiteurs" className="space-y-6">
           <ImpressionDocuments {...commun} titre="Visiteurs inscrits" nomProfil="visiteurs"
             lignes={lignesVisiteurs} chargement={visiteurs.chargement} erreur={visiteurs.erreur} onRecharger={visiteurs.recharger}
-            criteres={[]} />
+            criteres={[]} suivi={suivi("vis")} />
           <BadgesVierges edition={edition} premierLibre={lignesVisiteurs.length + 1} blocage={!!blocage} />
         </TabsContent>
       </Tabs>
