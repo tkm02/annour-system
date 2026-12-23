@@ -1,7 +1,7 @@
 "use client"
 
 // Badges An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil, données réelles de
-// l'édition courante (CO = fiches validées), planches A4 de 4 badges recto / verso.
+// l'édition courante (CO = fiches validées), A4 recto-verso (4 badges par feuille) ou côte à côte à plier (2 par page).
 import { useMemo, useState } from "react"
 import { Hash, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -24,14 +24,14 @@ import {
   estPepiniere, nomFichier, numerosStand, type BadgeDonnees,
 } from "@/lib/documents/donnees"
 import { genererBadges, telecharger, type Etape } from "@/lib/documents/generer"
+import type { DispositionBadges } from "@/lib/documents/mise-en-page"
 import { toutesLesPages } from "@/lib/documents/sources"
 import { EDITION } from "@/lib/edition"
 import { niveauSeminaire } from "@/lib/niveaux"
 import { qualiteLabel } from "@/lib/recensement-co"
 
 const NOTES = [
-  "A4 portrait : 4 badges par page (96 × 139 mm), traits de coupe",
-  "Page verso en miroir : imprimer en recto-verso, bord long, taille réelle (100 %)",
+  "A4 portrait, badges de 96 × 139 mm, traits de coupe",
   "QR code : matricule (séminaristes, Pépinière) ou identifiant du profil",
   "Aucune donnée de santé ni téléphone personnel",
 ]
@@ -43,7 +43,9 @@ const chargerFormateurs = async () => (await formateursApi.list()).data
 const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))
 const chargerVisiteurs = () => toutesLesPages((skip, limit) => visiteursApi.list(skip / limit + 1, limit))
 
-async function genererAvecAvertissements(liste: BadgeDonnees[], options: { intercalaires: boolean; etape: (e: Etape) => void }) {
+async function genererAvecAvertissements(
+  liste: BadgeDonnees[], options: { intercalaires: boolean; disposition: DispositionBadges; etape: (e: Etape) => void },
+) {
   const { blob, photosIllisibles } = await genererBadges(liste, options)
   const n = photosIllisibles.length
   return {

@@ -298,6 +298,66 @@ test("rien n'est imprimé à moins de 5 mm du bord (fonds perdus, repères de co
   assert.ok(d.x >= 8.9 - 1e-9 && d.y >= 6.3 - 1e-9);
 });
 
+test("côte à côte : 2 paires par page, recto | verso jointifs, pli au milieu de la feuille, marges 9 mm et 7,3 mm", () => {
+  const p = M.cadresCoteACote();
+  const l = 100 * 0.96;
+  const h = 145 * 0.96;
+  assert.equal(p.length, 2);
+  assert.equal(M.BADGES_PAR_PAGE["cote-a-cote"], 2);
+  assert.equal(M.BADGES_PAR_PAGE["recto-verso"], 4);
+  for (const { recto, verso } of p) {
+    assert.equal(verso.y, recto.y);
+    assert.ok(Math.abs(verso.x - recto.x - l) < 1e-9, "verso collé au recto");
+    assert.ok(Math.abs(verso.x - M.X_PLI) < 1e-9 && Math.abs(M.X_PLI - 105) < 1e-9, "pli au milieu");
+    // feuille pliée en deux : le verso tombe exactement derrière le recto
+    assert.ok(Math.abs((210 - (verso.x + l)) - recto.x) < 1e-9, "symétrie par rapport au pli");
+    assert.equal(recto.k, 0.96);
+  }
+  assert.ok(Math.abs(p[0].recto.x - 9) < 1e-9);
+  assert.ok(Math.abs(p[1].recto.y - p[0].recto.y - h - 4) < 1e-9);
+  assert.ok(p[0].recto.y >= 7 && 297 - (p[1].recto.y + h) >= 7);
+  // mêmes rangées que la planche recto-verso
+  assert.equal(p[0].recto.y, M.cadresPlanche()[0].y);
+  assert.equal(p[1].recto.y, M.cadresPlanche()[2].y);
+});
+
+test("côte à côte : fond perdu rogné au pli, conservé ailleurs, à 5 mm au moins du bord", () => {
+  const perdu = M.FOND_PERDU_BADGE * 0.96;
+  for (const { recto, verso } of M.cadresCoteACote()) {
+    const r = M.zoneFaceCoteACote(recto, "recto");
+    const v = M.zoneFaceCoteACote(verso, "verso");
+    assert.ok(Math.abs(r.x + r.largeur - M.X_PLI) < 1e-9, "recto arrêté au pli");
+    assert.ok(Math.abs(v.x - M.X_PLI) < 1e-9, "verso commence au pli");
+    assert.ok(Math.abs(recto.x - r.x - perdu) < 1e-9 && Math.abs(v.x + v.largeur - (verso.x + 96) - perdu) < 1e-9, "fond perdu extérieur");
+    assert.ok(Math.abs(recto.y - r.y - perdu) < 1e-9 && Math.abs(r.hauteur - 145 * 0.96 - 2 * perdu) < 1e-9, "fond perdu haut et bas");
+    for (const z of [r, v]) {
+      assert.ok(z.x >= M.MARGE_IMPRIMABLE && z.y >= M.MARGE_IMPRIMABLE, "zone");
+      assert.ok(210 - (z.x + z.largeur) >= M.MARGE_IMPRIMABLE && 297 - (z.y + z.hauteur) >= M.MARGE_IMPRIMABLE, "zone");
+    }
+  }
+});
+
+test("côte à côte : repères de coupe sur le contour des paires, repère de pli au milieu, tous dans les marges", () => {
+  const { coupe, pli } = M.reperesCoteACote();
+  const [{ recto }] = M.cadresCoteACote();
+  const xs = new Set(coupe.filter(([x1, , x2]) => x1 === x2).map(([x]) => x.toFixed(6)));
+  assert.deepEqual([...xs], [recto.x.toFixed(6), (recto.x + 2 * 96).toFixed(6)]);
+  assert.equal(pli.length, 2);
+  for (const [x1, , x2] of pli) assert.ok(x1 === M.X_PLI && x2 === M.X_PLI);
+  for (const [x1, y1, x2, y2] of [...coupe, ...pli]) {
+    for (const [x, y] of [[x1, y1], [x2, y2]]) {
+      assert.ok(x >= M.MARGE_IMPRIMABLE - 0.5 && x <= 210 - M.MARGE_IMPRIMABLE + 0.5, `repère x=${x}`);
+      assert.ok(y >= M.MARGE_IMPRIMABLE - 0.5 && y <= 297 - M.MARGE_IMPRIMABLE + 0.5, `repère y=${y}`);
+    }
+  }
+  // aucun repère ne traverse un badge
+  const y0 = recto.y, y1 = M.cadresCoteACote()[1].recto.y + 145 * 0.96;
+  for (const [x1, ya, x2, yb] of [...coupe, ...pli]) {
+    if (x1 === x2) assert.ok(Math.max(ya, yb) <= y0 || Math.min(ya, yb) >= y1, "trait vertical hors des badges");
+    else assert.ok(Math.max(x1, x2) <= recto.x || Math.min(x1, x2) >= recto.x + 2 * 96, "trait horizontal hors des badges");
+  }
+});
+
 test("fonds perdus des badges voisins sans chevauchement (espace de 4 mm)", () => {
   const [a, b] = M.cadresPlanche().map(M.rectFondBadge);
   assert.ok(a.x + a.largeur <= b.x + 1e-9);
@@ -403,6 +463,47 @@ test("planches : recto puis verso par lot de 4, page de séparation + page blanc
   const groupes = [...liste.slice(0, 2).map((b) => ({ ...b, groupe: "A" })), ...liste.slice(2).map((b) => ({ ...b, groupe: "B" }))];
   const avec = planchesBadges(groupes, fondsBadges(groupes), polices, TEXTES_BADGE, { intercalaires: true });
   assert.equal(avec.getNumberOfPages(), 2 + 2 + 2 + 2);
+});
+
+/** Nombre d'opérateurs de rognage (W n) dans les flux de contenu décompressés d'un PDF jsPDF. */
+const rognagesPdf = async (doc) => {
+  const { inflateSync } = await import("node:zlib");
+  const brut = Buffer.from(doc.output("arraybuffer")).toString("latin1");
+  let n = 0;
+  // contenu des pages : dictionnaire réduit à /Length et /Filter (les polices ont /Length1, les images /Subtype)
+  for (const [, flux] of brut.matchAll(/<<\s*\/Length \d+\s*\/Filter \/FlateDecode\s*>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    n += (inflateSync(Buffer.from(flux, "latin1")).toString("latin1").match(/\bW\s+n\b/g) ?? []).length;
+  }
+  return n;
+};
+
+test("côte à côte : 2 badges par page sans page verso, séparation sans page blanche, faces rognées", async () => {
+  const liste = Array.from({ length: 5 }, (_, i) => D.badgeSeminariste({ ...SEM, matricule: `ANNOUR26-HILM-00${i}` }));
+  const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE, { disposition: "cote-a-cote" });
+  assert.equal(doc.getNumberOfPages(), 3);
+  const groupes = [...liste.slice(0, 2).map((b) => ({ ...b, groupe: "A" })), ...liste.slice(2).map((b) => ({ ...b, groupe: "B" }))];
+  const avec = planchesBadges(groupes, fondsBadges(groupes), polices, TEXTES_BADGE, { intercalaires: true, disposition: "cote-a-cote" });
+  assert.equal(avec.getNumberOfPages(), (1 + 1) + (1 + 2));
+  // la disposition par défaut reste le recto-verso ; le côte à côte ajoute un rognage par face (2 × 5), en plus de
+  // ceux des cadres photo communs aux deux dispositions
+  const defaut = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE);
+  assert.equal(defaut.getNumberOfPages(), 4);
+  assert.equal(await rognagesPdf(doc) - await rognagesPdf(defaut), 10);
+});
+
+test("côte à côte : tous les profils se dessinent, fond manquant → erreur explicite", () => {
+  const liste = [
+    D.badgeSeminariste(PEP),
+    D.badgeMembreCO({ id: "65a1b2c3d4e5f60718293a4b", nom: "Diabaté", prenoms: "Ibrahim", commission: "Accueil", qualite: "membre" }, "ANNOUR26"),
+    D.badgeFormateur({ id: "f1", nom: "Sanogo", prenoms: "Moussa" }, "ANNOUR26"),
+    D.badgeVisiteur({ id: "v1", nom: "Bamba", prenom: "Fatou" }, 1, "ANNOUR26"),
+    ...D.badgesVisiteursVierges(2, 2, "ANNOUR26"),
+  ];
+  const doc = planchesBadges(liste, fondsBadges(liste), polices, TEXTES_BADGE, { disposition: "cote-a-cote" });
+  assert.equal(doc.getNumberOfPages(), 3);
+  const fonds = fondsBadges(liste);
+  delete fonds.verso.co;
+  assert.throws(() => planchesBadges(liste, fonds, polices, TEXTES_BADGE, { disposition: "cote-a-cote" }), /Fond verso manquant : co/);
 });
 
 test("planches : tous les profils et une fiche vide se dessinent sans erreur", () => {

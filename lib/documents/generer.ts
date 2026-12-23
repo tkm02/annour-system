@@ -3,6 +3,7 @@
 import { EDITION } from "../edition"
 import { parametresPrets } from "../parametres-edition"
 import { fondsNecessaires, planchesBadges, type FondsBadges, type TextesBadge } from "./badges"
+import type { DispositionBadges } from "./mise-en-page"
 import { diplomesPDF, type TextesDiplome } from "./diplomes"
 import type { BadgeDonnees, DiplomeDonnees } from "./donnees"
 import { chargerAvatars, chargerPhotos, fichierEnDataUrl } from "./images"
@@ -31,9 +32,10 @@ export interface ResultatBadges {
   photosIllisibles: string[]
 }
 
-/** Badges (liste déjà triée) : PDF A4 de planches recto / verso. */
+/** Badges (liste déjà triée) : PDF A4, recto-verso (par défaut) ou côte à côte. */
 export async function genererBadges(
-  liste: readonly BadgeDonnees[], options: { intercalaires?: boolean; etape?: (e: Etape) => void } = {},
+  liste: readonly BadgeDonnees[],
+  options: { intercalaires?: boolean; disposition?: DispositionBadges; etape?: (e: Etape) => void } = {},
 ): Promise<ResultatBadges> {
   const { etape } = options
   etape?.({ libelle: "Chargement des polices et des fonds" })
@@ -42,7 +44,9 @@ export async function genererBadges(
   const { photos, illisibles } = await chargerPhotos(liste, (faits, total) => etape?.({ libelle: "Chargement des photos", faits, total }))
   etape?.({ libelle: "Mise en page du PDF" })
   await new Promise((r) => setTimeout(r, 0)) // laisse l'interface afficher l'étape
-  const doc = planchesBadges(liste, fonds, polices, textesBadge(), { photos, avatars, intercalaires: options.intercalaires })
+  const doc = planchesBadges(liste, fonds, polices, textesBadge(), {
+    photos, avatars, intercalaires: options.intercalaires, disposition: options.disposition,
+  })
   return { blob: doc.output("blob"), photosIllisibles: illisibles }
 }
 
