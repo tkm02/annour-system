@@ -8,7 +8,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : 
 - Séminaristes (administration et super_admin) : vignette de la photo dans la liste ; section « Photo » dans
   « Modifier le séminariste » avec Ajouter/Changer et Retirer (aperçu, double confirmation, envoi immédiat,
   indépendant du formulaire) et mention « Photo à vérifier » pour une photo envoyée par la famille.
-  Nécessite l'API de la même date (`DELETE /registrations/{matricule}/photo`). **Mise en production : l'API d'abord.**
+- Fiches CO : boutons Changer/Ajouter et Retirer la photo ouverts à l'administration (auparavant super_admin seul) ;
+  la suppression d'un email reste réservée au super_admin.
+  Nécessite l'API de la même date (`DELETE /registrations/{matricule}/photo`, routes photo CO ouvertes à
+  l'administration). **Mise en production : l'API d'abord.**
 
 ### Inscriptions au paiement non vérifié (2026-12-22)
 - Séminaristes (administration) : bandeau « N inscriptions non vérifiées » et filtre de paiement « Non vérifiés (à
