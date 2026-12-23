@@ -55,6 +55,29 @@ function poserFond(doc: jsPDF, fond: string, alias: string, c: Cadre): void {
   doc.addImage(fond, "JPEG", r.x, r.y, r.largeur, r.hauteur, alias, "FAST")
 }
 
+/** Hauteurs de Plus Jakarta Sans ExtraBold (em) : majuscule accentuée (Î, É) et jambage (g, p, y). */
+const ASCENDANT_ACCENT = 1.02
+const JAMBAGE = 0.22
+/** Bas du libellé de la tuile (ligne de base) et espace minimal sous lui, haut de la bordure basse (gabarit, mm). */
+const BAS_LIBELLE = 4.1
+const ESPACE_LIBELLE = 0.8
+const BAS_TUILE = 15.5
+
+/**
+ * Lignes de base (mm sous le haut de la tuile) d'une valeur de `n` lignes en police de `taille` mm : une ligne à 9,4 ;
+ * sur deux lignes, bloc centré sur 9,4 mais abaissé si besoin pour qu'une majuscule accentuée ne touche pas le libellé.
+ */
+export function lignesValeurTuile(n: number, taille: number): number[] {
+  const pas = taille * 1.12
+  const premiere = n > 1
+    ? Math.max(9.4 - (n - 1) * taille * 0.5, BAS_LIBELLE + ESPACE_LIBELLE + ASCENDANT_ACCENT * taille)
+    : 9.4
+  return Array.from({ length: n }, (_, i) => premiere + i * pas)
+}
+
+/** Limites verticales de la zone de la valeur, pour les tests. */
+export const ZONE_VALEUR_TUILE = { haut: BAS_LIBELLE + ESPACE_LIBELLE, bas: BAS_TUILE, ascendant: ASCENDANT_ACCENT, jambage: JAMBAGE } as const
+
 function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number, t: Tuile): void {
   const { X, Y, T } = repere(c)
   doc.setLineWidth(T(0.45))
@@ -81,8 +104,8 @@ function tuile(doc: jsPDF, p: Profil, c: Cadre, x: number, y: number, l: number,
     // valeur longue : police réduite tant qu'elle ne tient pas sur deux lignes, puis « … »
     while (taille > 2.4 && lignesAjustees(doc, t.valeur, T(l - 4), 9).length > 2) police(doc, "Jakarta", "extrabold", T(taille -= 0.1))
     const lignes = lignesAjustees(doc, t.valeur, T(l - 4), 2)
-    lignes.forEach((ligne, i) =>
-      centre(doc, ligne, cx, Y(y + 9.4 + i * taille * 1.12 - (lignes.length - 1) * taille * 0.5), { maxL: T(l - 3), taille: T(taille) }),
+    lignesValeurTuile(lignes.length, taille).forEach((dy, i) =>
+      centre(doc, lignes[i], cx, Y(y + dy), { maxL: T(l - 3), taille: T(taille) }),
     )
   }
 }
