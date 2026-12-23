@@ -1,6 +1,7 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
 import { EDITION, type ParametresEdition } from "./edition";
+import type { EtatImpression, LotImpression, NouveauLot } from "./impressions";
 import type { MotifSuppression } from "./suppression";
 import type {
   Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
@@ -1578,6 +1579,22 @@ export interface FiltresStands {
   paiement?: "paye" | "non_paye" | "a_rembourser";
 }
 
+// Registre des impressions de badges (administration, super_admin ; docs/features/impressions-badges.md)
+export const impressionsApi = {
+  /** Badges déjà imprimés (impressions non annulées) ; un badge absent n'a jamais été imprimé */
+  etats: () => apiRequest<{ edition: string; etats: EtatImpression[] }>("/admin/impressions"),
+  lots: (params: { profil?: string; limit?: number } = {}) =>
+    apiRequest<{ edition: string; lots: LotImpression[] }>(`/admin/impressions/lots${toQuery({ ...params })}`),
+  /** 409 (code « deja_imprimes ») si un badge est déjà imprimé et que `reimpression` est faux */
+  enregistrer: (lot: NouveauLot) =>
+    apiRequest<LotImpression>("/admin/impressions/lots", { method: "POST", body: JSON.stringify(lot) }),
+  annuler: (id: string, motif: string) =>
+    apiRequest<LotImpression>(`/admin/impressions/lots/${encodeURIComponent(id)}/annuler`, {
+      method: "POST",
+      body: JSON.stringify({ motif }),
+    }),
+};
+
 export const standsApi = {
   list: (params: FiltresStands & { skip?: number; limit?: number } = {}) =>
     apiRequest<{ total: number; data: ReservationStand[] }>(`/admin/stands${toQuery({ ...params })}`),
@@ -2193,6 +2210,7 @@ export default {
   visiteursApi,
   formateursApi,
   standsApi,
+  impressionsApi,
   paiementWaveApi,
   waveFinanceApi,
   bulletinsApi,
