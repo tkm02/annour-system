@@ -506,6 +506,39 @@ test("côte à côte : tous les profils se dessinent, fond manquant → erreur e
   assert.throws(() => planchesBadges(liste, fonds, polices, TEXTES_BADGE, { disposition: "cote-a-cote" }), /Fond verso manquant : co/);
 });
 
+test("tuiles : valeur sur deux lignes sous le libellé et au-dessus du bas de la tuile, une ligne inchangée", async () => {
+  const { lignesValeurTuile, ZONE_VALEUR_TUILE: Z } = await import("../lib/documents/badges.ts");
+  for (let t = 2.4; t <= 4 + 1e-9; t += 0.1) {
+    assert.deepEqual(lignesValeurTuile(1, t), [9.4]);
+    const [b0, b1] = lignesValeurTuile(2, t);
+    assert.ok(b0 - Z.ascendant * t >= Z.haut - 1e-9, `taille ${t.toFixed(1)} : première ligne sur le libellé`);
+    assert.ok(b1 + Z.jambage * t <= Z.bas + 1e-9, `taille ${t.toFixed(1)} : seconde ligne hors de la tuile`);
+    assert.ok(Math.abs(b1 - b0 - 1.12 * t) < 1e-9);
+  }
+});
+
+test("badge : un nom de dortoir long sur deux lignes ne chevauche plus le libellé « DORTOIR »", async () => {
+  const { jsPDF } = await import("jspdf");
+  const { enregistrerPolices } = await import("../lib/documents/polices.ts");
+  const { dessinerRecto, ZONE_VALEUR_TUILE: Z } = await import("../lib/documents/badges.ts");
+  const PT_MM = 0.352778;
+  for (const dortoir of ["Hilm – Maîtrise de soi", "Îlot Éclairé – Persévérance et Endurance"]) {
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    enregistrerPolices(doc, polices);
+    const textes = [];
+    const text = doc.text.bind(doc);
+    doc.text = (t, x, y, ...rest) => { textes.push({ t, y, taille: doc.getFontSize() * PT_MM }); return text(t, x, y, ...rest); };
+    const c = M.cadresPlanche()[0];
+    dessinerRecto(doc, D.badgeSeminariste({ ...SEM, dortoir, photo_url: null }), c, fond, null, TEXTES_BADGE);
+    const i = textes.findIndex((x) => x.t === "DORTOIR");
+    assert.ok(i >= 0, "libellé DORTOIR absent");
+    const valeur = textes.slice(i + 1, i + 3);
+    assert.equal(valeur.map((x) => x.t).join(" ").replace(/\s+/g, " "), dortoir.replace(/\s+/g, " "), "valeur sur deux lignes");
+    const haut = valeur[0].y - Z.ascendant * valeur[0].taille;
+    assert.ok(haut >= textes[i].y + 0.5 * c.k, `${dortoir} : ${(haut - textes[i].y).toFixed(2)} mm sous le libellé`);
+  }
+});
+
 test("planches : tous les profils et une fiche vide se dessinent sans erreur", () => {
   const liste = [
     D.badgeSeminariste({ matricule: "M-1", nom: null, prenom: null, niveau: null, dortoir: null }),
