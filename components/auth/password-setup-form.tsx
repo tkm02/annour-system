@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { AuthCard } from "@/components/auth/auth-shell"
 import { ApiError, comptesApi, etatLien, type EtatLien, type UsageLien, type VerificationLien } from "@/lib/api"
-import { MOT_DE_PASSE_MAX, jetonDepuisRecherche, reglesMotDePasse, reglesRespectees, sansJeton } from "@/lib/mot-de-passe"
+import { MOT_DE_PASSE_MAX, jetonDepuisLien, reglesMotDePasse, reglesRespectees, sansJeton } from "@/lib/mot-de-passe"
 
 const TEXTES: Record<UsageLien, { titre: string; description: string; bouton: string; succes: string }> = {
   activation: {
@@ -64,7 +64,7 @@ export default function PasswordSetupForm({ usage }: { usage: UsageLien }) {
   const textes = TEXTES[usage]
   // Le jeton est lu une seule fois à l'initialisation (composant client, pages sans rendu serveur des données)
   const [jeton] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : jetonDepuisRecherche(window.location.search))
+    typeof window === "undefined" ? null : jetonDepuisLien(window.location.hash, window.location.search))
   // Même état initial au rendu serveur et au premier rendu client (pas d'écart d'hydratation)
   const [etape, setEtape] = useState<Etape>({ nom: "verification" })
   const [password, setPassword] = useState("")
@@ -185,7 +185,8 @@ export default function PasswordSetupForm({ usage }: { usage: UsageLien }) {
           {/* Politique affichée en direct (règles de lib/mot-de-passe.ts ; l'API reste seule juge) */}
           <div id="regles-mot-de-passe" className="space-y-2 rounded-lg border border-border p-3">
             <p className="text-sm font-medium text-foreground">Votre mot de passe doit :</p>
-            <ul className="space-y-1.5 text-sm" aria-live="polite">
+            {/* Pas d'aria-live : la liste est annoncée avec le champ (aria-describedby), pas à chaque frappe (F-48 n° 19) */}
+            <ul className="space-y-1.5 text-sm">
               {regles.map((r) => (
                 <li key={r.id} className={r.ok ? "flex items-start gap-2 text-success" : "flex items-start gap-2 text-muted-foreground"}>
                   {r.ok

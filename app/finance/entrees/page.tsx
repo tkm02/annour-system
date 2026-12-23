@@ -142,7 +142,6 @@ export default function EntreesPage() {
     <DashboardLayout>
       <PageHeader
         title="Entrées"
-        description="Inscriptions, dons, ventes et stands (plus récentes d'abord)."
         actions={
           // TAF lot 3 : l'administration consulte les finances sans les modifier (l'API refuse aussi : 403)
           canWrite && (
@@ -156,9 +155,8 @@ export default function EntreesPage() {
 
       <DataTable
         caption="Entrées financières"
-        toolbar={
+        filterBar={
           <FilterBar
-            surface="carte"
             search={recherche}
             onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
             searchLabel="Recherche (libellé, payeur, matricule, référence)"
@@ -198,7 +196,7 @@ export default function EntreesPage() {
         renderCard={(t) => (
           <button type="button" onClick={() => setSelected(t.reference)}
             aria-label={`Voir le détail de l'entrée ${t.reference}`}
-            className="flex w-full items-start justify-between gap-3 rounded-[18px] bg-tint p-4 text-left hover:bg-tint-2">
+            className="flex w-full items-start justify-between gap-3 rounded-[18px] bg-card p-4 text-left shadow-soft hover:bg-tint">
             <span className="min-w-0">
               <span className="block text-sm font-semibold">{t.libelle}</span>
               <span className="block text-xs text-muted-foreground">

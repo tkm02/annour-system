@@ -85,7 +85,7 @@ export interface InfosFormValues {
 
 /** Informations médicales : champs modifiés seulement ; allergies/antécédents vidés → null ; contact non vide. */
 export function diffInformations(
-  original: { contact_parent: string; allergies: string | null; antecedents_medicaux: string | null; date_naissance: string | null },
+  original: { contact_parent: string | null; allergies: string | null; antecedents_medicaux: string | null; date_naissance: string | null },
   values: InfosFormValues,
 ): { update: Record<string, string | null>; error: string | null; champ?: keyof InfosFormValues } {
   const update: Record<string, string | null> = {}

@@ -43,6 +43,22 @@ export function actionLien(user: CompteResume): ActionLien | null {
 /** Le compte en attente s'active par son lien : la bascule activé / désactivé ne s'applique qu'aux comptes activés. */
 export const basculePossible = (user: CompteResume) => statutCompte(user) !== "en_attente"
 
+/** Réponse de `PATCH /admin/users/{id}` (bascule) */
+export interface ReponseBascule {
+  message?: string
+  is_active?: boolean
+}
+
+/**
+ * Compte après la bascule, d'après la réponse de l'API. B-55 : un compte jamais activé puis bloqué est débloqué par
+ * la bascule ; il redevient « en attente d'activation » et ne devient pas actif.
+ */
+export function apresBascule<T extends CompteResume>(user: T, reponse: ReponseBascule | null | undefined): T {
+  const actif = typeof reponse?.is_active === "boolean" ? reponse.is_active : !user.is_active
+  const debloque = !user.is_active && !actif
+  return { ...user, is_active: actif, en_attente_activation: debloque ? true : user.en_attente_activation }
+}
+
 interface Identite {
   id?: string | null
   username?: string | null
@@ -118,6 +134,27 @@ export function champCsv(valeur: string | null | undefined): string {
   return /[",;\n\r]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte
 }
 
+interface CompteExporte extends CompteResume {
+  username: string
+  email: string
+  nom?: string | null
+  prenom?: string | null
+  role: string
+}
+
+/**
+ * Export CSV des comptes (F-22) : tous les comptes de la recherche en cours, champs quotés si besoin et formules
+ * neutralisées (champCsv), BOM UTF-8 pour Excel. Le libellé du rôle est fourni par l'appelant (lib/roles).
+ */
+export function csvComptes(comptes: CompteExporte[], libelleRole: (role: string) => string): string {
+  const lignes = [
+    ["Nom d'utilisateur", "Email", "Nom", "Prénom", "Rôle", "Statut"],
+    ...comptes.map((u) => [u.username, u.email, (u.nom || "").toUpperCase(), u.prenom || "", libelleRole(u.role),
+      LIBELLES_STATUT[statutCompte(u)]]),
+  ]
+  return "\uFEFF" + lignes.map((l) => l.map((v) => champCsv(v)).join(",")).join("\n")
+}
+
 /** Navigateur résumé (le journal garde l'en-tête complet, l'écran n'en montre que l'essentiel). */
 export function navigateurCourt(userAgent: string | null | undefined): string {
   if (!userAgent) return "—"
@@ -127,3 +164,11 @@ export function navigateurCourt(userAgent: string | null | undefined): string {
     : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Autre navigateur"
   return `${nav} (${appareil})`
 }
+
+/** Formulaires publics protégés par le verrou d'identité (B-33) */
+export const LIBELLES_FORMULAIRES: Record<string, string> = {
+  recensement_co: "Recensement CO",
+  reinscription: "Réinscription",
+}
+
+export const libelleFormulaire = (formulaire: string) => LIBELLES_FORMULAIRES[formulaire] ?? formulaire

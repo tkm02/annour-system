@@ -2,7 +2,6 @@ import type React from "react"
 import type { Metadata } from "next"
 import { Plus_Jakarta_Sans } from "next/font/google"
 import { GeistMono } from "geist/font/mono"
-import AnalyticsSansJeton from "@/components/layout/analytics"
 import DefilementDiscret from "@/components/layout/defilement-discret"
 import { AuthProvider } from "@/contexts/auth-context"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
@@ -43,7 +42,6 @@ export default function RootLayout({
           </AuthProvider>
         </ThemeProvider>
         <DefilementDiscret />
-        <AnalyticsSansJeton />
       </body>
     </html>
   )

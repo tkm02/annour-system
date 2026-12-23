@@ -7,12 +7,13 @@
 | Sujet | État actuel | Règle |
 |---|---|---|
 | Variables d'environnement | `NEXT_PUBLIC_API_URL` : publique, incluse dans le bundle ; données de l'édition dans `lib/edition.ts` (publiques, imprimées) | ne jamais y mettre de secret |
-| Jeton de session | JWT dans `localStorage` (`authToken`, `user`) | exposé en cas de XSS : pas de HTML non échappé, CSP à mettre en place (ADR) |
-| Expiration | 401 avec token, ou 403 « Compte désactivé » avec token (F-21) → `logout()` et retour à la connexion (`lib/api.ts`) ; tout autre 403 garde la session | conserver ce comportement pour tout nouvel appel |
+| Jeton de session | JWT dans `localStorage` (`authToken`, `user`) | exposé en cas de XSS : pas de HTML non échappé ; CSP appliquée en production (`lib/entetes-securite.mjs`) ; cookie HttpOnly à décider (F-05, ADR en janvier) |
+| Expiration | 401 avec token, ou 403 compte désactivé avec token (F-21 : code stable `compte_desactive`, ou texte « Compte désactivé » des API antérieures) → `logout()` et retour à la connexion (`lib/api.ts`) ; tout autre 403 garde la session | conserver ce comportement pour tout nouvel appel |
 | Autorisation | menus filtrés par rôle, garde client `protected-route.tsx` | confort uniquement : l'API reste juge ; afficher proprement les 403 |
 | Données sensibles à l'écran | santé, finances, identité, photos | pas de `console.log` de données, pas de données dans les URL, PDF générés côté client sans stockage |
-| Analytics | `@vercel/analytics` (`components/layout/analytics.tsx`) | ne transmettre aucune donnée personnelle dans les événements ; le paramètre `jeton` est retiré des adresses (`beforeSend`) |
-| Liens d'activation / réinitialisation (TAF lot 3) | jeton dans `?jeton=` | lu une fois, retiré de la barre d'adresse et de l'**historique de l'onglet** (pas de l'historique global du navigateur ni des journaux de requêtes Vercel : F-40), jamais stocké ; pages `/activer`, `/reinitialiser` en `noindex` et `referrer: no-referrer` ; appels publics sans le jeton de session locale ; charges utiles Vercel Analytics à contrôler en préproduction (F-41) |
+| Analytics | aucun (Vercel Analytics retiré le 2026-12-22, F-41) | ne pas réintroduire de mesure d'audience sans décision ni contrôle des adresses envoyées |
+| CSP | `Content-Security-Policy` appliquée en production ; `Content-Security-Policy-Report-Only` avec images limitées à `https://res.cloudinary.com` (F-39) | recette : aucune violation `img-src` dans la console sur les pages à photos (séminaristes, badges, certificats, CO, santé) ; puis rendre la politique stricte appliquée |
+| Liens d'activation / réinitialisation (TAF lot 3) | jeton dans le fragment `#jeton=` (B-50 / F-40, jamais envoyé au serveur ni journalisé par Vercel) ; l'ancien format `?jeton=` reste lu jusqu'au 2027-02-01 | lu une fois, retiré de la barre d'adresse et de l'historique de l'onglet, jamais stocké ; pages `/activer`, `/reinitialiser` en `noindex` et `referrer: no-referrer` ; appels publics sans le jeton de session locale |
 | Exports CSV | `/acces` | valeurs commençant par `= + - @` (ou tabulation / retour chariot) préfixées d'une apostrophe (`champCsv`, `lib/comptes.ts`) |
 | Rôles (TAF lot 3) | `super_admin` seul à gérer les accès ; `admin` lit les finances sans les modifier | boutons masqués par `canManageAccess` / `canWriteFinance` (`lib/roles.ts`) : confort, l'API renvoie 403 |
 | Secrets Git | gitleaks en CI (diff bloquant), `.next/` exclu | — |

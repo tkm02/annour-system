@@ -6,6 +6,18 @@ import { matchesSearch } from "./table"
 /** Valeur « aucun filtre » de chaque liste déroulante. */
 export const TOUS = "tous"
 
+/**
+ * Filtre de paiement « non vérifiés » : inscriptions dont le paiement n'est pas vérifié (en attente, rejeté, erreur,
+ * remboursé, expiré). Elles ne participent à aucune activité (tests, présences, consultations, bulletin, badge) tant
+ * que la commission Finances n'a pas vérifié le paiement (décision du 2026-12-22). Lien des notifications de l'API.
+ */
+export const PAIEMENTS_NON_VERIFIES = "non_verifies"
+const STATUTS_VERIFIES = ["verifie", "completed", "verifie_historique"]
+
+/** Vrai si le statut de paiement est connu (administration) et non vérifié. */
+export const inscriptionNonVerifiee = (status: string | null | undefined) =>
+  !!status && !STATUTS_VERIFIES.includes(status)
+
 export interface SeminaristeFilters {
   /** Texte libre : chaque mot dans le nom, le prénom ou le matricule (casse, accents et ordre ignorés, comme Notes) */
   search: string
@@ -77,7 +89,10 @@ export function matchesSeminaristeFilters(
   const matchesDortoir =
     filters.dortoir === TOUS || (seminarist.dortoir ?? "").toLowerCase().includes(filters.dortoir.toLowerCase())
   const matchesNiveau = filters.niveau === TOUS || seminarist.niveau_academique === filters.niveau
-  const matchesPaiement = filters.paiement === TOUS || seminarist.payment_status === filters.paiement
+  const matchesPaiement = filters.paiement === TOUS
+    || (filters.paiement === PAIEMENTS_NON_VERIFIES
+      ? inscriptionNonVerifiee(seminarist.payment_status)
+      : seminarist.payment_status === filters.paiement)
   const matchesReinscriptionFiltre = matchesReinscription(seminarist, filters.reinscription)
 
   return matchesRecherche && matchesGenre && matchesDortoir && matchesNiveau && matchesPaiement && matchesReinscriptionFiltre

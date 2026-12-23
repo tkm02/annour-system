@@ -179,7 +179,6 @@ export default function MembresCOPage() {
     <DashboardLayout>
       <PageHeader
         title="Membres CO 2025 (archives)"
-        description="Modification et suppression des membres de l'édition précédente. Les badges se génèrent depuis la page Badges."
       />
 
       <FilterBar
@@ -233,7 +232,7 @@ export default function MembresCOPage() {
       <EditDialog membre={editing} onClose={() => setEditing(null)} onSaved={load} />
       <ConfirmDialog open={!!toDelete} busy={deleting} onCancel={() => setToDelete(null)} onConfirm={remove}
         title={`Supprimer ${toDelete?.nom ?? ""} ${toDelete?.prenoms ?? ""} ?`}
-        description="Le membre sera définitivement supprimé et n'apparaîtra plus dans la page Badges." />
+        description="Le membre sera définitivement supprimé." />
     </DashboardLayout>
   )
 }

@@ -2,14 +2,11 @@
 
 // Diplômes et certificats An-Nour (lot 6, plan docs/taf/05_BADGES_DIPLOMES_PLAN.md) : un onglet par profil,
 // A4 paysage, un document par page. Textes de l'édition : lib/edition.ts.
-// Anciens gabarits (dont les attestations des donateurs) : /certificats/anciens.
-import Link from "next/link"
 import { useMemo } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { ImpressionDocuments, type Critere, type LigneDocument } from "@/components/documents/impression-documents"
 import DashboardLayout from "@/components/layout/dashboard-layout"
-import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -37,7 +34,7 @@ const NOTES = [
   "Sans QR code de vérification tant que la page publique n'existe pas",
 ]
 
-const chargerSeminaristes = async () => sansExpirees((await scientificApi.getSeminaristes(1, 10000)).data as Seminariste[])
+const chargerSeminaristes = async () => sansExpirees((await scientificApi.getSeminaristesSansSante()).data as Seminariste[])
 const chargerCO = () => toutesLesPages((skip, limit) => recensementCoApi.list({ statut: "validee", skip, limit }))
 const chargerFormateurs = async () => (await formateursApi.list()).data
 const chargerStandsValides = () => toutesLesPages((skip, limit) => standsApi.list({ statut: "validee", skip, limit }))
@@ -134,11 +131,7 @@ export default function DiplomesPage() {
 
   return (
     <DashboardLayout>
-      <PageHeader
-        title="Diplômes et certificats"
-        description={`Édition ${EDITION.annee} : diplôme de fin de séminaire, diplôme de la Pépinière, certificats de reconnaissance (comité), d'honneur (formateurs) et de participation (exposants).`}
-        actions={<Button variant="outline" asChild><Link href="/certificats/anciens">Anciens modèles</Link></Button>}
-      />
+      <PageHeader title="Diplômes et certificats" />
       <Tabs defaultValue="seminaristes" className="space-y-6">
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="seminaristes">Séminaristes ({lignesSem.length})</TabsTrigger>
@@ -149,30 +142,25 @@ export default function DiplomesPage() {
         </TabsList>
         <TabsContent value="seminaristes">
           <ImpressionDocuments {...commun} titre="Séminaristes" nomProfil="seminaristes"
-            description="Diplôme de fin de séminaire, avec le niveau attribué au test d'entrée (sans mention)."
             lignes={lignesSem} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_SEM} />
         </TabsContent>
         <TabsContent value="pepiniere">
           <ImpressionDocuments {...commun} titre="Pépinière" nomProfil="pepiniere"
-            description="Diplôme de la Pépinière, sans niveau ni mention."
             lignes={lignesPep} chargement={seminaristes.chargement} erreur={seminaristes.erreur} onRecharger={seminaristes.recharger}
             criteres={CRITERES_PEP} />
         </TabsContent>
         <TabsContent value="co">
           <ImpressionDocuments {...commun} titre="Comité d'organisation" nomProfil="comite"
-            description="Certificat de reconnaissance des membres dont la fiche CO est validée : qualité et commission."
             lignes={lignesCO} chargement={co.chargement} erreur={co.erreur} onRecharger={co.recharger} criteres={CRITERES_CO} />
         </TabsContent>
         <TabsContent value="formateurs">
           <ImpressionDocuments {...commun} titre="Formateurs" nomProfil="formateurs"
-            description="Certificat d'honneur des formateurs de l'édition, avec le module enseigné s'il est renseigné."
             lignes={lignesFormateurs} chargement={formateurs.chargement} erreur={formateurs.erreur} onRecharger={formateurs.recharger}
             criteres={CRITERES_FORMATEURS} />
         </TabsContent>
         <TabsContent value="exposants">
           <ImpressionDocuments {...commun} titre="Exposants" nomProfil="exposants"
-            description="Certificat de participation de chaque exposant des réservations de stand validées (second exposant compris)."
             lignes={lignesExposants} chargement={stands.chargement} erreur={stands.erreur} onRecharger={stands.recharger}
             criteres={CRITERES_EXPOSANTS} />
         </TabsContent>

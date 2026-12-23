@@ -12,6 +12,7 @@ import Field from "@/components/common/field"
 import AddConsultationModal from "@/components/health/add-consultation-modal"
 import ConsultationModal from "@/components/health/consultation-modal"
 import DossierSante, { BandeauVital, NON_RENSEIGNE, ParentAPrevenir } from "@/components/health/dossier-sante"
+import MedicamentsPatient from "@/components/health/medicaments-patient"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -19,7 +20,7 @@ import { santeApi, type Consultation, type FicheMedicale } from "@/lib/api"
 import { diffInformations, type InfosFormValues } from "@/lib/consultation-form"
 import { exportFicheMedicalePdf } from "@/lib/fiche-medicale-pdf"
 import { formatDate } from "@/lib/format"
-import { niveauSeminaire } from "@/lib/niveaux"
+import { TYPE_PATIENT_LABELS, champsSejour, estSeminariste, etatCivil, typePatient } from "@/lib/patient"
 import { saisieModifiee } from "@/lib/saisie"
 
 const LIMIT = 10
@@ -27,7 +28,7 @@ const LIMIT = 10
 const INFOS_FORM = "fiche-infos-form"
 
 const valeursInitiales = (fiche: FicheMedicale): InfosFormValues => ({
-  contact_parent: fiche.informations_medicales.contact_parent,
+  contact_parent: fiche.informations_medicales.contact_parent ?? "",
   allergies: fiche.informations_medicales.allergies ?? "",
   antecedents_medicaux: fiche.informations_medicales.antecedents_medicaux ?? "",
   date_naissance: fiche.patient.date_naissance ?? "",
@@ -103,7 +104,11 @@ function InfosForm({ fiche, onSaved, onCancel, onDirtyChange, onSavingChange }: 
   )
 }
 
-/** F-S2 / F-S3 / F-S4 : fiche médicale du patient, informations médicales et historique des consultations. */
+/**
+ * F-S2 / F-S3 / F-S4 : fiche médicale du patient, informations médicales et historique des consultations.
+ * `matricule` : celui d'un séminariste, ou la référence du badge d'un membre du CO ou d'un formateur (informations
+ * médicales alors en lecture seule : celles du recensement CO, aucune pour un formateur).
+ */
 export default function HealthSeminaristModal({ matricule, onClose }: { matricule: string | null; onClose: () => void }) {
   const [fiche, setFiche] = useState<FicheMedicale | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -227,9 +232,11 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
       <Button key="pdf" variant="outline" className="gap-2" onClick={exportPdf} disabled={exporting}>
         {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}Fiche complète (PDF)
       </Button>
-      <Button key="modifier" type="button" variant="outline" className="gap-2" onClick={() => setEditingInfos(true)}>
-        <Pencil className="h-4 w-4" aria-hidden="true" /><span>Modifier<span className="max-sm:sr-only"> les informations</span></span>
-      </Button>
+      {estSeminariste(fiche.patient) && (
+        <Button key="modifier" type="button" variant="outline" className="gap-2" onClick={() => setEditingInfos(true)}>
+          <Pencil className="h-4 w-4" aria-hidden="true" /><span>Modifier<span className="max-sm:sr-only"> les informations</span></span>
+        </Button>
+      )}
       <Button key="ajouter" type="button" className="gap-2 max-sm:basis-full" onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nouvelle consultation</Button>
     </>
   )
@@ -240,7 +247,7 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
       onRequestClose={requestClose}
       large
       titre={p ? p.nom_prenoms : "Fiche médicale"}
-      description={p ? `Fiche médicale · ${p.matricule} · ${p.age} ans · ${p.sexe === "F" ? "Féminin" : "Masculin"}` : matricule}
+      description={p ? [estSeminariste(p) ? "Fiche médicale" : `Fiche médicale · ${TYPE_PATIENT_LABELS[typePatient(p.type)]}`, p.matricule, etatCivil(p)].filter(Boolean).join(" · ") : matricule}
       photo={p ? { url: p.photo_url, sexe: p.sexe } : undefined}
       entete={infos && <BandeauVital infos={infos} />}
       pied={pied}
@@ -253,17 +260,22 @@ export default function HealthSeminaristModal({ matricule, onClose }: { matricul
               <InfosForm fiche={fiche} onCancel={fermerInfos} onDirtyChange={setInfosModifiees} onSavingChange={setSavingInfos}
                 onSaved={(f) => { if (f.patient.matricule === shownMatricule.current) { setFiche(f); fermerInfos() } }} />
             </section>
-          ) : <ParentAPrevenir contact={infos.contact_parent} />}
+          ) : estSeminariste(p) ? <ParentAPrevenir contact={infos.contact_parent} />
+            : <ParentAPrevenir titre="Téléphone" contact={p.telephone} />}
 
           <section aria-labelledby="fiche-sejour" className="border-t border-border pt-4">
             <h3 id="fiche-sejour" className="font-semibold">Séjour</h3>
             <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-              <div><dt className="text-muted-foreground">Dortoir</dt><dd className="font-medium">{p.dortoir ?? p.dortoir_code}</dd></div>
-              <div><dt className="text-muted-foreground">Niveau (séminaire)</dt><dd>{niveauSeminaire(p.niveau)?.libelle ?? (p.niveau || "Non classé")}</dd></div>
-              <div><dt className="text-muted-foreground">Niveau d&apos;étude</dt><dd>{p.niveau_scolaire}</dd></div>
-              <div><dt className="text-muted-foreground">Date de naissance</dt><dd>{p.date_naissance ? formatDate(p.date_naissance) : NON_RENSEIGNE}</dd></div>
+              {champsSejour(p).map(([libelle, valeur], i) => (
+                <div key={libelle}>
+                  <dt className="text-muted-foreground">{libelle}</dt>
+                  <dd className={i === 0 ? "font-medium" : undefined}>{valeur || NON_RENSEIGNE}</dd>
+                </div>
+              ))}
             </dl>
           </section>
+
+          {!editingInfos && <MedicamentsPatient key={p.matricule} fiche={fiche} />}
 
           <section aria-labelledby="fiche-consultations" className="space-y-3 border-t border-border pt-4">
             <div>

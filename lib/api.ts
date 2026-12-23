@@ -1,6 +1,7 @@
 // lib/api.ts - VERSION UNIFIÉE MAMADOU 2025
 
 import { EDITION, type ParametresEdition } from "./edition";
+import type { MotifSuppression } from "./suppression";
 import type {
   Effectifs, FeuilleSeance, HistoriqueEvaluation, LigneEvaluation, Seance,
 } from "./evaluations";
@@ -49,6 +50,8 @@ export interface Seminariste {
   niveau: string | null;              // ✅ NIVEAU TEST
   dortoir: string;
   photo_url: string | null;
+  /** B-43 : photo envoyée par la famille (formulaire public), à vérifier avant l'impression du badge */
+  photo_a_verifier?: boolean;
   payment_status?: string;            // en_attente, verifie, rejete, erreur, completed, rembourse, expiree
   /** Payée après expiration dans un dortoir complet, ou expirée : n'occupe aucune place */
   sans_place?: boolean;
@@ -281,6 +284,18 @@ export interface AccesSante {
   created_at: string;
 }
 
+/** Identité verrouillée sur un formulaire public (B-33) : ni identité ni adresse IP en clair. */
+export interface Verrouillage {
+  /** 12 premiers caractères de l'empreinte de l'identité */
+  empreinte: string;
+  formulaire: "recensement_co" | "reinscription";
+  tentatives: number;
+  adresses_ip: number;
+  premiere_tentative: string;
+  derniere_tentative: string;
+  fin_verrou: string;
+}
+
 // ✅ MEMBRE CO (Comité d'Organisation)
 export interface MembreCO {
   id: string;
@@ -318,8 +333,10 @@ export class ApiError extends Error {
   retryAfter: number | null;
   /** 500 : identifiant à transmettre au support */
   requestId: string | null;
+  /** Code d'erreur stable du serveur, à côté de `detail` (ex. "compte_desactive") */
+  code: string | null;
 
-  constructor(status: number, message: string, init: Partial<Pick<ApiError, "detail" | "fieldErrors" | "retryAfter" | "requestId">> = {}) {
+  constructor(status: number, message: string, init: Partial<Pick<ApiError, "detail" | "fieldErrors" | "retryAfter" | "requestId" | "code">> = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -327,6 +344,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfter = init.retryAfter ?? null;
     this.requestId = init.requestId ?? null;
+    this.code = init.code ?? null;
   }
 }
 
@@ -352,6 +370,7 @@ export function buildApiError(status: number, bodyText: string, retryAfterHeader
   }
   const detail = body && typeof body === "object" ? body.detail : undefined;
   const requestId = body && typeof body.request_id === "string" ? body.request_id : null;
+  const code = body && typeof body.code === "string" ? body.code : null;
 
   if (status === 429) {
     const seconds = Number.parseInt(retryAfterHeader ?? "", 10);
@@ -388,7 +407,7 @@ export function buildApiError(status: number, bodyText: string, retryAfterHeader
   const message = typeof detail === "string" && detail.trim()
     ? detail
     : structured || (DEFAULT_ERROR_MESSAGES[status] ?? `Erreur ${status}.`);
-  return new ApiError(status, message, { detail });
+  return new ApiError(status, message, { detail, code });
 }
 
 /** Valeur texte d'un champ d'un détail d'erreur objet ({code, message}) ; "" sinon. */
@@ -606,8 +625,13 @@ export const tableauDeBordApi = {
   evolution: () => apiRequest<EvolutionIndicateurs>("/tableau-de-bord/evolution"),
 };
 
-/** Message exact du Backend (`app/utils/auth.py`, 403) pour un compte désactivé : pas encore de code d'erreur stable. */
+/** Code stable du Backend pour un compte désactivé (F-21, lot 3 de la dette) ; le texte reste lu pour l'API actuelle. */
+export const ACCOUNT_DISABLED_CODE = "compte_desactive";
 export const ACCOUNT_DISABLED_DETAIL = "Compte désactivé";
+
+/** Vrai si l'erreur signale un compte désactivé (code stable, ou texte exact des API antérieures au code). */
+export const estCompteDesactive = (error: ApiError) =>
+  error.code === ACCOUNT_DISABLED_CODE || error.detail === ACCOUNT_DISABLED_DETAIL;
 
 /** Fermer la session locale et revenir à la connexion (rechargement complet : l'état React est réinitialisé). */
 function endSession() {
@@ -649,7 +673,7 @@ async function rawRequest(endpoint: string, options: RequestInit = {}, session =
     const errorText = await response.text().catch(() => "");
     const error = buildApiError(response.status, errorText, response.headers.get("Retry-After"));
     // F-21 : compte désactivé pendant la session → même traitement que 401 (un 403 « Accès refusé » garde la session)
-    if (response.status === 403 && token && error.detail === ACCOUNT_DISABLED_DETAIL) {
+    if (response.status === 403 && token && estCompteDesactive(error)) {
       endSession();
     }
     throw error;
@@ -880,10 +904,16 @@ export const registrationsApi = {
 export const scientificApi = {
   // 📊 SÉMINARISTES (CACHE 5min)
   // 📊 SÉMINARISTES (CACHE 5min)
+  /** Tous les séminaristes sans leur santé (B-57 : badges, certificats) : aucune trace sans objet dans le journal santé.
+   *  Inscriptions au paiement vérifié seulement : ni badge ni certificat sinon (décision du 2026-12-22). */
+  getSeminaristesSansSante: () =>
+    scientificApi.getSeminaristes(1, 10000, { sans_sante: "true", inscription: "verifiees" }),
+
   getSeminaristes: async (page = 1, limit = 100, filters?: any) => {
     // ✅ MODE "FETCH ALL" (Si limit > 100, on charge tout)
     if (limit > 100) {
-      if (cachedSeminaristes && cachedSeminaristes.limit >= 10000) {
+      // Cache réservé à la liste complète sans filtre : une liste filtrée (ex. sans santé) ne doit ni le lire ni le remplir
+      if (!filters && cachedSeminaristes && cachedSeminaristes.limit >= 10000) {
         return cachedSeminaristes;
       }
       
@@ -920,8 +950,10 @@ export const scientificApi = {
         data: allData,
       };
 
-      cachedSeminaristes = result;
-      setTimeout(() => { cachedSeminaristes = null; }, 5 * 60 * 1000);
+      if (!filters) {
+        cachedSeminaristes = result;
+        setTimeout(() => { cachedSeminaristes = null; }, 5 * 60 * 1000);
+      }
       return result;
     }
 
@@ -960,8 +992,10 @@ export const scientificApi = {
     return reponse;
   },
 
-  deleteSeminariste: async (matricule: string) => {
-    return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}`, {
+  /** Motif obligatoire, journalisé par l'API ; 409 si le paiement est vérifié ou si des données sont liées (B-25). */
+  deleteSeminariste: async (matricule: string, motif: MotifSuppression) => {
+    const params = new URLSearchParams({ motif });
+    return apiRequest(`/admin/seminaristes/${encodeURIComponent(matricule)}?${params}`, {
       method: 'DELETE',
     });
   },
@@ -1090,6 +1124,10 @@ export const usersApi = {
     );
   },
 
+  /** Tous les comptes correspondant aux filtres (export, F-22), au-delà de la page affichée. */
+  getAllUsers: async (filters: { role?: string; is_active?: boolean; q?: string } = {}) =>
+    fetchAllPages<User>("/admin/users", { role: filters.role, is_active: filters.is_active, q: filters.q }),
+
   revokeSessions: async (id: string) => {
     return apiRequest<{ message: string }>(`/admin/users/${encodeURIComponent(id)}/revoke-sessions`, { method: "POST" });
   },
@@ -1109,7 +1147,7 @@ export const usersApi = {
   },
   
   toggleUserStatus: async (id: string, isActive: boolean) => {
-    return apiRequest<User>(`/admin/users/${encodeURIComponent(id)}`, {
+    return apiRequest<{ message: string; user_id: string; is_active: boolean }>(`/admin/users/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify({ is_active: isActive }),
     });
@@ -1150,6 +1188,8 @@ export const comptesApi = {
     apiRequestWithTotal<AccesSante>(
       `/admin/comptes/journal-sante${toQuery({ skip: (page - 1) * limit, limit, ...filters })}`
     ),
+  /** Identités verrouillées en ce moment sur les formulaires publics (super_admin, B-33) */
+  verrouillages: () => apiRequest<Verrouillage[]>("/admin/comptes/verrouillages"),
 };
 
 // ✅ FEEDBACK API
@@ -1473,7 +1513,7 @@ export interface RapportImportFormateurs {
 export const formateursApi = {
   list: () => apiRequest<{ total: number; data: Formateur[] }>("/scientific/formateurs"),
   create: (data: FormateurSaisie) =>
-    apiRequest<Formateur>("/scientific/Ajouter-formateur", { method: "POST", body: JSON.stringify(data) }),
+    apiRequest<Formateur>("/scientific/formateurs", { method: "POST", body: JSON.stringify(data) }),
   get: (id: string) => apiRequest<Formateur>(`/scientific/formateurs/${encodeURIComponent(id)}`),
   /** Champs envoyés seulement ; titre, module ou email vides = effacés */
   update: (id: string, data: Partial<FormateurSaisie>) =>
@@ -1859,25 +1899,35 @@ export const financeApi = {
 };
 
 // ✅ SANTÉ (rôles sante et admin)
+/** Séminariste, membre du CO ou formateur : les champs propres à un autre type sont à null (lib/patient.ts). */
 export interface FicheMedicale {
   patient: {
+    /** Absent avec une API antérieure au 2026-12-21 : séminariste */
+    type?: "seminariste" | "co" | "formateur";
+    /** Matricule, ou référence du badge (CO-…, FORM-…) */
     matricule: string;
     nom_prenoms: string;
     niveau: string | null;
-    sexe: string;
+    sexe: string | null;
     date_naissance: string | null;
-    age: number;
+    age: number | null;
     dortoir: string | null;
-    dortoir_code: string;
-    niveau_scolaire: string;
+    dortoir_code: string | null;
+    niveau_scolaire: string | null;
     photo_url: string | null;
+    telephone?: string | null;
+    commission?: string | null;
+    qualite?: string | null;
+    module?: string | null;
   };
   informations_medicales: {
-    contact_parent: string;
+    contact_parent: string | null;
     allergies: string | null;
     antecedents_medicaux: string | null;
   };
   nombre_consultations: number;
+  /** Médicaments apportés ni arrêtés ni terminés (2026-12-21) */
+  medicaments_en_cours?: number;
 }
 
 export interface InformationsMedicalesUpdate {
@@ -1889,7 +1939,9 @@ export interface InformationsMedicalesUpdate {
 
 export interface Consultation {
   id: string;
+  /** Matricule, ou référence du badge (CO-…, FORM-…) */
   matricule: string;
+  type_patient?: "seminariste" | "co" | "formateur";
   date_consultation: string;
   medecin_responsable_id: string;
   medecin_responsable: string | null;
@@ -1922,9 +1974,110 @@ export interface StatistiquesSante {
   consultations_aujourdhui: number;
   patients_consultes: number;
   consultations_par_sexe: { M: number; F: number };
+  consultations_par_type?: { seminariste: number; co: number; formateur: number };
   patients_avec_allergies: number;
   patients_avec_antecedents: number;
   consultations_7_derniers_jours: { date: string; nombre: number }[];
+  /** Médicaments apportés (2026-12-21) ; prises manquées d'hier et d'aujourd'hui */
+  medicaments_en_cours?: number;
+  patients_sous_traitement?: number;
+  prises_manquees?: number;
+}
+
+// Médicaments apportés et suivi des prises (2026-12-21) : règles et libellés dans lib/traitements.ts
+export type MomentPrise = "matin" | "midi" | "soir" | "coucher";
+export type StatutPrise = "donnee" | "refusee" | "non_donnee";
+export type EtatPrise = StatutPrise | "a_venir" | "a_donner" | "manquee";
+export type StatutTraitement = "actif" | "arrete" | "termine";
+type TypePatient = "seminariste" | "co" | "formateur";
+
+export interface PriseMedicament {
+  id: string;
+  traitement_id: string;
+  jour: string;
+  moment: MomentPrise | null;
+  statut: StatutPrise;
+  motif: string | null;
+  observation: string | null;
+  administree_le: string;
+  saisie_differee: boolean;
+  par_nom: string;
+  annulee: boolean;
+  annulee_par: string | null;
+  annulee_le: string | null;
+  motif_annulation: string | null;
+  created_at: string;
+}
+
+export interface PatientTraitement {
+  type: TypePatient;
+  identifiant: string;
+  nom_prenoms: string | null;
+  sexe: string | null;
+  groupe: string;
+  allergies: string | null;
+}
+
+export interface TraitementApporte {
+  id: string;
+  patient: string;
+  type_patient: TypePatient;
+  nom: string;
+  forme: string;
+  dosage: string | null;
+  quantite_remise: string | null;
+  dose: string;
+  moments: MomentPrise[];
+  date_debut: string;
+  date_fin: string | null;
+  si_besoin: boolean;
+  condition: string | null;
+  intervalle_min_heures: number | null;
+  max_par_jour: number | null;
+  consignes: string | null;
+  ordonnance_presentee: boolean;
+  garde: "infirmerie" | "patient";
+  statut: StatutTraitement;
+  motif_arret: string | null;
+  arrete_par: string | null;
+  arrete_le: string | null;
+  restitue_le: string | null;
+  restitue_a: string | null;
+  quantite_restante: string | null;
+  restitue_par: string | null;
+  saisi_par: string;
+  modifie_par: string | null;
+  created_at: string;
+  posologie_modifiable: boolean;
+  aujourdhui: { moment: MomentPrise; heure: string; etat: EtatPrise; prise: PriseMedicament | null }[];
+  prises_du_jour: number;
+  derniere_prise_le: string | null;
+  prises_manquees: number;
+  prises: PriseMedicament[] | null;
+  /** Liste du back-office seulement */
+  patient_info?: PatientTraitement;
+}
+
+export interface LigneTournee {
+  patient: PatientTraitement;
+  traitement_id: string;
+  nom: string;
+  forme: string;
+  dosage: string | null;
+  dose: string;
+  consignes: string | null;
+  jour: string;
+  moment: MomentPrise;
+  heure: string;
+  etat: EtatPrise;
+  prise: PriseMedicament | null;
+}
+
+export interface Tournee {
+  jour: string;
+  moment: MomentPrise | null;
+  data: LigneTournee[];
+  compteurs: Record<EtatPrise, number>;
 }
 
 export const santeApi = {
@@ -1954,6 +2107,26 @@ export const santeApi = {
   /** Seule source autorisée pour le PDF de la fiche complète (export tracé côté serveur) */
   exportFiche: (matricule: string) =>
     apiRequest<{ fiche: FicheMedicale; consultations: Consultation[] }>(`/sante/patients/${encodeURIComponent(matricule)}/fiche-medicale/export`),
+  // Médicaments apportés (2026-12-21) : lecture pour sante et l'administration ; écriture : commission Santé seule
+  getTraitements: (filtres: { page?: number; limit?: number; search?: string; statut?: StatutTraitement; manquees?: boolean } = {}) =>
+    apiRequest<ApiResponse<TraitementApporte>>(`/sante/traitements${toQuery({
+      page: filtres.page ?? 1, limit: filtres.limit ?? 20, search: filtres.search, statut: filtres.statut,
+      manquees: filtres.manquees ? "true" : undefined })}`),
+  getPatientTraitements: (matricule: string, historique = false) =>
+    apiRequest<{ jour: string; data: TraitementApporte[] }>(
+      `/sante/patients/${encodeURIComponent(matricule)}/traitements${historique ? "?historique=true" : ""}`),
+  getTraitement: (id: string) => apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}`),
+  arreterTraitement: (id: string, motif: string) =>
+    apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}/arreter`, {
+      method: "POST", body: JSON.stringify({ motif }) }),
+  restituerTraitement: (id: string, data: { remis_a: string; quantite_restante?: string | null }) =>
+    apiRequest<TraitementApporte>(`/sante/traitements/${encodeURIComponent(id)}/restituer`, {
+      method: "POST", body: JSON.stringify(data) }),
+  annulerPrise: (id: string, motif: string) =>
+    apiRequest<PriseMedicament>(`/sante/prises/${encodeURIComponent(id)}/annuler`, {
+      method: "POST", body: JSON.stringify({ motif }) }),
+  /** Toutes les prises attendues d'un jour (fiche papier du jour) */
+  getTournee: (jour?: string) => apiRequest<Tournee>(`/sante/prises/tournee${toQuery({ jour })}`),
   /** Médecins sélectionnables par un admin : comptes actifs de rôle sante */
   getMedecins: () => usersApi.getUsers(1, 1000, { role: "sante", is_active: true }).then((r) => r.data),
 };

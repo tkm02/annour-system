@@ -217,7 +217,6 @@ export default function RapportsPage() {
     <DashboardLayout>
       <PageHeader
         title="Rapports financiers"
-        description="Rapports figés par période, exportables en PDF."
         actions={canWrite && (
           <Button onClick={() => setGenerating(true)}><FilePlus2 className="h-4 w-4" aria-hidden="true" />Générer un rapport</Button>
         )}
@@ -237,6 +236,11 @@ export default function RapportsPage() {
               value={annee} onChange={(e) => { setAnnee(e.target.value.replace(/\D/g, "")); setPage(1) }} />
           </>
         }
+        activeFilters={[
+          ...(type !== "tous" ? [{ label: `Type : ${typeLabel(type)}`, onRemove: () => { setType("tous"); setPage(1) } }] : []),
+          ...(annee !== "" ? [{ label: `Année : ${annee}`, onRemove: () => { setAnnee(""); setPage(1) } }] : []),
+        ]}
+        onReset={() => { setType("tous"); setAnnee(""); setPage(1) }}
         count={!loading && !error ? countLabel(total, total, "rapport", "rapports") : undefined}
       />
 

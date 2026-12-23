@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import ComptesCOGenerator from "@/components/access/comptes-co-generator"
 import ConnexionsJournal from "@/components/access/connexions-journal"
 import SanteJournal from "@/components/access/sante-journal"
+import Verrouillages from "@/components/access/verrouillages"
 import ConfirmDialog from "@/components/common/confirm-dialog"
 import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar } from "@/components/common/filter-bar"
@@ -24,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAuth } from "@/contexts/auth-context"
 import { comptesApi, usersApi, type User } from "@/lib/api"
 import {
-  LIBELLES_STATUT, actionLien, champCsv, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
+  LIBELLES_STATUT, actionLien, apresBascule, csvComptes, estCompteCourant, peutBasculer, statutCompte, type StatutCompte,
 } from "@/lib/comptes"
 import { normalizeRole, roleLabel } from "@/lib/roles"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -85,9 +86,11 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const basculer = async (user: User) => {
     setEnBascule(user.id)
     try {
-      await usersApi.toggleUserStatus(user.id, !user.is_active)
-      setUsers((liste) => liste?.map((u) => (u.id === user.id ? { ...u, is_active: !user.is_active } : u)) ?? null)
-      toast.success(user.is_active ? `Compte ${user.username} désactivé` : `Compte ${user.username} réactivé`)
+      const apres = apresBascule(user, await usersApi.toggleUserStatus(user.id, !user.is_active))
+      setUsers((liste) => liste?.map((u) => (u.id === user.id ? apres : u)) ?? null)
+      toast.success(apres.en_attente_activation && !user.en_attente_activation
+        ? `Compte ${user.username} débloqué : en attente d'activation, renvoyez le lien si besoin`
+        : apres.is_active ? `Compte ${user.username} réactivé` : `Compte ${user.username} désactivé`)
       return true
     } catch (err) {
       toast.error(errorText(err, "Modification du statut impossible"))
@@ -137,23 +140,31 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
     }
   }
 
-  const exporter = () => {
-    if (!users || users.length === 0) return
-    const lignes = [
-      ["Nom d'utilisateur", "Email", "Nom", "Prénom", "Rôle", "Statut"],
-      ...users.map((u) => [u.username, u.email, (u.nom || "").toUpperCase(), u.prenom || "", roleLabel(u.role),
-        LIBELLES_STATUT[statutCompte(u)]]),
-    ]
-    const blob = new Blob(["﻿" + lignes.map((l) => l.map((v) => champCsv(v)).join(",")).join("\n")],
-      { type: "text/csv;charset=utf-8;" })
-    const url = window.URL.createObjectURL(blob)
-    const lien = document.createElement("a")
-    lien.href = url
-    lien.download = `comptes-${new Date().toISOString().split("T")[0]}.csv`
-    document.body.appendChild(lien)
-    lien.click()
-    document.body.removeChild(lien)
-    window.URL.revokeObjectURL(url)
+  // F-22 : tous les comptes de la recherche en cours (toutes les pages), pas seulement la page affichée
+  const [exportEnCours, setExportEnCours] = useState(false)
+  const exporter = async () => {
+    setExportEnCours(true)
+    try {
+      const comptes = await usersApi.getAllUsers({ q: terme || undefined })
+      if (comptes.length === 0) {
+        toast.warning("Aucun compte à exporter")
+        return
+      }
+      const blob = new Blob([csvComptes(comptes, roleLabel)], { type: "text/csv;charset=utf-8;" })
+      const url = window.URL.createObjectURL(blob)
+      const lien = document.createElement("a")
+      lien.href = url
+      lien.download = `comptes-${new Date().toISOString().split("T")[0]}.csv`
+      document.body.appendChild(lien)
+      lien.click()
+      document.body.removeChild(lien)
+      window.URL.revokeObjectURL(url)
+      toast.success(`${comptes.length} compte${comptes.length > 1 ? "s" : ""} exporté${comptes.length > 1 ? "s" : ""}`)
+    } catch (err) {
+      toast.error(errorText(err, "Export des comptes impossible"))
+    } finally {
+      setExportEnCours(false)
+    }
   }
 
   const affiches = users ?? []
@@ -161,7 +172,7 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
   const relance = aRelancer ? actionLien(aRelancer) : null
 
   const badgeRole = (u: User) => (
-    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role).toUpperCase()}</Badge>
+    <Badge variant="outline" className={classeRole(u.role)}>{roleLabel(u.role)}</Badge>
   )
   const badgeStatut = (u: User) => {
     const statut = statutCompte(u)
@@ -231,8 +242,12 @@ function ComptesListe({ rechargement }: { rechargement: number }) {
           onReset={() => chercher("")}
           count={users && !erreur ? countLabel(total, total, "compte", "comptes") : undefined}
           actions={(
-            <Button variant="outline" className="gap-2" onClick={exporter} disabled={!users || users.length === 0}>
-              <Download className="h-4 w-4" aria-hidden="true" />Exporter la page (CSV)
+            <Button variant="outline" className="gap-2" onClick={exporter}
+              disabled={!users || users.length === 0 || exportEnCours} aria-busy={exportEnCours || undefined}>
+              {exportEnCours
+                ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                : <Download className="h-4 w-4" aria-hidden="true" />}
+              {terme ? "Exporter la recherche (CSV)" : "Exporter tous les comptes (CSV)"}
             </Button>
           )}
         />
@@ -297,7 +312,6 @@ export default function AccessManagementPage() {
     <DashboardLayout>
       <PageHeader
         title="Gestion des accès"
-        description="Comptes du back-office, génération des comptes des membres du CO, journal des connexions et des accès aux données de santé."
         actions={(
           <Button className="gap-2" onClick={() => setCreation(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />Créer un accès
@@ -310,11 +324,13 @@ export default function AccessManagementPage() {
           <TabsTrigger value="generation">Générer les comptes CO</TabsTrigger>
           <TabsTrigger value="journal">Journal des connexions</TabsTrigger>
           <TabsTrigger value="journal-sante">Accès aux données de santé</TabsTrigger>
+          <TabsTrigger value="verrouillages">Verrouillages</TabsTrigger>
         </TabsList>
         <TabsContent value="comptes"><ComptesListe rechargement={rechargement} /></TabsContent>
         <TabsContent value="generation"><ComptesCOGenerator onGenere={recharger} /></TabsContent>
         <TabsContent value="journal"><ConnexionsJournal /></TabsContent>
         <TabsContent value="journal-sante"><SanteJournal /></TabsContent>
+        <TabsContent value="verrouillages"><Verrouillages /></TabsContent>
       </Tabs>
 
       {creation && (

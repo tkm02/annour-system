@@ -28,3 +28,13 @@ test("CSP en production seulement, autres en-têtes toujours présents", () => {
     assert.ok(cles(false).includes(cle), cle);
   }
 });
+
+test("CSP stricte des images en Report-Only (F-39) : Cloudinary seulement, politique appliquée inchangée", () => {
+  const entetes = entetesSecurite({ apiUrl: "https://api.example.invalid", production: true });
+  const valeur = (cle) => entetes.find((e) => e.key === cle)?.value ?? "";
+  assert.equal(directive(valeur("Content-Security-Policy"), "img-src"), "img-src 'self' data: blob: https:");
+  assert.equal(directive(valeur("Content-Security-Policy-Report-Only"), "img-src"),
+    "img-src 'self' data: blob: https://res.cloudinary.com");
+  assert.equal(directive(valeur("Content-Security-Policy-Report-Only"), "script-src"), "script-src 'self' 'unsafe-inline'");
+  assert.ok(!entetesSecurite({ apiUrl: "", production: false }).some((e) => e.key.startsWith("Content-Security")));
+});

@@ -25,6 +25,12 @@ test("effectifs : garçons et filles Pépinière incluse, détail Pépinière", 
   assert.equal(s.partFilles, 60);
 });
 
+test("inscriptions non vérifiées : comptées seulement si le statut est reçu (administration)", () => {
+  assert.equal(computeDashboardStats(rows, 5).nonVerifiees, 0);
+  const avecStatut = rows.map((r, i) => ({ ...r, payment_status: ["verifie", "en_attente", "completed", "rejete", null][i] }));
+  assert.equal(computeDashboardStats(avecStatut, 5).nonVerifiees, 2);
+});
+
 test("répartition par niveau triée, niveau absent = « Non classé »", () => {
   const s = computeDashboardStats(rows, 5);
   assert.deepEqual(s.parNiveau[0], { niveau: "Secondaire", garcons: 1, filles: 1, total: 2 });

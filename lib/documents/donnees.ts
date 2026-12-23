@@ -70,6 +70,8 @@ export interface SeminaristeSource {
   dortoir?: string | null
   dortoir_code?: string | null
   photo_url?: string | null
+  /** B-43 : photo envoyée par la famille (formulaire public), à vérifier avant l'impression */
+  photo_a_verifier?: boolean
   sexe?: string | null
 }
 
@@ -144,6 +146,7 @@ export function badgeSeminariste(s: SeminaristeSource): BadgeDonnees {
   }
   if (dortoir) tuiles.push({ libelle: "Dortoir", valeur: dortoir })
   else manques.push("dortoir")
+  if (s.photo_url && s.photo_a_verifier) manques.push("photo")
   return {
     cle: s.matricule,
     profil: pep ? "pep" : "sem",

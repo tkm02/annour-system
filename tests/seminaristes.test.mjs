@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { matchesReinscriptionFilter } from "../lib/reinscription.ts";
 import { matchesSearch } from "../lib/table.ts";
 const {
-  EMPTY_SEMINARISTE_FILTERS, TOUS, filterSeminaristes, hasActiveSeminaristeFilters, matchesSeminaristeFilters,
-  seminaristeFilterOptions,
+  EMPTY_SEMINARISTE_FILTERS, PAIEMENTS_NON_VERIFIES, TOUS, filterSeminaristes, hasActiveSeminaristeFilters,
+  inscriptionNonVerifiee, matchesSeminaristeFilters, seminaristeFilterOptions,
 } = await import("../lib/seminaristes.ts");
 
 const LIGNES = [
@@ -72,6 +72,17 @@ test("genre, niveau et paiement : égalité stricte", () => {
   // Le statut absent ne correspond à aucun statut précis (pas même « en_attente »)
   assert.deepEqual(matricules({ paiement: "verifie" }), ["FICT26-D01-001"]);
   assert.deepEqual(matricules({ paiement: "completed" }), ["fict26-d03-005"]);
+});
+
+test("paiement « non vérifiés » : tout statut connu autre que vérifié (décision du 2026-12-22)", () => {
+  assert.deepEqual(matricules({ paiement: PAIEMENTS_NON_VERIFIES }), ["FICT26-D02-002", "FICT26-D02-003"]);
+  for (const statut of ["en_attente", "rejete", "erreur", "rembourse", "expiree"]) {
+    assert.equal(inscriptionNonVerifiee(statut), true, statut);
+  }
+  // Statut absent (rôle qui ne le reçoit pas) : jamais compté comme non vérifié
+  for (const statut of ["verifie", "completed", "verifie_historique", null, undefined, ""]) {
+    assert.equal(inscriptionNonVerifiee(statut), false, String(statut));
+  }
 });
 
 test("dortoir : correspondance partielle insensible à la casse, dortoir absent toléré", () => {

@@ -97,6 +97,13 @@ test("badge séminariste : niveau en pastille, dortoir, QR = matricule, aucune d
   assert.equal(b.groupe, "Secondaire A");
 });
 
+test("badge séminariste : photo envoyée par la famille signalée « à vérifier » (B-43)", () => {
+  const photo = "https://res.cloudinary.com/demo/participants_photos/inscriptions/fictive.jpg";
+  assert.deepEqual(D.badgeSeminariste({ ...SEM, photo_url: photo, photo_a_verifier: true }).manques, ["photo"]);
+  assert.deepEqual(D.badgeSeminariste({ ...SEM, photo_url: photo, photo_a_verifier: false }).manques, []);
+  assert.deepEqual(D.badgeSeminariste({ ...SEM, photo_url: null, photo_a_verifier: true }).manques, []);
+});
+
 test("badge Pépinière : repérée par le code ou le nom du dortoir, dortoir seul, QR = matricule", () => {
   const b = D.badgeSeminariste(PEP);
   assert.equal(b.profil, "pep");

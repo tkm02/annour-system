@@ -6,6 +6,8 @@ export interface SeminaristeResume {
   dortoir?: string | null
   niveau_academique?: string | null
   registration_date?: string | null
+  /** Reçu par l'administration seulement (null ou absent pour les autres rôles) */
+  payment_status?: string | null
 }
 
 export interface NiveauStats {
@@ -27,7 +29,11 @@ export interface DashboardStats {
   partGarcons: number
   partFilles: number
   parNiveau: NiveauStats[]
+  /** Inscriptions au paiement non vérifié (administration ; 0 pour les autres rôles, qui ne les reçoivent pas) */
+  nonVerifiees: number
 }
+
+const STATUTS_VERIFIES = ["verifie", "completed"]
 
 const isPepiniere = (s: SeminaristeResume) => !!s.dortoir?.includes("Pépinière")
 
@@ -59,6 +65,7 @@ export function computeDashboardStats(rows: readonly SeminaristeResume[], total:
     partGarcons: part(garcons),
     partFilles: part(filles),
     parNiveau: [...niveaux.values()].sort((a, b) => b.total - a.total),
+    nonVerifiees: rows.filter((s) => !!s.payment_status && !STATUTS_VERIFIES.includes(s.payment_status)).length,
   }
 }
 

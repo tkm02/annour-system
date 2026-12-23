@@ -215,9 +215,8 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
     <div className="pt-2">
       <DataTable
         caption="Sorties financières"
-        toolbar={
+        filterBar={
           <FilterBar
-            surface="carte"
             search={recherche}
             onSearchChange={(v) => { setRecherche(v); if (page !== 1) modifier({ page: "1" }) }}
             searchLabel="Recherche (libellé, bénéficiaire)"
@@ -255,7 +254,7 @@ function SortiesList({ onEdit, onDelete, onAudit, refreshKey, canWrite }: {
             action={filtered ? <Button variant="tonal" size="sm" onClick={effacer}>Tout effacer</Button> : undefined} />
         }
         renderCard={(t) => (
-          <div className="rounded-[18px] bg-tint p-4">
+          <div className="rounded-[18px] bg-card p-4 shadow-soft">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">{t.libelle}</p>
@@ -384,7 +383,6 @@ export default function SortiesPage() {
     <DashboardLayout>
       <PageHeader
         title="Sorties"
-        description="Dépenses du séminaire. Une suppression passe par la corbeille."
         actions={canWrite && (
           <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus aria-hidden="true" />Nouvelle sortie</Button>
         )}

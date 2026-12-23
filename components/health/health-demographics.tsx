@@ -16,6 +16,7 @@ export default function HealthDemographics({ stats }: { stats: StatistiquesSante
         <CardTitle className="text-base">Consultations des 7 derniers jours</CardTitle>
         <CardDescription>
           Par sexe (depuis le début) : {stats.consultations_par_sexe.M} hommes · {stats.consultations_par_sexe.F} femmes
+          {!!stats.consultations_par_type?.formateur && " (hors formateurs)"}
         </CardDescription>
       </CardHeader>
       <CardContent>

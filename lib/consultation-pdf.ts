@@ -7,13 +7,12 @@ import type { Consultation, FicheMedicale } from "./api"
 import { chargerGabarit, creerDocument, type RessourcesGabarit } from "./documents/gabarit"
 import { EDITION } from "./edition"
 import { formatDate } from "./format"
+import { champsIdentite } from "./patient"
 
 export interface DonneesConsultation {
   fiche: FicheMedicale
   consultation: Consultation
 }
-
-const SEXES: Record<string, string> = { M: "Masculin", F: "Féminin" }
 
 export const MENTION_SANTE = "Document médical confidentiel : accès réservé à l'équipe santé."
 
@@ -31,18 +30,7 @@ export function consultationPDF(
   }, ressources)
 
   d.section("Informations générales")
-  d.champs([
-    ["Nom et prénoms", p.nom_prenoms],
-    ["Matricule", p.matricule],
-    ["Sexe", SEXES[p.sexe] ?? p.sexe],
-    p.date_naissance
-      ? ["Date de naissance", `${formatDate(p.date_naissance)} (${p.age} ans)`]
-      : ["Âge", `${p.age} ans`],
-    ["Niveau du séminaire", p.niveau || "Non attribué"],
-    ["Niveau scolaire", p.niveau_scolaire],
-    ["Dortoir", p.dortoir ?? p.dortoir_code],
-    ["Contact du parent", infos.contact_parent],
-  ])
+  d.champs(champsIdentite(fiche))
 
   d.section("Consultation")
   d.champs([

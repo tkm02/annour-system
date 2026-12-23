@@ -8,6 +8,7 @@ import { chargerGabarit, creerDocument, type RessourcesGabarit } from "./documen
 import { photoEnJpeg } from "./documents/images"
 import { EDITION } from "./edition"
 import { formatDate } from "./format"
+import { TYPE_PATIENT_LABELS, champsIdentite, estSeminariste, typePatient } from "./patient"
 import { etatSante } from "./seminariste-sante"
 
 export interface DonneesFicheMedicale {
@@ -15,8 +16,8 @@ export interface DonneesFicheMedicale {
   consultations: Consultation[]
 }
 
-const texteSante = (valeur: string | null, neant: string) =>
-  ({ alerte: valeur ?? "", neant, inconnu: "Non renseigné : à demander au parent" })[etatSante(valeur)]
+const texteSante = (valeur: string | null, neant: string, inconnu: string) =>
+  ({ alerte: valeur ?? "", neant, inconnu })[etatSante(valeur)]
 
 /** Pure : `ressources` = polices et logo déjà chargés ; `photo` = data URL JPEG. */
 export function ficheMedicalePDF(
@@ -32,21 +33,13 @@ export function ficheMedicalePDF(
     photo,
   }, ressources)
 
-  d.encadre("Allergies", texteSante(infos.allergies, "Aucune allergie signalée"), etatSante(infos.allergies) === "alerte")
-  d.encadre("Antécédents médicaux", texteSante(infos.antecedents_medicaux, "Aucun antécédent signalé"), etatSante(infos.antecedents_medicaux) === "alerte")
+  const inconnu = estSeminariste(p) ? "Non renseigné : à demander au parent" : "Non renseigné : à demander"
+  d.encadre("Allergies", texteSante(infos.allergies, "Aucune allergie signalée", inconnu), etatSante(infos.allergies) === "alerte")
+  d.encadre("Antécédents médicaux", texteSante(infos.antecedents_medicaux, "Aucun antécédent signalé", inconnu), etatSante(infos.antecedents_medicaux) === "alerte")
   d.avance(4)
 
-  d.section("Séminariste")
-  d.champs([
-    ["Nom et prénoms", p.nom_prenoms],
-    ["Parent à prévenir", infos.contact_parent],
-    ["Sexe", p.sexe === "F" ? "Féminin" : p.sexe === "M" ? "Masculin" : p.sexe],
-    p.date_naissance ? ["Date de naissance", `${formatDate(p.date_naissance)} (${p.age} ans)`] : ["Âge", `${p.age} ans`],
-    ["Dortoir", p.dortoir ?? p.dortoir_code],
-    ["Niveau du séminaire", p.niveau || "Non attribué"],
-    ["Matricule", p.matricule],
-    ["Niveau scolaire", p.niveau_scolaire],
-  ])
+  d.section(TYPE_PATIENT_LABELS[typePatient(p.type)])
+  d.champs(champsIdentite(fiche))
 
   if (consultations.length === 0) {
     d.section("Consultations")

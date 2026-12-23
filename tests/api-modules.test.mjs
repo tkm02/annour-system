@@ -109,6 +109,20 @@ test("déconnexion : le cache des séminaristes (santé comprise) est vidé (F-4
   assert.equal(calls.length, 2 * parChargement, "après déconnexion, rechargement depuis l'API");
 });
 
+test("liste sans santé (B-57) : paramètre envoyé, cache de la liste complète ni lu ni rempli", async (t) => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => { api.scientificApi.invalidateCache(); mock.timers.reset(); });
+  responder = () => json({ data: [{ matricule: "ANNOUR26-T-001", allergie: null }], total: 1 });
+  await api.scientificApi.getSeminaristesSansSante();
+  // Badges et certificats : inscriptions vérifiées seulement (décision du 2026-12-22)
+  assert.match(calls[0].url, /\/scientific\/seminaristes\?page=1&limit=100&sans_sante=true&inscription=verifiees$/);
+  await api.scientificApi.getSeminaristes(1, 10000);
+  assert.equal(calls.length, 2, "la liste complète ne reprend pas la liste sans santé");
+  assert.doesNotMatch(calls[1].url, /sans_sante/);
+  await api.scientificApi.getSeminaristesSansSante();
+  assert.equal(calls.length, 3, "la liste sans santé ne reprend pas le cache de la liste complète");
+});
+
 test("notes : toutes les pages au-delà de 1 000 éléments", async () => {
   let n = 0;
   responder = (url) => {
@@ -164,7 +178,7 @@ test("paramètres de chemin encodés : scientifique, utilisateurs, avis (F-23)",
   const id = "a/../b?x=1#c"; // identifiant fictif contenant des caractères réservés
   const enc = "a%2F..%2Fb%3Fx%3D1%23c";
   await api.scientificApi.updateSeminariste(id, {});
-  await api.scientificApi.deleteSeminariste(id);
+  await api.scientificApi.deleteSeminariste(id, "doublon");
   await api.scientificApi.getBulletinByNumero(id);
   await api.scientificApi.getBulletins("M&statut=x");
   await api.usersApi.updateUser(id, {});
@@ -173,7 +187,7 @@ test("paramètres de chemin encodés : scientifique, utilisateurs, avis (F-23)",
   await api.feedbackApi.delete(id);
   assert.deepEqual(calls.map((c, i) => `${c.method} ${path(i)}`), [
     `PUT /admin/seminaristes/${enc}`,
-    `DELETE /admin/seminaristes/${enc}`,
+    `DELETE /admin/seminaristes/${enc}?motif=doublon`,
     `GET /scientific/bulletins/${enc}`,
     "GET /scientific/bulletins?matricule=M%26statut%3Dx",
     `PUT /admin/users/${enc}`,

@@ -117,7 +117,8 @@ export default function BulletinGenerationPage() {
       setLoading(true);
       setLoadError(null);
       const [liste, evaluations] = await Promise.all([
-        scientificApi.getSeminaristes(1, 10000),
+        // Inscriptions vérifiées seulement : pas de bulletin sinon (décision du 2026-12-22 ; l'API refuse aussi, 409)
+        scientificApi.getSeminaristes(1, 10000, { inscription: "verifiees" }),
         toutesLesEvaluations(evaluationsApi.list),
       ]);
       const parMatricule = new Map(evaluations.map((e) => [e.matricule, e]));
@@ -244,7 +245,6 @@ export default function BulletinGenerationPage() {
     <DashboardLayout>
       <PageHeader
         title="Bulletins"
-        description={`Bulletins de fin de séminaire : notes, moyenne, mention et rang (${edition.libelle}).`}
         actions={
           <Button variant="outline" onClick={recalculer} disabled={recalculating || !!blocage}>
             <RefreshCw className={recalculating ? "animate-spin" : undefined} aria-hidden="true" />
@@ -272,9 +272,8 @@ export default function BulletinGenerationPage() {
           <DataTable
             id={ID_TABLE}
             caption="Séminaristes à sélectionner pour les bulletins"
-            toolbar={
+            filterBar={
               <FilterBar
-                surface="carte"
                 tabs={
                   <StatusTabs label="État des bulletins" controls={ID_TABLE} value={onglet}
                     onChange={(o) => modifier({ onglet: o })}

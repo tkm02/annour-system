@@ -12,7 +12,8 @@ transverses (sécurité globale, palette commune) : dépôt Backend, `docs/SYSTE
 Stack **réelle** : Next.js 16.4 (App Router) · React 19.3 · TypeScript 5 · Tailwind CSS 4 · shadcn/ui (Radix) ·
 lucide-react · recharts · jspdf · qrcode · Node 22 · tests `node --test` · ESLint 9.
 18 pages sur 24 sont des composants client (`"use client"`) ; aucun backend ni route API Next dans ce dépôt
-(docs Django historiques archivées : `docs/archive/django/`). Déploiement : Vercel (`@vercel/analytics`).
+(docs Django historiques archivées : `docs/archive/django/`). Déploiement : Vercel (Vercel Analytics retiré au lot 3
+de la dette, 2026-12-22).
 
 ## 2. Principes
 1. **Think before code** — analyser et planifier avant d'implémenter.
@@ -51,6 +52,7 @@ par Git (F-08) ; `npm run typecheck` régénère d'abord les types de Next. Base
 | Composants métier | `components/<domaine>/` (access, dashboard, finance, health, scientific, seminaristes, layout) |
 | Composants génériques / primitives UI | `components/common/` (états, pager, confirmations), `components/ui/` (shadcn) |
 | PDF (reçus, rapports, consultations, bulletins) | `lib/pdf-generator.ts`, `rapport-pdf.ts`, `consultation-pdf.ts` |
+| Médicaments apportés (liste, détail, PDF du jour et de restitution) | `lib/traitements.ts`, `components/health/traitements-table.tsx`, `traitement-modal.tsx`, `medicaments-patient.tsx`, `app/sante/traitements/` |
 | Paiement Wave (compte, sessions, stands, ajout) | `lib/paiement-wave.ts`, `components/finance/wave-account.tsx`, `app/finance/wave/` |
 | Données de l'édition | `app/parametres-edition/` (écran super_admin), `lib/parametres-edition.ts` (chargement), `lib/edition.ts` (objet `EDITION`, valeurs de repli), `hooks/use-edition.ts` |
 | Thème, couleurs | `app/globals.css` (tokens) |
