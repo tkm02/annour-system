@@ -639,8 +639,9 @@ export interface IndicateursSeminaire {
   dortoirs: Array<{ code: string; nom: string; sexe: string; occupees: number; capacite: number }>;
   /** total : hors expirées ; par_statut : en_attente, verifie, verifie_historique, rejete, erreur, rembourse, expiree */
   inscriptions: { total: number; par_statut: Record<string, number> };
-  /** Mêmes totaux que /finances/dashboard ; sorties en total seulement (catégories en texte libre) */
-  finances: {
+  /** Mêmes totaux que /finances/dashboard ; sorties en total seulement (catégories en texte libre). Absent d'une API
+   *  antérieure à ce bloc (back-office déployé avant l'API) : la section est alors masquée. */
+  finances?: {
     entrees: SommeFinanciere & { par_categorie: Record<string, SommeFinanciere> };
     sorties: SommeFinanciere;
     solde: number;
