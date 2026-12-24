@@ -510,6 +510,7 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/finances/entrees", "/finances/sorties", "/finances/sorties-deleted", "/finances/dashboard", "/finances/rapports",
   "/finances/paiements", "/finances/sync/status", "/finances/wave/comparaison",
   "/terrain/evaluations", "/terrain/effectifs", "/presences/seances", "/tableau-de-bord/evolution",
+  "/scientific/listes-classes",
 ]);
 
 const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
@@ -2173,12 +2174,27 @@ export const santeApi = {
 // LOT 7 — ÉVALUATIONS 8.0 ET PRÉSENCES (types et règles : lib/evaluations.ts)
 // ============================================
 
+/** Listes de classes à afficher (GET /scientific/listes-classes) : identité minimale, inscriptions vérifiées. */
+export type TypeListeClasses = "niveau" | "coran";
+export interface EleveListeClasse { matricule: string; nom: string; prenom: string }
+export interface ListeClasse { classe: string; effectif: number; seminaristes: EleveListeClasse[] }
+export interface ListesClasses {
+  edition: string;
+  type: TypeListeClasses;
+  classes: ListeClasse[];
+  /** Inscriptions vérifiées sans classe (test pas encore passé) : comptées, non listées */
+  non_classes: number;
+}
+
 export const evaluationsApi = {
   /** Tableau des évaluations (notes, conduite calculée, moyenne) ; filtres et pagination côté serveur. */
   list: (params: { page?: number; limit?: number; search?: string; niveau?: string; statut?: string } = {}) =>
     apiRequest<{ total: number; page: number; limit: number; data: LigneEvaluation[] }>(
       `/terrain/evaluations${toQuery(params)}`),
   effectifs: () => apiRequest<Effectifs>("/terrain/effectifs"),
+  /** Listes de classes par niveau (Pépinière à part) ou par classe de Coran ; export journalisé par l'API. */
+  listesClasses: (type: TypeListeClasses, classe?: string) =>
+    apiRequest<ListesClasses>(`/scientific/listes-classes${toQuery({ type, classe })}`),
   historique: (matricule: string) =>
     apiRequest<HistoriqueEvaluation[]>(`/terrain/seminaristes/${encodeURIComponent(matricule)}/historique`),
   /** Note entière 0–20 ; le serveur attribue le niveau (barème, âge, équilibre A/B). Motif exigé pour corriger. */
