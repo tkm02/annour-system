@@ -51,7 +51,7 @@ async function chargerTout(): Promise<LigneEvaluation[]> {
 
 /**
  * Évaluations 8.0 (lot 7) : test d'entrée, test de Coran, conduite, test de sortie et moyenne. Le niveau est attribué
- * par le serveur à l'enregistrement du test d'entrée (barème du 2026-12-14, âge, équilibre A/B) ; les tests se font
+ * par le serveur à l'enregistrement du test d'entrée (barème du 2026-12-24, âge, équilibre A/B) ; les tests se font
  * surtout sur la PWA, ce tableau sert au suivi et aux corrections motivées.
  */
 export default function EvaluationsPage() {
