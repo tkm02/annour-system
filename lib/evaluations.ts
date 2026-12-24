@@ -124,14 +124,15 @@ export interface FeuilleSeance extends Seance {
 }
 
 /**
- * Barème du test d'entrée (décision du 2026-12-14), bornes incluses ; A/B : le groupe le moins rempli. Demi-points
- * (2026-12-18) : réponse incomplète à 0,5 ; un seuil non atteint garde le niveau inférieur (8,5 → Primaire).
+ * Barème du test d'entrée (décision du 2026-12-24, remplace 0–8 / 9–12 / 13–15 / 16+ du 2026-12-14), bornes
+ * incluses ; A/B : le groupe le moins rempli. Demi-points (2026-12-18) : réponse incomplète à 0,5 ; un seuil non
+ * atteint garde le niveau inférieur (4,5 → Primaire). Aligné sur l'API (app/utils/evaluations.py:categorie_test_entree).
  */
 export const BAREME_TEST_ENTREE: readonly { de: number; a: number; niveau: string }[] = [
-  { de: 0, a: 8.5, niveau: "Primaire A ou B" },
-  { de: 9, a: 12.5, niveau: "Secondaire A ou B" },
-  { de: 13, a: 15.5, niveau: "Supérieur" },
-  { de: 16, a: 20, niveau: "Universitaire (14 ans au moins, sinon Supérieur)" },
+  { de: 0, a: 4.5, niveau: "Primaire A ou B" },
+  { de: 5, a: 8.5, niveau: "Secondaire A ou B" },
+  { de: 9, a: 12.5, niveau: "Supérieur" },
+  { de: 13, a: 20, niveau: "Universitaire (14 ans au moins, sinon Supérieur)" },
 ]
 
 export const NIVEAUX_CORAN = ["Débutant", "Intermédiaire", "Avancé", "Avancé Pro"] as const

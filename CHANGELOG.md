@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Nouveau barème du test d'entrée (2026-12-24)
+- Attributions : le barème affiché devient 0–4,5 Primaire, 5–8,5 Secondaire, 9–12,5 Supérieur, 13–20 Universitaire
+  (14 ans au moins, sinon Supérieur), comme l'API. Le niveau reste attribué par le serveur. Mise en production après
+  l'API.
+
 ### Photos gérées depuis le back-office (2026-12-23)
 - Séminaristes (administration et super_admin) : vignette de la photo dans la liste ; section « Photo » dans
   « Modifier le séminariste » avec Ajouter/Changer et Retirer (aperçu, double confirmation, envoi immédiat,
