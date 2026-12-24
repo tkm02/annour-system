@@ -98,3 +98,16 @@ test("compte Wave (2026-12-14) : finances et super_admin seulement, comme l'API"
   const hrefs = navigationFor("super_admin").map((i) => i.href);
   assert.equal(hrefs[hrefs.indexOf("/finance/paiements") + 1], "/finance/wave");
 });
+
+test("comité managérial (2026-12-24) : la seule page des indicateurs, qui est sa page d'accueil", () => {
+  assert.equal(homeFor("manager"), "/pilotage");
+  assert.deepEqual(navigationFor("manager").map((i) => i.href), ["/pilotage"]);
+  assert.deepEqual(allowedRolesFor("/pilotage"), ["super_admin", "manager"]);
+  assert.equal(canAccess("super_admin", "/pilotage"), true);
+  for (const role of ["admin", "scientifique", "finances", "sante"]) assert.equal(canAccess(role, "/pilotage"), false, role);
+  // Aucune autre page protégée : séminaristes, finances, santé, accès, tableau de bord nominatif
+  for (const page of ["/dashboard", "/seminaristes", "/finance", "/sante", "/acces", "/recensement-co", "/badges",
+    "/scientifique", "/presences", "/bulletins", "/parametres-edition", "/visiteurs", "/stands", "/feedback"]) {
+    assert.equal(canAccess("manager", page), false, page);
+  }
+});
