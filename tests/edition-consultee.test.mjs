@@ -55,6 +55,8 @@ test("super_admin en archive : ?edition= ajouté aux lectures concernées, param
   assert.equal(withEdition("/scientific/seminaristes?page=2&limit=100"),
     `/scientific/seminaristes?page=2&limit=100&edition=${ARCHIVE}`);
   assert.equal(withEdition("/registrations?edition=X"), "/registrations?edition=X");   // déjà précisé
+  assert.equal(withEdition("/admin/feedback?skip=0&limit=20"), `/admin/feedback?skip=0&limit=20&edition=${ARCHIVE}`);
+  assert.equal(withEdition("/admin/feedback/analytics"), `/admin/feedback/analytics?edition=${ARCHIVE}`);
 });
 
 test("archive : écritures, fiches et autres routes inchangées (le recensement CO a son propre filtre)", () => {
@@ -63,6 +65,7 @@ test("archive : écritures, fiches et autres routes inchangées (le recensement 
   assert.equal(withEdition("/finances/sorties", "POST"), "/finances/sorties");
   assert.equal(withEdition("/registrations/ANNOUR25-NASSR-001"), "/registrations/ANNOUR25-NASSR-001");
   assert.equal(withEdition("/admin/co/stats"), "/admin/co/stats");
+  assert.equal(withEdition("/admin/feedback/0123", "DELETE"), "/admin/feedback/0123");
 });
 
 test("autre rôle : l'archive mémorisée est ignorée", () => {

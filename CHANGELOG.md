@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Avis par édition (2026-12-24)
+- Avis : la liste et les statistiques suivent l'édition consultée. Tous les rôles voient l'édition courante, le
+  super_admin peut afficher l'archive (`/admin/feedback` et `/admin/feedback/analytics` ajoutés à
+  `ROUTES_PAR_EDITION`). Les avis enregistrés avant ce changement sont rattachés à l'édition 2025 par le script
+  `archiver_avis` de l'API. À mettre en production après l'API.
+
 ### Listes de classes (2026-12-24)
 - Évaluations : bouton « Listes de classes » (admin, scientifique, super_admin). PDF A4 portrait à afficher devant
   chaque classe, par niveau du séminaire (Pépinière à part) ou par classe de Coran, toutes les classes (une par
