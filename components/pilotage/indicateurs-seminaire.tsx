@@ -1,6 +1,6 @@
 "use client"
 
-import { BedDouble, ClipboardList, Sprout, User, UserRound, Users } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, BedDouble, ClipboardList, Scale, Sprout, User, UserRound, Users } from "lucide-react"
 
 import DemographicsTable from "@/components/dashboard/demographics-table"
 import { StatCard, StatGrid } from "@/components/common/stat-card"
@@ -8,8 +8,8 @@ import { StatusBadge } from "@/components/common/status-badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { IndicateursSeminaire } from "@/lib/api"
 import { ligneEvolution } from "@/lib/evolution"
-import { formatNombre, formatPourcentage, pluriel } from "@/lib/format"
-import { lignesDortoirs, lignesStatuts, part, totalDortoirs } from "@/lib/pilotage"
+import { formatMontant, formatNombre, formatPourcentage, pluriel } from "@/lib/format"
+import { lignesDortoirs, lignesEntrees, lignesStatuts, part, totalDortoirs } from "@/lib/pilotage"
 
 const ETATS_DORTOIR = {
   complet: { libelle: "Complet", ton: "danger" },
@@ -19,11 +19,12 @@ const ETATS_DORTOIR = {
 
 /** Vue en lecture seule du comité managérial : totaux de l'édition courante, sans lien ni action. */
 export default function IndicateursSeminaireVue({ data }: { data: IndicateursSeminaire }) {
-  const { effectifs, inscriptions } = data
+  const { effectifs, inscriptions, finances } = data
   const n = formatNombre
   const dortoirs = lignesDortoirs(data.dortoirs)
   const places = totalDortoirs(dortoirs)
   const statuts = lignesStatuts(inscriptions.par_statut)
+  const entrees = lignesEntrees(finances.entrees.par_categorie)
 
   return (
     <div className="space-y-6">
@@ -109,6 +110,46 @@ export default function IndicateursSeminaireVue({ data }: { data: IndicateursSem
             </CardContent>
           </Card>
         </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="titre-finances">
+        <h2 id="titre-finances" className="text-base font-bold text-heading">Finances</h2>
+        <StatGrid label="Finances">
+          <StatCard label="Entrées" value={formatMontant(finances.entrees.montant)} icon={ArrowUpRight} tone="success"
+            hint={pluriel(finances.entrees.nombre, "opération", "opérations")} />
+          <StatCard label="Sorties" value={formatMontant(finances.sorties.montant)} icon={ArrowDownRight} tone="danger"
+            hint={pluriel(finances.sorties.nombre, "opération", "opérations")} />
+          <StatCard label="Solde" value={formatMontant(finances.solde)} icon={Scale}
+            tone={finances.solde < 0 ? "danger" : "brand"} hint={finances.solde < 0 ? "Déficit" : "Entrées moins sorties"} />
+        </StatGrid>
+        <Card>
+          <CardHeader><CardTitle className="text-base">Entrées par catégorie</CardTitle></CardHeader>
+          <CardContent>
+            {entrees.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">Aucune entrée pour le moment.</p>
+            ) : (
+              <table className="w-full text-sm">
+                <caption className="sr-only">Montant et nombre d&apos;opérations par catégorie d&apos;entrée</caption>
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th scope="col" className="py-2 pr-2 text-left font-semibold">Catégorie</th>
+                    <th scope="col" className="px-2 py-2 text-right font-semibold">Opérations</th>
+                    <th scope="col" className="py-2 pl-2 text-right font-semibold">Montant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entrees.map((l) => (
+                    <tr key={l.cle} className="border-b border-border last:border-0">
+                      <th scope="row" className="py-2.5 pr-2 text-left font-medium">{l.libelle}</th>
+                      <td className="px-2 py-2.5 text-right tabular-nums">{n(l.nombre)}</td>
+                      <td className="py-2.5 pl-2 text-right font-semibold whitespace-nowrap tabular-nums">{formatMontant(l.montant)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
       </section>
     </div>
   )

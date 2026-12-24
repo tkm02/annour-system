@@ -65,3 +65,26 @@ export function totalDortoirs(lignes: readonly LigneDortoir[]): { occupees: numb
 
 /** Part d'un effectif dans le total (0 → 1) ; 0 si le total est nul. */
 export const part = (n: number, total: number) => (total > 0 ? n / total : 0)
+
+export interface LigneEntree {
+  cle: string
+  libelle: string
+  nombre: number
+  montant: number
+}
+
+// Catégories d'entrée renvoyées par l'API, dans l'ordre du tableau de bord Finances
+const CATEGORIES_ENTREE: Array<[string, string]> = [
+  ["inscriptions", "Inscriptions"], ["dons", "Dons"], ["ventes", "Ventes"], ["stands", "Stands"], ["autres", "Autres entrées"],
+]
+
+/** Entrées par catégorie : les catégories sans opération sont omises ; une catégorie inconnue reste visible. */
+export function lignesEntrees(
+  parCategorie: Record<string, { nombre: number; montant: number }> | null | undefined,
+): LigneEntree[] {
+  const valeurs = parCategorie ?? {}
+  const connues = new Set(CATEGORIES_ENTREE.map(([cle]) => cle))
+  const lignes = CATEGORIES_ENTREE.map(([cle, libelle]) => ({ cle, libelle, nombre: valeurs[cle]?.nombre ?? 0, montant: valeurs[cle]?.montant ?? 0 }))
+  for (const [cle, v] of Object.entries(valeurs)) if (!connues.has(cle)) lignes.push({ cle, libelle: cle, nombre: v.nombre, montant: v.montant })
+  return lignes.filter((l) => l.nombre > 0 || l.montant !== 0)
+}

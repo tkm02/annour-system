@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { lignesDortoirs, lignesStatuts, part, totalDortoirs } from "../lib/pilotage.ts";
+import { lignesDortoirs, lignesEntrees, lignesStatuts, part, totalDortoirs } from "../lib/pilotage.ts";
 
 test("statuts : vérifiées réunies (dont historique), vérifiées et en attente toujours présentes", () => {
   const lignes = lignesStatuts({ en_attente: 0, verifie: 40, verifie_historique: 2, rejete: 3, erreur: 0,
@@ -36,4 +36,14 @@ test("dortoirs : taux et état (90 % presque complet, 100 % complet), capacité 
 test("part d'un effectif", () => {
   assert.equal(part(1, 4), 0.25);
   assert.equal(part(3, 0), 0);
+});
+
+test("entrées par catégorie : ordre du tableau Finances, catégories vides omises, inconnue conservée", () => {
+  const lignes = lignesEntrees({
+    inscriptions: { nombre: 2, montant: 10000 }, dons: { nombre: 0, montant: 0 }, ventes: { nombre: 1, montant: 1500 },
+    stands: { nombre: 0, montant: 0 }, autres: { nombre: 1, montant: 7000 }, nouvelle: { nombre: 1, montant: 300 },
+  });
+  assert.deepEqual(lignes.map((l) => [l.libelle, l.montant]), [["Inscriptions", 10000], ["Ventes", 1500],
+    ["Autres entrées", 7000], ["nouvelle", 300]]);
+  assert.deepEqual(lignesEntrees(undefined), []);
 });

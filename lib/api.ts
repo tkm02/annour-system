@@ -639,7 +639,19 @@ export interface IndicateursSeminaire {
   dortoirs: Array<{ code: string; nom: string; sexe: string; occupees: number; capacite: number }>;
   /** total : hors expirées ; par_statut : en_attente, verifie, verifie_historique, rejete, erreur, rembourse, expiree */
   inscriptions: { total: number; par_statut: Record<string, number> };
+  /** Mêmes totaux que /finances/dashboard ; sorties en total seulement (catégories en texte libre) */
+  finances: {
+    entrees: SommeFinanciere & { par_categorie: Record<string, SommeFinanciere> };
+    sorties: SommeFinanciere;
+    solde: number;
+    devise: string;
+  };
   evolution: EvolutionIndicateurs;
+}
+
+export interface SommeFinanciere {
+  nombre: number;
+  montant: number;
 }
 
 export const tableauDeBordApi = {
