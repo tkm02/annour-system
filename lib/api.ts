@@ -511,6 +511,7 @@ export const ROUTES_PAR_EDITION: ReadonlySet<string> = new Set([
   "/finances/paiements", "/finances/sync/status", "/finances/wave/comparaison",
   "/terrain/evaluations", "/terrain/effectifs", "/presences/seances", "/tableau-de-bord/evolution",
   "/scientific/listes-classes",
+  "/admin/feedback", "/admin/feedback/analytics",
 ]);
 
 const sessionStore = () => (typeof sessionStorage !== "undefined" ? sessionStorage : null);
