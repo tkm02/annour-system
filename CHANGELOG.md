@@ -4,6 +4,14 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Listes de classes (2026-12-24)
+- Évaluations : bouton « Listes de classes » (admin, scientifique, super_admin). PDF A4 portrait à afficher devant
+  chaque classe, par niveau du séminaire (Pépinière à part) ou par classe de Coran, toutes les classes (une par
+  page) ou une seule. N°, nom, prénoms et matricule, triés par nom, inscriptions au paiement vérifié seulement ; les
+  séminaristes sans classe sont signalés par le message de fin, pas listés. Données : `GET /scientific/listes-classes`
+  (à mettre en production avant ce back-office). `lib/documents/listes-classes.ts`, testé par
+  `tests/listes-classes-pdf.test.mjs`.
+
 ### Barème du test d'entrée révisé (2026-12-24)
 - Attributions : 0–3 Primaire, 3,5–8,5 Secondaire, 9–11,5 Supérieur, 12–20 Universitaire (14 ans au moins, sinon
   Supérieur), comme l'API. Remplace la première version du même jour. Mise en production après l'API.

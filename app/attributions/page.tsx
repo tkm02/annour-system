@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
-import { AlertTriangle, BookOpen, ClipboardList, GraduationCap, ListOrdered, RefreshCw, Scale, Users } from "lucide-react"
+import { AlertTriangle, BookOpen, ClipboardList, GraduationCap, ListOrdered, Printer, RefreshCw, Scale, Users } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/common/data-table"
 import { FilterBar, type ActiveFilter } from "@/components/common/filter-bar"
@@ -10,6 +10,7 @@ import { StatCard, StatGrid, StatGridSkeleton } from "@/components/common/stat-c
 import { StatusBadge } from "@/components/common/status-badge"
 import { EmptyState, errorText } from "@/components/common/states"
 import EvaluationDetailDialog from "@/components/evaluations/evaluation-detail-dialog"
+import ListesClassesDialog from "@/components/evaluations/listes-classes-dialog"
 import { Note } from "@/components/common/note"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
@@ -65,6 +66,7 @@ export default function EvaluationsPage() {
   const [niveau, setNiveau] = useState("all")
   const [statut, setStatut] = useState<FiltreStatutEvaluation>("all")
   const [detail, setDetail] = useState<string | null>(null)
+  const [listesOuvertes, setListesOuvertes] = useState(false)
 
   const actualiser = useCallback(() => setVersion((v) => v + 1), [])
   const list = useMemo(() => lignes.data ?? [], [lignes.data])
@@ -174,12 +176,19 @@ export default function EvaluationsPage() {
       <PageHeader
         title="Évaluations et attributions"
         actions={
-          <Button variant="outline" onClick={actualiser} disabled={lignes.loading}>
-            <RefreshCw className={lignes.loading ? "animate-spin" : undefined} aria-hidden="true" />
-            Actualiser
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setListesOuvertes(true)}>
+              <Printer aria-hidden="true" />
+              Listes de classes
+            </Button>
+            <Button variant="outline" onClick={actualiser} disabled={lignes.loading}>
+              <RefreshCw className={lignes.loading ? "animate-spin" : undefined} aria-hidden="true" />
+              Actualiser
+            </Button>
+          </>
         }
       />
+      <ListesClassesDialog open={listesOuvertes} onOpenChange={setListesOuvertes} />
 
       <div className="space-y-6">
         {!e && effectifs.loading ? <StatGridSkeleton count={4} /> : e ? (
