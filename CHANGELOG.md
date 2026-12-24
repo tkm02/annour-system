@@ -4,6 +4,10 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Barème du test d'entrée révisé (2026-12-24)
+- Attributions : 0–3 Primaire, 3,5–8,5 Secondaire, 9–11,5 Supérieur, 12–20 Universitaire (14 ans au moins, sinon
+  Supérieur), comme l'API. Remplace la première version du même jour. Mise en production après l'API.
+
 ### Nouveau barème du test d'entrée (2026-12-24)
 - Attributions : le barème affiché devient 0–4,5 Primaire, 5–8,5 Secondaire, 9–12,5 Supérieur, 13–20 Universitaire
   (14 ans au moins, sinon Supérieur), comme l'API. Le niveau reste attribué par le serveur. Mise en production après

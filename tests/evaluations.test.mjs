@@ -17,9 +17,9 @@ test("édition passée : tableau de l'ancien modèle détecté ; mentions dans l
   for (const mention of MENTIONS) assert.ok(tonMention(mention));
 });
 
-test("barème du 2026-12-24 : bornes incluses, sans trou ni chevauchement de 0 à 20", () => {
-  // Demi-points (2026-12-18) : aucun trou entre deux tranches (4,5 puis 5)
-  assert.deepEqual(BAREME_TEST_ENTREE.map((b) => [b.de, b.a]), [[0, 4.5], [5, 8.5], [9, 12.5], [13, 20]]);
+test("barème révisé du 2026-12-24 : bornes incluses, sans trou ni chevauchement de 0 à 20", () => {
+  // Demi-points (2026-12-18) : aucun trou entre deux tranches (3 puis 3,5)
+  assert.deepEqual(BAREME_TEST_ENTREE.map((b) => [b.de, b.a]), [[0, 3], [3.5, 8.5], [9, 11.5], [12, 20]]);
   assert.deepEqual(BAREME_TEST_ENTREE.map((b) => b.niveau.split(" ")[0]), ["Primaire", "Secondaire", "Supérieur", "Universitaire"]);
   for (let i = 1; i < BAREME_TEST_ENTREE.length; i++) assert.equal(BAREME_TEST_ENTREE[i].de, BAREME_TEST_ENTREE[i - 1].a + 0.5);
   assert.match(BAREME_TEST_ENTREE[3].niveau, /14 ans/);
