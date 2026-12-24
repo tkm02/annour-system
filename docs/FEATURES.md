@@ -15,7 +15,7 @@
 | Membres CO 2025 (`/membres-co`) | super_admin | `/admin/membres-co` | `api-modules.test.mjs` | partiel |
 | Recensement CO (`/recensement-co`) | admin | `/admin/co/*` (+ `/co/configuration` pour les commissions) | `recensement-co.test.mjs`, `api-modules.test.mjs`, `navigation.test.mjs` | nouveau (recette navigateur à faire) |
 | Visiteurs (`/visiteurs`) | admin | `/visiteurs` | — | partiel |
-| Avis (`/feedback`) | admin | `/admin/feedback`, analytique | — | partiel |
+| Avis (`/feedback`) | admin (archive : super_admin) | `/admin/feedback`, analytique (par édition) | — | partiel |
 | Gestion des accès (`/acces`) : comptes, génération des comptes CO, journal des connexions | **super_admin** | `/admin/users`, `/admin/auth/register` (sans mot de passe : lien d'activation), révocation, `/admin/comptes-co/apercu` et `/generer`, `/admin/comptes/{id}/envoyer-lien`, `/admin/comptes/journal` | `roles.test.mjs`, `acces.test.mjs`, `comptes.test.mjs` | modifié, TAF lot 3 (recette navigateur à faire) |
 | Inscription (`/inscription`, `/seminaristes/ajouter`) | (hors menu) | `/registrations`, `/paiements/wave/sessions`, `/paiements/wave/statut` | `registration.test.mjs`, `api.test.mjs` | partiel ; plus de reçu (2026-12-14) : paiement Wave lancé après l'enregistrement, validé seulement sur « paye » de l'API |
 | Finances — tableau de bord (`/finance`) | admin (lecture seule depuis le lot 3), finances | `/finances/dashboard` | — | partiel |
