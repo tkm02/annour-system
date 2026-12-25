@@ -491,6 +491,14 @@ test("côte à côte : 2 badges par page sans page verso, séparation sans page 
   assert.equal(await rognagesPdf(doc) - await rognagesPdf(defaut), 10);
 });
 
+test("badges visiteurs vierges seuls : côte à côte (2 par page) comme les autres profils, recto-verso au choix", () => {
+  const vierges = D.badgesVisiteursVierges(41, 43, "ANNOUR26");
+  const cote = planchesBadges(vierges, fondsBadges(vierges), polices, TEXTES_BADGE, { disposition: "cote-a-cote" });
+  assert.equal(cote.getNumberOfPages(), 2);
+  const rv = planchesBadges(vierges, fondsBadges(vierges), polices, TEXTES_BADGE, { disposition: "recto-verso" });
+  assert.equal(rv.getNumberOfPages(), 2); // 1 page de rectos + 1 page de versos
+});
+
 test("côte à côte : tous les profils se dessinent, fond manquant → erreur explicite", () => {
   const liste = [
     D.badgeSeminariste(PEP),

@@ -90,7 +90,25 @@ const DISPOSITIONS: Record<DispositionBadges, { libelle: string; consigne: strin
     consigne: "Imprimer en recto-verso, bord long, taille réelle (100 %) : la page verso est en miroir.",
   },
 }
-const DISPOSITION_PAR_DEFAUT: DispositionBadges = "cote-a-cote"
+export const DISPOSITION_PAR_DEFAUT: DispositionBadges = "cote-a-cote"
+
+/** Sélecteur « Disposition » des badges et consigne d'impression (panneau d'impression, badges visiteurs vierges). */
+export function ChoixDisposition({ id, valeur, onChange }: { id: string; valeur: DispositionBadges; onChange: (d: DispositionBadges) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-medium" htmlFor={id}>Disposition</label>
+      <Select value={valeur} onValueChange={(v) => onChange(v as DispositionBadges)}>
+        <SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {(Object.keys(DISPOSITIONS) as DispositionBadges[]).map((d) => (
+            <SelectItem key={d} value={d}>{DISPOSITIONS[d].libelle}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">{DISPOSITIONS[valeur].consigne}</p>
+    </div>
+  )
+}
 
 const LIBELLES_MANQUES: Record<string, string> = {
   niveau: "niveau", dortoir: "dortoir", commission: "commission",
@@ -484,20 +502,7 @@ export function ImpressionDocuments<D extends DonneesDocument>({
                 )}
               </div>
             )}
-            {type === "badges" && (
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium" htmlFor={`disposition-${nomProfil}`}>Disposition</label>
-                <Select value={disposition} onValueChange={(v) => setDisposition(v as DispositionBadges)}>
-                  <SelectTrigger id={`disposition-${nomProfil}`} className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(DISPOSITIONS) as DispositionBadges[]).map((d) => (
-                      <SelectItem key={d} value={d}>{DISPOSITIONS[d].libelle}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">{DISPOSITIONS[disposition].consigne}</p>
-              </div>
-            )}
+            {type === "badges" && <ChoixDisposition id={`disposition-${nomProfil}`} valeur={disposition} onChange={setDisposition} />}
             {options}
             {incompletes.length > 0 && (
               <Note tone="warn">
