@@ -10,7 +10,9 @@ import { toast } from "sonner"
 
 import { PageHeader } from "@/components/common/page-header"
 import { errorText } from "@/components/common/states"
-import { ImpressionDocuments, type Critere, type LigneDocument, type SuiviImpressions } from "@/components/documents/impression-documents"
+import {
+  ChoixDisposition, DISPOSITION_PAR_DEFAUT, ImpressionDocuments, type Critere, type LigneDocument, type SuiviImpressions,
+} from "@/components/documents/impression-documents"
 import DashboardLayout from "@/components/layout/dashboard-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -192,6 +194,7 @@ function BadgesVierges({ edition, premierLibre, blocage }: { edition: string; pr
   const [debut, setDebut] = useState("")
   const [fin, setFin] = useState("")
   const [etape, setEtape] = useState<Etape | null>(null)
+  const [disposition, setDisposition] = useState<DispositionBadges>(DISPOSITION_PAR_DEFAUT)
   const a = Number.parseInt(debut || String(premierLibre), 10)
   const b = Number.parseInt(fin || String(premierLibre + 39), 10)
   const valide = Number.isInteger(a) && Number.isInteger(b) && a >= 1 && b >= a && b - a < 500
@@ -200,7 +203,7 @@ function BadgesVierges({ edition, premierLibre, blocage }: { edition: string; pr
     if (!valide || blocage) return
     try {
       const liste = badgesVisiteursVierges(a, b, edition)
-      const { blob } = await genererBadges(liste, { etape: setEtape })
+      const { blob } = await genererBadges(liste, { disposition, etape: setEtape })
       telecharger(blob, nomFichier("badges", "visiteurs-vierges", `${a}-${b}`))
       toast.success(`${liste.length} badge${liste.length > 1 ? "s" : ""} vierge${liste.length > 1 ? "s" : ""} générés`)
     } catch (e) {
@@ -219,22 +222,27 @@ function BadgesVierges({ edition, premierLibre, blocage }: { edition: string; pr
           ceux des visiteurs inscrits ; 500 badges au plus par fichier.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium" htmlFor="vierge-debut">Du numéro</label>
-          <Input id="vierge-debut" type="number" min={1} inputMode="numeric" className="w-full sm:w-32"
-            placeholder={String(premierLibre)} value={debut} onChange={(e) => setDebut(e.target.value)} />
+      <CardContent className="space-y-4">
+        <div className="max-w-md">
+          <ChoixDisposition id="disposition-vierges" valeur={disposition} onChange={setDisposition} />
         </div>
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium" htmlFor="vierge-fin">Au numéro</label>
-          <Input id="vierge-fin" type="number" min={1} inputMode="numeric" className="w-full sm:w-32"
-            placeholder={String(premierLibre + 39)} value={fin} onChange={(e) => setFin(e.target.value)} />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="vierge-debut">Du numéro</label>
+            <Input id="vierge-debut" type="number" min={1} inputMode="numeric" className="w-full sm:w-32"
+              placeholder={String(premierLibre)} value={debut} onChange={(e) => setDebut(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="vierge-fin">Au numéro</label>
+            <Input id="vierge-fin" type="number" min={1} inputMode="numeric" className="w-full sm:w-32"
+              placeholder={String(premierLibre + 39)} value={fin} onChange={(e) => setFin(e.target.value)} />
+          </div>
+          <Button onClick={generer} disabled={!valide || blocage || etape !== null}>
+            {etape ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Hash aria-hidden="true" />}
+            {valide ? `Télécharger ${b - a + 1} badges vierges (PDF)` : "Numéros invalides"}
+          </Button>
+          {etape && <p className="text-sm text-muted-foreground" role="status">{etape.libelle}…</p>}
         </div>
-        <Button onClick={generer} disabled={!valide || blocage || etape !== null}>
-          {etape ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Hash aria-hidden="true" />}
-          {valide ? `Télécharger ${b - a + 1} badges vierges (PDF)` : "Numéros invalides"}
-        </Button>
-        {etape && <p className="text-sm text-muted-foreground" role="status">{etape.libelle}…</p>}
       </CardContent>
     </Card>
   )
