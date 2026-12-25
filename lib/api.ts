@@ -624,8 +624,40 @@ export interface EvolutionIndicateurs {
   indicateurs: Record<IndicateurEvolution, { actuel: number; precedent: number }> | null;
 }
 
+/** Indicateurs agrégés de l'édition courante (comité managérial, super_admin) : totaux seulement. */
+export interface IndicateursSeminaire {
+  edition: string;
+  effectifs: {
+    total: number;
+    garcons: number;
+    filles: number;
+    pepiniere: number;
+    pepiniere_garcons: number;
+    pepiniere_filles: number;
+    par_niveau: Array<{ niveau: string; garcons: number; filles: number; total: number }>;
+  };
+  dortoirs: Array<{ code: string; nom: string; sexe: string; occupees: number; capacite: number }>;
+  /** total : hors expirées ; par_statut : en_attente, verifie, verifie_historique, rejete, erreur, rembourse, expiree */
+  inscriptions: { total: number; par_statut: Record<string, number> };
+  /** Mêmes totaux que /finances/dashboard ; sorties en total seulement (catégories en texte libre). Absent d'une API
+   *  antérieure à ce bloc (back-office déployé avant l'API) : la section est alors masquée. */
+  finances?: {
+    entrees: SommeFinanciere & { par_categorie: Record<string, SommeFinanciere> };
+    sorties: SommeFinanciere;
+    solde: number;
+    devise: string;
+  };
+  evolution: EvolutionIndicateurs;
+}
+
+export interface SommeFinanciere {
+  nombre: number;
+  montant: number;
+}
+
 export const tableauDeBordApi = {
   evolution: () => apiRequest<EvolutionIndicateurs>("/tableau-de-bord/evolution"),
+  indicateurs: () => apiRequest<IndicateursSeminaire>("/tableau-de-bord/indicateurs"),
 };
 
 /** Code stable du Backend pour un compte désactivé (F-21, lot 3 de la dette) ; le texte reste lu pour l'API actuelle. */

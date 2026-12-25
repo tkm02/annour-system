@@ -9,6 +9,7 @@
 | Connexion (`/`) | tous | `/admin/auth/login` (nom d'utilisateur ou email), `/me` | `api.test.mjs` | stable |
 | Activation, mot de passe oublié, réinitialisation (`/activer`, `/mot-de-passe-oublie`, `/reinitialiser`) | public (lien reçu par email) | `/admin/auth/jeton/verifier`, `/activation`, `/mot-de-passe-oublie`, `/reinitialisation` | `comptes.test.mjs` | nouveau, TAF lot 3 (recette navigateur à faire) |
 | Tableau de bord (`/dashboard`) | admin, scientifique | `/registrations/stats/global`, listes | — | partiel |
+| Indicateurs du séminaire (`/pilotage`, 2026-12-24 : effectifs, inscriptions, finances) | manager (comité managérial), super_admin | `/tableau-de-bord/indicateurs` | `pilotage.test.mjs`, `navigation.test.mjs` | nouveau |
 | Séminaristes (`/seminaristes`, `/seminaristes/ajouter`) | admin, scientifique | `/registrations`, `/admin/seminaristes`, export XLSX | `registration.test.mjs`, `reinscription.test.mjs` | stable (réinscription : lot 2, recette à faire) |
 | Badges (`/badges`) | admin | `/registrations` + génération client (PDF, QR) | — | à risque (2 817 l., non testé) |
 | Certificats (`/certificats`) | admin | génération client | — | à risque (non testé) |

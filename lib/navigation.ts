@@ -20,11 +20,14 @@ const ADMIN: UserRole = "admin"
 const SCI: UserRole = "scientifique"
 const FIN: UserRole = "finances"
 const SANTE: UserRole = "sante"
+const MANAGER: UserRole = "manager"
 
 // Préfixe de chemin → rôles autorisés (le préfixe le plus long l'emporte). Aligné sur les routes de l'API :
 // super_admin partout ; gestion des accès réservée au super_admin (TAF lot 3) ; finances lisibles par l'administration
 // (les écritures sont masquées par canWriteFinance et refusées par l'API).
 export const ROUTE_ROLES: Array<[string, UserRole[]]> = [
+  // Indicateurs agrégés de l'édition courante (GET /tableau-de-bord/indicateurs : manager et super_admin)
+  ["/pilotage", [SUPER, MANAGER]],
   ["/dashboard", [SUPER, ADMIN, SCI]],
   ["/seminaristes/ajouter", [SUPER, ADMIN]],
   ["/seminaristes", [SUPER, ADMIN, SCI]],
@@ -74,6 +77,8 @@ export function homeFor(role: string | null | undefined): string {
       return "/finance"
     case SANTE:
       return "/sante"
+    case MANAGER:
+      return "/pilotage"
     default:
       return "/dashboard"
   }
@@ -145,6 +150,9 @@ export const NAVIGATION: Record<UserRole, NavItem[]> = {
     { name: "Séminaristes", href: "/sante/seminaristes", icon: "users", section: "Santé" },
     { name: "Consultations", href: "/sante/consultations", icon: "stethoscope", section: "Santé" },
     { name: "Médicaments", href: "/sante/traitements", icon: "pill", section: "Santé" },
+  ],
+  manager: [
+    { name: "Indicateurs", href: "/pilotage", icon: "dashboard", section: "Pilotage" },
   ],
 }
 

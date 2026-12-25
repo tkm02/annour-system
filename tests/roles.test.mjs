@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ROLES, canManageAccess, canWriteFinance, isAdministration, normalizeRole, roleLabel } from "../lib/roles.ts";
 
 test("rôles canoniques identiques au backend", () => {
-  assert.deepEqual([...ROLES], ["super_admin", "admin", "scientifique", "finances", "sante"]);
+  assert.deepEqual([...ROLES], ["super_admin", "admin", "scientifique", "finances", "sante", "manager"]);
 });
 
 test("TAF lot 3 : droits dérivés du rôle (alignés sur l'API)", () => {
@@ -35,4 +35,11 @@ test("libellés affichés", () => {
   assert.equal(roleLabel("finance"), "Finances");
   assert.equal(roleLabel("sante"), "Santé");
   assert.equal(roleLabel("inconnu"), "Utilisateur");
+});
+
+test("comité managérial (2026-12-24) : libellé, attribuable, aucun droit d'écriture ni de gestion", () => {
+  assert.equal(roleLabel("manager"), "Comité managérial");
+  assert.equal(canManageAccess("manager"), false);
+  assert.equal(canWriteFinance("manager"), false);
+  assert.equal(isAdministration("manager"), false);
 });

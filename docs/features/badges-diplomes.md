@@ -46,12 +46,13 @@ badges visiteurs vierges et les diplômes ne sont pas suivis. Code : `lib/impres
 ## Mise en page (impression en interne)
 - Badges : A4 portrait, badges de 96 × 139,2 mm, espace 4 mm, fond perdu 2 mm, repères de coupe imprimables. Deux
   dispositions au choix dans le panneau d'impression (décisions du 2026-12-23) :
-  - **Côte à côte, à plier** (par défaut dans le panneau) : 2 badges par page, recto à gauche et verso à droite sans
+  - **Côte à côte, à plier** (par défaut) : 2 badges par page, recto à gauche et verso à droite sans
     espace, marges 9 mm et 7,3 mm. Imprimer en recto seul (100 %), plier la feuille en deux bord contre bord (le pli,
     en pointillé dans les marges, est au milieu de la feuille), puis découper le contour à travers les deux
     épaisseurs. Le fond perdu est rogné au pli.
   - **Recto-verso** : 4 badges par page, marges ≥ 7 mm, page verso en miroir (recto-verso, bord long,
-    **taille réelle 100 %**). Les badges visiteurs vierges (bouton séparé, sans sélecteur) restent en recto-verso.
+    **taille réelle 100 %**).
+  - Les badges visiteurs vierges (carte séparée) ont le même sélecteur, côte à côte par défaut (demande du 2026-12-25).
 - Diplômes : A4 paysage rendu à 94 %, un par page ; texte limité à 4 lignes (au-delà : signalé, non généré).
 - Une page de séparation précède chaque groupe quand les badges sont regroupés ; en recto-verso elle est suivie d'une
   page blanche.

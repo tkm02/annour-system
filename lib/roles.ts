@@ -1,7 +1,8 @@
 // Rôles reconnus par l'API (doit rester aligné avec app/utils/auth.py côté backend).
 // TAF lot 3 : super_admin = tous les droits, seul à gérer les accès ; admin = commission Administration
-// (finances en lecture seule, santé conservée).
-export const ROLES = ["super_admin", "admin", "scientifique", "finances", "sante"] as const
+// (finances en lecture seule, santé conservée). manager = comité managérial (Manager Général et adjoint, 2026-12-24) :
+// lecture des seuls indicateurs agrégés de l'édition courante (page /pilotage).
+export const ROLES = ["super_admin", "admin", "scientifique", "finances", "sante", "manager"] as const
 
 export type UserRole = (typeof ROLES)[number]
 
@@ -19,6 +20,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   scientifique: "Scientifique",
   finances: "Finances",
   sante: "Santé",
+  manager: "Comité managérial",
 }
 
 export function normalizeRole(role?: string | null): string {

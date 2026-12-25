@@ -4,6 +4,26 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Correctif : page Indicateurs avec une API sans bloc finances (2026-12-24)
+- `/pilotage` ne plante plus (« Cannot read properties of undefined (reading 'entrees') ») quand l'API ne renvoie pas
+  encore `finances` (back-office déployé avant l'API, ou API locale plus ancienne) : la section Finances est masquée.
+  `finances` devient facultatif dans `IndicateursSeminaire`, et TypeScript impose la vérification.
+
+### Indicateurs du comité managérial : finances (2026-12-24)
+- `/pilotage` : section « Finances » en lecture seule (entrées, sorties, solde, entrées par catégorie), mêmes totaux
+  que le tableau de bord Finances. Sorties en total seulement ; aucune transaction, aucun libellé ni payeur. Le
+  manager n'a toujours pas accès aux pages Finances. Données : `GET /tableau-de-bord/indicateurs` (**à mettre en
+  production avant ce back-office**).
+
+### Indicateurs du comité managérial (2026-12-24)
+- Nouveau rôle `manager` (« Comité managérial » : Manager Général et adjoint), attribuable dans « Gérer les accès »
+  ou par la génération des comptes CO.
+- Nouvelle page `/pilotage` « Indicateurs du séminaire » (manager, super_admin), en lecture seule : effectifs
+  vérifiés (sexe, Pépinière, niveau), inscriptions par statut avec l'évolution, remplissage des dortoirs, pour
+  l'édition courante. Totaux seulement, sans lien vers les listes ni action. C'est la page d'accueil et l'unique
+  entrée de menu du manager. Données : `GET /tableau-de-bord/indicateurs` (**à mettre en production avant ce
+  back-office**). `lib/pilotage.ts`, testé par `tests/pilotage.test.mjs`.
+
 ### Avis par édition (2026-12-24)
 - Avis : la liste et les statistiques suivent l'édition consultée. Tous les rôles voient l'édition courante, le
   super_admin peut afficher l'archive (`/admin/feedback` et `/admin/feedback/analytics` ajoutés à

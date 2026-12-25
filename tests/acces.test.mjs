@@ -89,7 +89,8 @@ test("export CSV : formules neutralisées, guillemets et séparateurs échappés
 });
 
 test("super_admin non attribuable depuis l'interface (décision du 2026-11-28)", () => {
-  assert.deepEqual(ROLES_ATTRIBUABLES, ["admin", "scientifique", "finances", "sante"]);
+  // manager (comité managérial, 2026-12-24) : attribuable à la main, comme les autres comités
+  assert.deepEqual(ROLES_ATTRIBUABLES, ["admin", "scientifique", "finances", "sante", "manager"]);
 });
 
 test("bascule (B-55) : un compte bloqué jamais activé redevient en attente, pas actif", () => {
