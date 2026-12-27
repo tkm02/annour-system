@@ -31,6 +31,12 @@ const VALEURS = {
   lieu: "Bingerville",
   /** Ville de signature */
   ville: "Bingerville",
+  /**
+   * Établissement d'accueil, imprimé dans le texte des diplômes (« au … », 2026-12-26). Propre au code tant que les
+   * Paramètres de l'édition n'ont pas de champ dédié : le champ « Lieu » (ville) est aussi repris par le site public
+   * (« à {lieu} »). Vide : le texte revient à « à {ville} ».
+   */
+  etablissement: "Lycée Mamie Houphouët Faitai de Bingerville",
   /** Accueil, ex. « Samedi 20 décembre à partir de 14h00 » */
   arrivee: "Mercredi 23 décembre à partir de 14h00",
   /**

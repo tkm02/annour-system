@@ -58,6 +58,14 @@ export interface EditionTextes {
   version: string
   dates: string
   ville: string
+  /** Établissement d'accueil (lib/edition.ts) ; absent ou vide : « à {ville} » */
+  etablissement?: string
+}
+
+/** Lieu du séminaire dans le texte des diplômes : « au Lycée … de Bingerville », sinon « à Bingerville ». */
+export function aLieu(ed: EditionTextes): string {
+  const etablissement = propre(ed.etablissement)
+  return etablissement ? `au ${etablissement}` : `à ${propre(ed.ville)}`
 }
 
 // ---------- Sources (sous-ensembles des types de lib/api.ts) ----------
@@ -287,7 +295,7 @@ export function diplomeSeminariste(s: SeminaristeSource, ed: EditionTextes): Dip
   if (pep) {
     return {
       cle: s.matricule, profil: "pep", sousTitre: "de la Pépinière", nom, groupe: propre(s.dortoir) || "Pépinière",
-      texte: `pour sa participation assidue aux activités éducatives et spirituelles de la <b>Pépinière</b> du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Qu’Allah bénisse son parcours.`,
+      texte: `pour sa participation assidue aux activités éducatives et spirituelles de la <b>Pépinière</b> du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} ${aLieu(ed)}. Qu’Allah bénisse son parcours.`,
       manques: [],
     }
   }
@@ -297,7 +305,7 @@ export function diplomeSeminariste(s: SeminaristeSource, ed: EditionTextes): Dip
     profil: "sem",
     sousTitre: niveau ? `de fin de séminaire — ${niveau.valeur}` : "de fin de séminaire",
     nom,
-    texte: `pour avoir suivi avec assiduité la formation islamique et managériale du <b>Séminaire An-Nour ${propre(ed.version)}</b>, tenu du <b>${propre(ed.dates)}</b> à ${propre(ed.ville)}${niveau ? `, au niveau <b>${niveau.libelle}</b>` : ""}.`,
+    texte: `pour avoir suivi avec assiduité la formation islamique et managériale du <b>Séminaire An-Nour ${propre(ed.version)}</b>, tenue du <b>${propre(ed.dates)}</b> ${aLieu(ed)}${niveau ? `, au niveau <b>${niveau.libelle}</b>` : ""}.`,
     groupe: niveau?.libelle ?? "Non classé",
     manques: niveau ? [] : ["niveau"],
   }
@@ -329,7 +337,7 @@ export function diplomeFormateur(f: FormateurSource, ed: EditionTextes): Diplome
     profil: "for",
     sousTitre: "d’honneur",
     nom: [propre(f.titre), nomComplet(f.prenoms ?? f.prenom ?? "", f.nom)].filter(Boolean).join(" "),
-    texte: `pour sa précieuse contribution en tant que ${role} au <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Que ce savoir partagé soit une aumône continue.`,
+    texte: `pour sa précieuse contribution en tant que ${role} au <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} ${aLieu(ed)}. Que ce savoir partagé soit une aumône continue.`,
     groupe: moduleEnseigne || "Sans module",
     manques: moduleEnseigne ? [] : ["module"],
   }
@@ -341,7 +349,7 @@ export function diplomeFormateur(f: FormateurSource, ed: EditionTextes): Diplome
  */
 export function diplomesExposant(r: ReservationStandSource, ed: EditionTextes): DiplomeDonnees[] {
   const stands = numerosStand(r)
-  const texte = `pour sa participation en qualité d’<b>exposant</b>, au stand <b>« ${propre(r.entreprise)} »</b>, lors du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} à ${propre(ed.ville)}. Qu’Allah bénisse son commerce.`
+  const texte = `pour sa participation en qualité d’<b>exposant</b>, au stand <b>« ${propre(r.entreprise)} »</b>, lors du <b>Séminaire An-Nour ${propre(ed.version)}</b>, du ${propre(ed.dates)} ${aLieu(ed)}. Qu’Allah bénisse son commerce.`
   const commun = { profil: "exp" as const, sousTitre: "de participation", texte, groupe: stands || "Sans stand", manques: [] }
   const second = propre(r.exposant2_nom_prenoms)
   return [

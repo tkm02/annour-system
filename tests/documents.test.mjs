@@ -10,7 +10,9 @@ const { EDITION, champsDocumentsManquants } = await import("../lib/edition.ts");
 const D = await import("../lib/documents/donnees.ts");
 const M = await import("../lib/documents/mise-en-page.ts");
 const { planchesBadges, fondsNecessaires } = await import("../lib/documents/badges.ts");
-const { diplomesPDF, LIGNES_MAX } = await import("../lib/documents/diplomes.ts");
+const { diplomesPDF, dessinerDiplome, LIGNES_MAX } = await import("../lib/documents/diplomes.ts");
+const { enregistrerPolices } = await import("../lib/documents/polices.ts");
+const { jsPDF } = await import("jspdf");
 const { POLICES } = await import("../lib/documents/polices.ts");
 const { urlPhotoOptimisee, urlLogoOptimisee } = await import("../lib/documents/images.ts");
 const { toutesLesPages } = await import("../lib/documents/sources.ts");
@@ -208,6 +210,20 @@ test("diplôme séminariste : valeur complète du niveau en sous-titre, libellé
   const nonClasse = D.diplomeSeminariste({ ...SEM, niveau: null }, ED);
   assert.equal(nonClasse.sousTitre, "de fin de séminaire");
   assert.deepEqual(nonClasse.manques, ["niveau"]);
+});
+
+test("diplômes : « tenue » et établissement d'accueil (« au … »), sinon « à {ville} »", () => {
+  const ETAB = { ...ED, etablissement: "Lycée Fictif de Ville Fictive" };
+  assert.equal(D.aLieu(ETAB), "au Lycée Fictif de Ville Fictive");
+  assert.equal(D.aLieu({ ...ED, etablissement: "  " }), "à Bingerville");
+  assert.equal(D.aLieu(ED), "à Bingerville");
+  const sem = D.diplomeSeminariste(SEM, ETAB);
+  assert.match(sem.texte, /, tenue du <b>23 au 29 décembre 2026<\/b> au Lycée Fictif de Ville Fictive, au niveau/);
+  assert.doesNotMatch(sem.texte, /\btenu\b/);
+  assert.match(D.diplomeSeminariste(PEP, ETAB).texte, /décembre 2026 au Lycée Fictif de Ville Fictive\./);
+  assert.match(D.diplomeFormateur({ id: "f", nom: "N", prenoms: "P", module: "M" }, ETAB).texte, /décembre 2026 au Lycée Fictif de Ville Fictive\./);
+  assert.ok(D.diplomesExposant(STAND, ETAB).every((d) => /décembre 2026 au Lycée Fictif de Ville Fictive\./.test(d.texte)));
+  assert.equal(EDITION.etablissement, "Lycée Mamie Houphouët Faitai de Bingerville");
 });
 
 test("diplôme Pépinière : sans niveau ni mention", () => {
@@ -588,6 +604,26 @@ test("diplômes : un par page ; texte de plus de 4 lignes refusé et signalé", 
   assert.equal(LIGNES_MAX, 4);
   assert.equal(doc.getNumberOfPages(), 2);
   assert.deepEqual(refuses.map((d) => d.cle), ["long"]);
+});
+
+test("diplômes : tout le thème dans une seule paire de guillemets (avec ou sans seconde ligne)", () => {
+  // textes posés par jsPDF (le PDF encode les glyphes : lecture des appels plutôt que du fichier)
+  const textes = (ed) => {
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
+    enregistrerPolices(doc, polices);
+    const poses = [];
+    const texte = doc.text.bind(doc);
+    doc.text = (t, ...reste) => { poses.push(String(t)); return texte(t, ...reste); };
+    dessinerDiplome(doc, D.diplomeSeminariste(SEM, ED), fond, ed);
+    return poses;
+  };
+  const deux = textes(TEXTES_DIPLOME);
+  assert.ok(deux.includes("« Thème fictif"), "guillemet ouvrant sur la première ligne, sans fermant");
+  assert.ok(deux.includes("Sous-titre fictif »"), "guillemet fermant après la seconde ligne");
+  assert.equal(deux.join("|").split("«").length - 1, 1);
+  assert.equal(deux.join("|").split("»").length - 1, 1);
+  const une = textes({ ...TEXTES_DIPLOME, themeSousTitre: "" });
+  assert.ok(une.includes("« Thème fictif »"));
 });
 
 // ---------- Couleurs des profils (charte du logo, décision D3) ----------
