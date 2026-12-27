@@ -48,13 +48,14 @@ export function dessinerDiplome(
   centre(doc, ed.organisation.toUpperCase(), X(148.9), Y(y.org), { cs: T(0.75), maxL: T(160), taille: T(2.5) })
   police(doc, "Jakarta", "bold", T(3), p.c2)
   centre(doc, `${ed.nomOfficiel} · An-Nour ${ed.version}`.toUpperCase(), X(148.7), Y(y.sem), { cs: T(0.42), maxL: T(136), taille: T(3) })
+  // tout le thème (ligne principale et seconde ligne) dans une seule paire de guillemets (2026-12-26)
   ligneComposite(doc, [
     { texte: "THÈME  ", famille: "Jakarta", style: "bold", taille: T(2.3), couleur: p.c2, cs: T(0.5) },
-    { texte: `« ${ed.theme} »`, famille: "Cormorant", style: "semibolditalic", taille: T(4), couleur: p.c1 },
+    { texte: sousTitre ? `« ${ed.theme}` : `« ${ed.theme} »`, famille: "Cormorant", style: "semibolditalic", taille: T(4), couleur: p.c1 },
   ], X(148.5), Y(y.theme), T(170))
   if (sousTitre) {
-    police(doc, "Jakarta", "semibold", T(2.3), p.c2)
-    centre(doc, sousTitre.toUpperCase(), X(148.5), Y(y.sous), { cs: T(0.45), maxL: T(150), taille: T(2.3) })
+    police(doc, "Cormorant", "semibolditalic", T(3.4), p.c1)
+    centre(doc, `${sousTitre} »`, X(148.5), Y(y.sous), { maxL: T(150), taille: T(3.4) })
   }
 
   // sous-titre, nom, texte, mention
