@@ -174,6 +174,13 @@ test("ancien modèle de notes en lecture seule (onglet Notes retiré le 2026-12-
   assert.equal(typeof api.scientificApi.getNotes, "function");
 });
 
+test("sortie de la Pépinière : route, méthode et corps du contrat", async () => {
+  const corps = { dortoir_code: "NASSR", motif: "Motif fictif" };
+  await api.scientificApi.sortirDeLaPepiniere("M/1", corps);
+  assert.equal(`${calls[0].method} ${path(0)}`, "POST /admin/seminaristes/M%2F1/sortie-pepiniere");
+  assert.deepEqual(JSON.parse(calls[0].body), corps);
+});
+
 test("paramètres de chemin encodés : scientifique, utilisateurs, avis (F-23)", async () => {
   const id = "a/../b?x=1#c"; // identifiant fictif contenant des caractères réservés
   const enc = "a%2F..%2Fb%3Fx%3D1%23c";

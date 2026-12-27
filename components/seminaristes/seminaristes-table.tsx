@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Link2,
   Loader2,
+  LogOut,
   Pencil,
   Plus,
   RefreshCw,
@@ -56,6 +57,7 @@ import {
   Seminariste,
   StaticMetadata,
 } from "@/lib/api";
+import { estPepiniere } from "@/lib/documents/donnees";
 import { downloadBlob, formatNombre } from "@/lib/format";
 import { DELAI_PAIEMENT_JOURS, STATUT_EXPIREE } from "@/lib/expiration-inscriptions";
 import { PAYMENT_STATUS_FILTERS, isPaymentVerified, paymentStatusInfo } from "@/lib/payment-status";
@@ -80,6 +82,7 @@ import { countLabel } from "@/lib/table";
 import ReinscriptionBadge from "./reinscription-badge";
 import ReinscriptionDialog, { type ReinscriptionAction } from "./reinscription-dialog";
 import SeminaristePhoto from "./seminariste-photo";
+import SortiePepiniereDialog from "./sortie-pepiniere-dialog";
 
 const PAGE_SIZE = 25;
 
@@ -117,6 +120,7 @@ export default function SeminaristesTable({
     return isAdmin ? initiaux : { ...initiaux, paiement: TOUS };
   });
   const [reinscription, setReinscription] = useState<{ seminariste: Seminariste; action: ReinscriptionAction } | null>(null);
+  const [sortiePepiniere, setSortiePepiniere] = useState<Seminariste | null>(null);
   const [exporting, setExporting] = useState(false);
 
 
@@ -359,6 +363,12 @@ export default function SeminaristesTable({
         aria-label={`Modifier ${s.matricule}`} onClick={() => openEditModal(s)}>
         <Pencil className="h-4 w-4" aria-hidden="true" />
       </Button>
+      {estPepiniere(s) && (
+        <Button size="icon" variant="ghost" className="size-8" title="Sortir de la Pépinière"
+          aria-label={`Sortir ${s.matricule} de la Pépinière`} onClick={() => setSortiePepiniere(s)}>
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
       <Button size="icon" variant="ghost" className="size-8" title="Télécharger le reçu"
         aria-label={`Télécharger le reçu de ${s.matricule}`} onClick={() => handleDownloadReceipt(s)}>
         <Download className="h-4 w-4" aria-hidden="true" />
@@ -606,6 +616,20 @@ export default function SeminaristesTable({
           onClose={() => setReinscription(null)}
           onDone={() => {
             setReinscription(null);
+            scientificApi.invalidateCache();
+            onRefresh();
+          }}
+        />
+      )}
+
+      {isAdmin && sortiePepiniere && (
+        <SortiePepiniereDialog
+          key={sortiePepiniere.matricule}
+          seminariste={sortiePepiniere}
+          paiementVerifie={isPaymentVerified(sortiePepiniere.payment_status)}
+          onClose={() => setSortiePepiniere(null)}
+          onDone={() => {
+            setSortiePepiniere(null);
             scientificApi.invalidateCache();
             onRefresh();
           }}

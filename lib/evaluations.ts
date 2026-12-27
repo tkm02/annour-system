@@ -161,7 +161,7 @@ const LIBELLES_MANQUANTES: Record<NoteManquante, string> = {
 
 const LIBELLES_CHAMPS: Record<string, string> = {
   test_entree: "Test d'entrée", test_coran: "Test de Coran", test_sortie: "Test de sortie", niveau: "Niveau",
-  conduite: "Conduite",
+  conduite: "Conduite", dortoir: "Dortoir",
 }
 
 export const libelleCreneau = (creneau: string) => CRENEAUX.find((c) => c.valeur === creneau)?.libelle ?? creneau

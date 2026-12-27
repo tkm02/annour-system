@@ -101,6 +101,14 @@ export interface UpdateSeminariste {
   antecedent_medical?: string;
 }
 
+/** Sortie de la Pépinière (2026-12-27) : dortoir ordinaire, motif historisé, niveaux facultatifs. */
+export interface SortiePepiniere {
+  dortoir_code: string;
+  motif: string;
+  niveau?: string;
+  coran_niveau?: string;
+}
+
 // ✅ TEST ENTRÉE
 export interface TestScore {
   matricule: string;
@@ -1017,6 +1025,14 @@ export const scientificApi = {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+  },
+  /** 409 : hors Pépinière, dortoir complet, ou niveau fixé alors que le paiement n'est pas vérifié. */
+  sortirDeLaPepiniere: async (matricule: string, data: SortiePepiniere) => {
+    const reponse = await apiRequest<{ matricule: string; dortoir_code: string; dortoir_name: string | null }>(
+      `/admin/seminaristes/${encodeURIComponent(matricule)}/sortie-pepiniere`,
+      { method: "POST", body: JSON.stringify(data) });
+    cachedSeminaristes = null;
+    return reponse;
   },
   /** Nouveau lien personnel de paiement Wave (5 jours) : redonne sa place à une inscription expirée ; 409 si elle est
    * payée ou si son dortoir est complet, 503 si Wave est désactivé. POST : l'appel repousse la date limite. */
