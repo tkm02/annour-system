@@ -4,6 +4,12 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Sortir de la Pépinière (2026-12-27)
+- `/seminaristes` : action « Sortir de la Pépinière » (administration) sur les séminaristes de la Pépinière : nouveau
+  dortoir (places affichées), motif obligatoire, niveaux du séminaire et de Coran facultatifs. Badge, diplôme,
+  bulletin et listes de classes suivent le nouveau dortoir. Données :
+  `POST /admin/seminaristes/{matricule}/sortie-pepiniere` (**API à mettre en production avant ce back-office**).
+
 ### Correctif : texte et thème des diplômes (2026-12-26)
 - Diplôme séminariste : « tenu » → « tenue » (accord avec « la formation »).
 - Lieu dans le texte des diplômes (séminariste, Pépinière, formateur, exposant) : « au Lycée Mamie Houphouët Faitai de
