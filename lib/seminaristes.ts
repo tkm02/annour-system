@@ -64,6 +64,24 @@ export function filtresDepuisAdresse(params: Pick<URLSearchParams, "get"> | null
   return filtres
 }
 
+type OptionsDortoirs = Record<string, Array<{ code: string; name: string }>>
+
+/** Sexe d'un dortoir du formulaire : groupe « Masculin » / « Féminin », sinon code « …-G » / « …-F » (Pépinière). */
+function sexeDortoir(groupe: string, code: string): "M" | "F" | null {
+  if (groupe === "Masculin" || code.endsWith("-G")) return "M"
+  if (groupe === "Féminin" || code.endsWith("-F")) return "F"
+  return null
+}
+
+/** Dortoirs proposés pour ce sexe (l'API refuse les autres) ; un dortoir de sexe inconnu reste proposé. */
+export function dortoirsPourSexe(dortoirs: OptionsDortoirs, sexe: string): OptionsDortoirs {
+  return Object.fromEntries(
+    Object.entries(dortoirs)
+      .map(([groupe, liste]) => [groupe, liste.filter((d) => [null, sexe].includes(sexeDortoir(groupe, d.code)))] as const)
+      .filter(([, liste]) => liste.length > 0),
+  )
+}
+
 export type SeminaristeFiltrable = Pick<
   Seminariste,
   "nom" | "prenom" | "matricule" | "sexe" | "niveau_academique" | "dortoir" | "payment_status"

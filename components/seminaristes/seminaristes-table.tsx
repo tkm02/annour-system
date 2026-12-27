@@ -71,6 +71,7 @@ import {
   EMPTY_SEMINARISTE_FILTERS,
   PAIEMENTS_NON_VERIFIES,
   TOUS,
+  dortoirsPourSexe,
   inscriptionNonVerifiee,
   filterSeminaristes,
   filtresDepuisAdresse,
@@ -337,9 +338,25 @@ export default function SeminaristesTable({
     setFormData((prev) => (prev ? { ...prev, [field]: field === "age" ? parseInt(value) || 0 : value } : prev));
   };
 
+  // Dortoirs du sexe choisi ; un dortoir qui ne convient plus est vidé, à choisir de nouveau
+  const dortoirsProposes = metadata?.dortoirs && formData ? dortoirsPourSexe(metadata.dortoirs, formData.sexe) : null;
+  const changerSexe = (sexe: string) => {
+    setFormData((prev) => {
+      if (!prev) return prev;
+      const convient = !metadata?.dortoirs
+        || Object.values(dortoirsPourSexe(metadata.dortoirs, sexe)).flat().some((d) => d.code === prev.dortoir_code);
+      return { ...prev, sexe, dortoir_code: convient ? prev.dortoir_code : "" };
+    });
+  };
+  const dortoirAChoisir = !!formData && !formData.dortoir_code;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingMatricule || !formData) return;
+    if (dortoirAChoisir) {
+      document.getElementById("seminariste-dortoir")?.focus();
+      return;
+    }
 
     try {
       setSaving(true);
@@ -666,7 +683,7 @@ export default function SeminaristesTable({
                   </Field>
                   <Field id="seminariste-sexe" label="Sexe *">
                     {(p) => (
-                      <Select value={formData.sexe} onValueChange={(value) => handleInputChange("sexe", value)}>
+                      <Select value={formData.sexe} onValueChange={changerSexe}>
                         <SelectTrigger {...p} className="w-full"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="M">Masculin</SelectItem>
@@ -697,13 +714,14 @@ export default function SeminaristesTable({
                       </Select>
                     )}
                   </Field>
-                  <Field id="seminariste-dortoir" label="Dortoir *">
+                  <Field id="seminariste-dortoir" label="Dortoir *"
+                    error={dortoirAChoisir ? "Choisissez un dortoir qui correspond au sexe." : undefined}>
                     {(p) => (
                       <Select value={formData.dortoir_code} onValueChange={(value) => handleInputChange("dortoir_code", value)}>
                         <SelectTrigger {...p} className="w-full"><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
                         <SelectContent>
-                          {metadata?.dortoirs ? (
-                            Object.entries(metadata.dortoirs).map(([categorie, dortoirsList]) => (
+                          {dortoirsProposes ? (
+                            Object.entries(dortoirsProposes).map(([categorie, dortoirsList]) => (
                               <SelectGroup key={categorie}>
                                 <SelectLabel>{categorie}</SelectLabel>
                                 {dortoirsList.map((dortoir) => (

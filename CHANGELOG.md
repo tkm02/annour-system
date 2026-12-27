@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Correctif : champ Sexe de « Modifier » (2026-12-27)
+- `/seminaristes` › Modifier : le sexe est enregistré (l'API l'ignorait). Seuls les dortoirs du sexe choisi sont
+  proposés ; si l'ancien ne convient plus, il est vidé et un message demande d'en choisir un. **API à mettre en
+  production avant ce back-office.**
+
 ### Sortir de la Pépinière (2026-12-27)
 - `/seminaristes` : action « Sortir de la Pépinière » (administration) sur les séminaristes de la Pépinière : nouveau
   dortoir (places affichées), motif obligatoire, niveaux du séminaire et de Coran facultatifs. Badge, diplôme,
