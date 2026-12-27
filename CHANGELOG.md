@@ -4,6 +4,15 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Correctif : texte et thème des diplômes (2026-12-26)
+- Diplôme séminariste : « tenu » → « tenue » (accord avec « la formation »).
+- Lieu dans le texte des diplômes (séminariste, Pépinière, formateur, exposant) : « au Lycée Mamie Houphouët Faitai de
+  Bingerville » au lieu de « à Bingerville ». Valeur `etablissement` propre au code (`lib/edition.ts`) : le champ
+  « Lieu » des Paramètres de l'édition reste la ville, car le site public l'affiche après « à ». « Fait à
+  Bingerville » (ville de signature) inchangé.
+- Thème : une seule paire de guillemets pour le thème entier (« ligne principale / seconde ligne »), la seconde ligne
+  passe dans la même police italique que la première au lieu des capitales.
+
 ### Correctif : page Indicateurs avec une API sans bloc finances (2026-12-24)
 - `/pilotage` ne plante plus (« Cannot read properties of undefined (reading 'entrees') ») quand l'API ne renvoie pas
   encore `finances` (back-office déployé avant l'API, ou API locale plus ancienne) : la section Finances est masquée.

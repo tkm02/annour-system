@@ -87,9 +87,11 @@ function ChoixSignature() {
 
 export default function DiplomesPage() {
   const blocage = useBlocageDocuments("diplomes")
-  const { version, dates, ville } = useEdition()
+  const { version, dates, ville, etablissement } = useEdition()
   /** Textes de l'édition utilisés dans les textes des diplômes */
-  const textes = useMemo<EditionTextes>(() => ({ version, dates, ville }), [version, dates, ville])
+  const textes = useMemo<EditionTextes>(
+    () => ({ version, dates, ville, etablissement }), [version, dates, ville, etablissement],
+  )
   const seminaristes = useListe(chargerSeminaristes, "Impossible de charger les séminaristes.")
   const co = useListe(chargerCO, "Impossible de charger les fiches CO validées.")
   const formateurs = useListe(chargerFormateurs, "Impossible de charger les formateurs.")
