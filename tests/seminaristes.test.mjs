@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { matchesReinscriptionFilter } from "../lib/reinscription.ts";
 import { matchesSearch } from "../lib/table.ts";
 const {
-  EMPTY_SEMINARISTE_FILTERS, PAIEMENTS_NON_VERIFIES, TOUS, filterSeminaristes, hasActiveSeminaristeFilters,
+  EMPTY_SEMINARISTE_FILTERS, PAIEMENTS_NON_VERIFIES, TOUS, dortoirsPourSexe, filterSeminaristes, hasActiveSeminaristeFilters,
   inscriptionNonVerifiee, matchesSeminaristeFilters, seminaristeFilterOptions,
 } = await import("../lib/seminaristes.ts");
 
@@ -154,4 +154,16 @@ test("filtres depuis l'adresse : valeurs inconnues ignorées, longueur bornée",
   assert.equal(filtresDepuisAdresse(new URLSearchParams("genre=%20%20")).genre, "tous");
   assert.equal(filtresDepuisAdresse(new URLSearchParams(`dortoir=${"a".repeat(500)}`)).dortoir.length, 80);
   assert.ok(!("role" in filtresDepuisAdresse(new URLSearchParams("role=super_admin"))));
+});
+
+test("dortoirs proposés selon le sexe, Pépinière comprise", () => {
+  const dortoirs = {
+    Masculin: [{ code: "GA", name: "A" }], "Féminin": [{ code: "FB", name: "B" }],
+    "Pépinière": [{ code: "PEPINIERE-G", name: "PG" }, { code: "PEPINIERE-F", name: "PF" }],
+    Autre: [{ code: "X", name: "X" }],
+  };
+  const codes = (sexe) => Object.values(dortoirsPourSexe(dortoirs, sexe)).flat().map((d) => d.code);
+  assert.deepEqual(codes("M"), ["GA", "PEPINIERE-G", "X"]);
+  assert.deepEqual(codes("F"), ["FB", "PEPINIERE-F", "X"]);
+  assert.equal("Féminin" in dortoirsPourSexe(dortoirs, "M"), false);
 });
