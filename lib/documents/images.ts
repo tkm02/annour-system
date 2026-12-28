@@ -26,7 +26,11 @@ export function urlLogoOptimisee(url: string): string {
 export async function fichierEnDataUrl(url: string): Promise<string> {
   const reponse = await fetch(url)
   if (!reponse.ok) throw new Error(`Fichier introuvable : ${url} (${reponse.status})`)
-  const blob = await reponse.blob()
+  return blobEnDataUrl(await reponse.blob())
+}
+
+/** Contenu binaire en data URL. */
+export function blobEnDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const lecteur = new FileReader()
     lecteur.onload = () => resolve(String(lecteur.result))

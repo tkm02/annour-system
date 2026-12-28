@@ -112,3 +112,26 @@ test("évaluations : toutes les pages du serveur sont lues, sans boucle infinie"
   assert.deepEqual(appels, [[1, 500], [2, 500]]);
   assert.equal((await toutesLesEvaluations(async () => ({ total: 5, data: [] }))).length, 0);
 });
+
+// Image FICTIVE (1 × 1 px) : la vraie signature n'entre jamais dans ce dépôt public
+const SIGNATURE_FICTIVE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+test("bulletins : signature posée sur chaque bulletin quand elle est fournie, intégrée une seule fois", () => {
+  const res = { polices, logo: null, logoAeemci: null };
+  const pages = [{ bulletin, identite }, { bulletin, identite }, { bulletin, identite }];
+  const poses = (doc) => doc.internal.pages.flat().filter((l) => /\/I\d+ Do/.test(String(l))).length;
+  const sans = B.bulletinsPDF(pages, res, EDITION);
+  const avec = B.bulletinsPDF(pages, { ...res, signature: SIGNATURE_FICTIVE }, EDITION);
+  assert.equal(poses(avec) - poses(sans), 3);
+});
+
+test("bulletins : signature lue par l'API avant toute génération, absente de l'aperçu et des fichiers publics", () => {
+  const lire = (f) => fs.readFileSync(new URL(f, import.meta.url), "utf8");
+  const page = lire("../app/bulletins/page.tsx");
+  const lecture = page.indexOf("scientificApi.getSignatureBulletins()");
+  assert.ok(lecture > 0 && lecture < page.indexOf("scientificApi.generateBulletin("));
+  assert.match(lire("../lib/api.ts"), /apiBlob\('\/scientific\/bulletins\/signature'\)/);
+  assert.doesNotMatch(lire("../components/documents/apercu-bulletin.tsx"), /getSignatureBulletins|SIGNATURE/);
+  const publics = fs.readdirSync(new URL("../public/", import.meta.url), { recursive: true });
+  assert.deepEqual(publics.filter((f) => /signature/i.test(String(f))), []);
+});

@@ -25,6 +25,8 @@ export interface RessourcesBulletin {
   logo: LogoCharge | null
   logoAeemci: LogoCharge | null
   avatars?: AvatarsCharges
+  /** Signature et cachet (data URL PNG), fournis par l'API à la génération seulement. */
+  signature?: string | null
 }
 
 export interface PageBulletin {
@@ -54,10 +56,12 @@ export function rangTexte(rang: number | null | undefined, effectif: number | nu
 /** Bulletin A5 portrait (mm) : une demi-feuille A4 paysage, deux bulletins par feuille. */
 export const FORMAT_BULLETIN = { largeur: 148.5, hauteur: 210, marge: 9 } as const
 const P = FORMAT_BULLETIN
+/** Encombrement maximal de la signature (mm). */
+export const SIGNATURE = { largeur: 24, hauteur: 19.5 } as const
 /** Nombre de feuilles A4 imprimées pour n bulletins. */
 export const feuillesBulletins = (n: number) => Math.ceil(n / 2)
 
-function dessiner(doc: jsPDF, { bulletin, identite, photo }: PageBulletin, r: RessourcesBulletin, edition: Edition, genereLe: Date, ox: number) {
+function dessiner(doc: jsPDF, { bulletin, identite, photo }: PageBulletin, r: RessourcesBulletin, edition: Edition, genereLe: Date, ox: number, ratioSignature: number) {
   const M = ox + P.marge
   const U = P.largeur - 2 * P.marge
   const D = M + U
@@ -214,6 +218,13 @@ function dessiner(doc: jsPDF, { bulletin, identite, photo }: PageBulletin, r: Re
   police(doc, "Jakarta", "bold", 3.4, COULEURS.texte)
   doc.text(une(edition.signataireNom, ls), xs + ls / 2, ys + 20, { align: "center" })
 
+  if (r.signature) {
+    // Entre le titre et le nom, qui reste lisible : le cachet ne fait que l’effleurer
+    const l = Math.min(SIGNATURE.largeur, SIGNATURE.hauteur * ratioSignature)
+    const h = l / ratioSignature
+    doc.addImage(r.signature, "PNG", xs + (ls - l) / 2, ys + 10.3 - h / 2, l, h, "signature", "FAST")
+  }
+
   // Pied
   doc.setDrawColor(COULEURS.bordure)
   doc.setLineWidth(0.2)
@@ -237,17 +248,20 @@ function traitDeCoupe(doc: jsPDF) {
 export function bulletinsPDF(pages: readonly PageBulletin[], ressources: RessourcesBulletin, edition: Edition, genereLe = new Date()): jsPDF {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true })
   enregistrerPolices(doc, ressources.polices)
+  // Image décodée une seule fois : la relire pour chaque bulletin ralentirait les grands lots
+  const image = ressources.signature ? doc.getImageProperties(ressources.signature) : null
+  const ratioSignature = image ? image.width / image.height : 1
   pages.forEach((page, i) => {
     const gauche = i % 2 === 0
     if (gauche && i) doc.addPage()
     if (gauche && pages.length > i + 1) traitDeCoupe(doc)
-    dessiner(doc, page, ressources, edition, genereLe, gauche ? 0 : P.largeur)
+    dessiner(doc, page, ressources, edition, genereLe, gauche ? 0 : P.largeur, ratioSignature)
   })
   return doc
 }
 
 /** Navigateur : polices et logos. */
-export async function chargerRessourcesBulletin(): Promise<Omit<RessourcesBulletin, "avatars">> {
+export async function chargerRessourcesBulletin(): Promise<Omit<RessourcesBulletin, "avatars" | "signature">> {
   const [polices, logo, logoAeemci] = await Promise.all([
     chargerPolices(), logoEnPng("/ANNOUR.png"), logoEnPng("/Logo_AEEMCI.jpeg", 320),
   ])

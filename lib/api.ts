@@ -1092,6 +1092,8 @@ export const scientificApi = {
   getScientificStats: () => apiRequest('/scientific/stats/scientifiques'),
 
   // 📜 BULLETINS
+  // Signature et cachet : image protégée, à ne jamais copier dans public/ (dépôt public)
+  getSignatureBulletins: async () => (await apiBlob('/scientific/bulletins/signature')).blob,
   generateBulletin: async (data: BulletinGenerate) => {
     return apiRequest<Bulletin>('/scientific/bulletins/generate', {
       method: 'POST',
