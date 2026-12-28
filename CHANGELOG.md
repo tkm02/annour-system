@@ -4,6 +4,11 @@ Toutes les évolutions notables de ce dépôt sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
+### Signature des bulletins (2026-12-28)
+- `/bulletins` : la signature et le cachet sont posés sur le PDF à la génération (pas sur l'aperçu, ni sur les
+  diplômes). Image lue par `GET /scientific/bulletins/signature` ; si elle ne se charge pas, rien n'est généré.
+  **API à mettre en production avant ce back-office.** Ne jamais copier l'image dans `public/` : le dépôt est public.
+
 ### Correctif : champ Sexe de « Modifier » (2026-12-27)
 - `/seminaristes` › Modifier : le sexe est enregistré (l'API l'ignorait). Seuls les dortoirs du sexe choisi sont
   proposés ; si l'ancien ne convient plus, il est vidé et un message demande d'en choisir un. **API à mettre en
