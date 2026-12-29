@@ -26,7 +26,7 @@ import { useEdition } from "@/hooks/use-edition";
 import { useFiltresUrl } from "@/hooks/use-filtres-url";
 import { type Bulletin, bulletinsApi, evaluationsApi, scientificApi, type Seminariste } from "@/lib/api";
 import { bulletinsPDF, chargerRessourcesBulletin, type PageBulletin } from "@/lib/documents/bulletin";
-import { chargerAvatars, chargerPhotos } from "@/lib/documents/images";
+import { blobEnDataUrl, chargerAvatars, chargerPhotos } from "@/lib/documents/images";
 import { estPepiniere } from "@/lib/documents/donnees";
 import { EDITION } from "@/lib/edition";
 import {
@@ -168,6 +168,14 @@ export default function BulletinGenerationPage() {
     try {
       setGenerating(true);
       await parametresPrets();
+      // Lue avant tout enregistrement : sans elle, rien n'est généré (jamais de lot non signé par erreur)
+      let signature: string;
+      try {
+        signature = await blobEnDataUrl(await scientificApi.getSignatureBulletins());
+      } catch (error) {
+        toast.error(`Signature non chargée, aucun bulletin généré : ${messageErreur(error, "réessayez")}`);
+        return;
+      }
       const echecs: string[] = [];
       const pages: PageBulletin[] = [];
       for (const identite of complets) {
@@ -195,7 +203,7 @@ export default function BulletinGenerationPage() {
             bulletin: aJour ? { ...p.bulletin, rang: aJour.rang, effectif_classe: aJour.effectif_classe } : p.bulletin,
             photo: photos.get(p.identite.matricule) ?? null,
           };
-        }), { ...ressources, avatars }, EDITION);
+        }), { ...ressources, avatars, signature }, EDITION);
         doc.save(`bulletins-annour-${EDITION.version}-${new Date().toISOString().split("T")[0]}.pdf`);
         toast.success(pages.length > 1 ? `${pages.length} bulletins générés` : "Bulletin généré");
         if (illisibles.length > 0) toast.warning(`Photo illisible, remplacée par l'avatar : ${illisibles.join(", ")}`);
